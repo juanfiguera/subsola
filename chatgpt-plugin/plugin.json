@@ -1,0 +1,107 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "subsola",
+  "version": "1.0.0",
+  "description": "What public records say is under city streets: utility lines and their expected depths, lead service lines, and recent excavation permits, in 10 US cities.",
+  "author": { "name": "Central Park Labs, LLC", "url": "https://subsola.com" },
+  "homepage": "https://subsola.com/mcp",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "utilities",
+    "underground utilities",
+    "excavation permits",
+    "811",
+    "call before you dig",
+    "lead service lines",
+    "water mains",
+    "sewer",
+    "gas lines",
+    "construction",
+    "site research",
+    "due diligence",
+    "real estate",
+    "public records",
+    "street work"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Subsola",
+        "shortDescription": "What's under city streets",
+        "longDescription": "Subsola reads city and utility public records to answer what is likely under the street at an address in New York City, Washington DC, San Francisco, Los Angeles, San Diego, Seattle, Denver, Chicago, Dallas and San Jose.\n\nAsk about an address and Subsola returns each utility likely in the street in front (water, sewer, storm drain, gas, electric, telecom, steam), how far it runs from the lot line, its expected depth and the code or standard behind that depth, and how the line was placed: the owner's published map, excavation permits on the block, or inferred. It also gives the water service line's lead status where the city publishes it, digging permitted on the block today, and the newest excavation permits nearby, including jobs that have been re-permitted month after month.\n\nBuilt for early site research by engineers and architects, for contractors and installers scoping a trench or conduit run, for due diligence by buyers, lenders and property managers, and for crews coordinating work in the street: who else holds permits on the block, and which jobs keep getting renewed.\n\nEvery answer is public-records evidence with a records-as-of date, not a survey or a utility locate, and ends with the city's 811 notice: call 811 before any digging. Read-only, no account or sign-in. Records are rebuilt nightly.",
+        "developerName": "Central Park Labs, LLC",
+        "category": "Productivity",
+        "capabilities": ["Read"],
+        "websiteURL": "https://subsola.com",
+        "supportURL": "https://subsola.com/support",
+        "privacyPolicyURL": "https://subsola.com/privacy",
+        "termsOfServiceURL": "https://subsola.com/terms",
+        "defaultPrompt": [
+          "What's under the street in front of 350 5th Ave, Manhattan?",
+          "Who has dug up the street near 233 S Wacker Dr, Chicago, lately?",
+          "Is the water service line at 350 5th Ave, New York, lead?"
+        ],
+        "brandColor": "#1B2230",
+        "brandColorDark": "#E6E9EE",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Utilities and depths at a Washington, DC address",
+              "prompt": "What utilities run under the street in front of 1350 Pennsylvania Ave NW, Washington, DC, and how deep are they?",
+              "tools_triggered": ["whats_under"],
+              "expected_behavior": "Calls whats_under with the address. Lists each utility in the street with its distance from the lot line and expected depth, says how each line was placed, gives the records-as-of date, says it is public records rather than a utility locate, and ends with DC's 811 notice."
+            },
+            {
+              "description": "Lead status of a New York water service line",
+              "prompt": "Is the water service line at 350 5th Ave in New York lead?",
+              "tools_triggered": ["whats_under"],
+              "expected_behavior": "Calls whats_under. Says NYC DEP lists the service line to this lot as not lead, known from a field inspection, and gives the records-as-of date."
+            },
+            {
+              "description": "Recent permits near San Francisco City Hall",
+              "prompt": "Who has dug up the street near 1 Dr Carlton B Goodlett Pl, San Francisco, since 2025?",
+              "tools_triggered": ["recent_digs"],
+              "expected_behavior": "Calls recent_digs with since_year 2025. Lists permits newest first with the utility, the permit holder (such as PG&E), the work, the issue date and the street, and says how many were found."
+            },
+            {
+              "description": "Gas work near an address in Chicago",
+              "prompt": "Has Peoples Gas been digging near 233 S Wacker Dr in Chicago?",
+              "tools_triggered": ["recent_digs"],
+              "expected_behavior": "Calls recent_digs with utility gas. Lists Peoples Gas excavation permits near the address with their dates, streets and distances, and notes whether any are permitted today."
+            },
+            {
+              "description": "Planning a small dig in Los Angeles",
+              "prompt": "I'm putting in a fence at 200 N Spring St in Los Angeles. What's under the street there, and what should I do first?",
+              "tools_triggered": ["whats_under"],
+              "expected_behavior": "Calls whats_under. Summarizes the utilities likely in the street and their expected depths, says LADWP doesn't publish service lines by lot, and tells the person to call 811 before digging. Never says the spot is safe to dig."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Unrelated question: Subsola shouldn't be called",
+              "prompt": "What's the weather in Chicago today?"
+            },
+            {
+              "description": "Asking for a contractor, which Subsola doesn't list: Subsola shouldn't be called",
+              "prompt": "Find me a plumber in Brooklyn who can come today."
+            },
+            {
+              "description": "An address outside the covered cities: answer without Subsola, or relay its reply that London isn't covered and which cities are",
+              "prompt": "What's under the street at 10 Downing Street, London?"
+            }
+          ]
+        },
+        "commerce": false
+      },
+      "publication": {
+        "countries": ["US"],
+        "release_notes": "First release: two read-only tools, whats_under and recent_digs, answering from public records in 10 US cities."
+      }
+    }
+  }
+}

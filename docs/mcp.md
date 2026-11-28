@@ -487,3 +487,39 @@ their expected depths, lead service lines, and recent excavation permits, in 10 
    the server keeps no addresses or conversation text, only the per-call stats rows described on
    the privacy page.
 10. **Review and submit**.
+
+## ChatGPT's plugin directory (prepared 2026-11-28)
+
+OpenAI lists MCP servers in ChatGPT as plugins (formerly apps). The package is
+`chatgpt-plugin/`, following https://developers.openai.com/apps-sdk/deploy/submission and
+https://developers.openai.com/plugins/plugin-guidelines (read 2026-11-28):
+
+- `plugin.json`: the manifest, with the listing (`extensions.com.openai.interface`), the five
+  positive and three negative review cases, US-only publication and release notes.
+- `mcp.json`: the one remote server, `https://subsola.com/mcp`, no sign-in and no headers.
+- `skills/get-started/SKILL.md`: the onboarding skill: when to use each tool, keep the 811
+  notice, never say a spot is safe to dig.
+- `assets/`: `public/icon-512.png` as the logo and composer icon.
+
+`server/mcp/chatgptPlugin.test.ts` checks the directory's length limits, that every file and
+listing URL exists, and that the review cases name real tools. `pnpm chatgpt-plugin` writes
+`dist/subsola-chatgpt-plugin.zip`.
+
+The guidelines ask that every tool set `readOnlyHint`, `destructiveHint` and `openWorldHint`
+explicitly (`toolList` in `server/mcp/tools.ts` does), that descriptions never mention price or
+steer the model toward or away from other plugins, and that a privacy policy covers data
+categories, purposes, recipients, retention and controls (subsola.com/privacy does). The
+directory also needs a terms page and a support page: subsola.com/terms (`src/pages/terms.ts`)
+and subsola.com/support (`src/pages/support.ts`).
+
+Steps for the owner, in the OpenAI Platform dashboard:
+
+1. Verify the organization (business verification, as Central Park Labs, LLC).
+2. Start a plugin and copy its domain challenge token into
+   `public/.well-known/openai-apps-challenge` (the token only, plain text), then deploy.
+3. Record a short walkthrough of the five positive cases in ChatGPT, with Subsola added as a
+   custom MCP server, and give its URL as the demo recording.
+4. Upload the ZIP, resolve any scan findings, accept the attestations and submit.
+
+The category is set to `Productivity`, the only value the guide shows; switch it in the
+dashboard if a closer one (maps, reference) is offered.
