@@ -1,6 +1,6 @@
 import { escapeHtml } from '../ui/dom';
 import { themeSwitchHtml } from '../ui/themeToggle';
-import { CONTACT_NAV, SHARE_IMAGE, SHARE_IMAGE_ALT, SITE_NAME, SITE_URL } from '../site';
+import { SHARE_IMAGE, SHARE_IMAGE_ALT, SITE_NAME, SITE_URL } from '../site';
 
 /**
  * The shell every Subsola page outside the map shares: the top bar (logo, site nav with the
@@ -26,9 +26,9 @@ export const SITE_NAV: { page: NavPage; href: string; label: string }[] = [
 export const FOOT_LINKS: { href: string; label: string }[] = [
   ...SITE_NAV,
   { href: '/credits', label: 'Data credits' },
+  { href: '/support', label: 'Support' },
   { href: '/privacy', label: 'Privacy' },
   { href: '/terms', label: 'Terms' },
-  { href: '/support', label: 'Help' },
 ];
 
 export interface PageHead {
@@ -144,7 +144,6 @@ export const intro = ({ label, title, lede, chips, after }: Intro) => `<header c
 
 export const siteFoot = () => `<footer class="site-foot">
         ${FOOT_LINKS.map(({ href, label }) => `<a href="${href}">${label}</a>`).join('\n        ')}
-        ${CONTACT_NAV}
       </footer>`;
 
 export interface Page {
