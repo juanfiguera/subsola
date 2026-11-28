@@ -19,6 +19,8 @@ export const sitemapPaths = (): string[] => [
   '/credits',
   '/faq',
   '/about',
+  '/support',
+  '/terms',
   ...REGIONS.map(cityPath),
 ];
 
