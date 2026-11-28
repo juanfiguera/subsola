@@ -6,6 +6,7 @@ import { z } from 'zod';
 z.config({ jitless: true });
 import { startErrorReporting } from './errors';
 import { markStage, watchForCrashes } from './crashes';
+import { markUrlWritten, watchForReloads } from './reloads';
 import {
   depthBasis,
   lineKindOf,
@@ -152,6 +153,15 @@ const byId = <T extends HTMLElement>(id: string): T => {
 
 const crash = watchForCrashes();
 if (crash) trackEvent('load_crashed', { seconds: crash.seconds, stage: crash.stage });
+const quickReload = watchForReloads();
+if (quickReload)
+  trackEvent('load_repeated', {
+    seconds_open: quickReload.secondsOpen,
+    navigation: quickReload.navigation,
+    url_write_before_close_ms: quickReload.urlWriteBeforeCloseMs,
+  });
+// A test switch for the Google app's double load: with ?nourl the page never rewrites its URL.
+const writesUrl = !new URLSearchParams(location.search).has('nourl');
 
 // Without WebGL 2 the card still answers for the address; the map's place explains why it's
 // empty (index.html). Counted here rather than left to Sentry, where crawlers without a GPU
@@ -854,14 +864,16 @@ const cameraOf = (): SharedCamera | null => {
 };
 
 function writeUrl() {
-  if (!state.address || inCity()) return;
+  if (!writesUrl || !state.address || inCity()) return;
   const search = sharedViewSearch({
     address: state.address.label,
     camera: cameraOf(),
     pick: pendingPick ?? pickOf(state.view),
     since: state.since,
   });
-  if (search !== location.search) history.replaceState(null, '', search);
+  if (search === location.search) return;
+  history.replaceState(null, '', search);
+  markUrlWritten();
 }
 
 // Safari stops honoring replaceState past about 100 calls in 30 seconds; camera moves fire per frame.
