@@ -44,7 +44,6 @@ export const termsPage = (stylesheet: string) =>
       ${section('use', 'Using the service', [
         `You can use ${SITE_NAME} for any lawful purpose, including commercial work such as site research and due diligence.`,
         `The MCP server answers up to ${perVisitor('visitor-minute')} questions a minute and ${perVisitor('visitor-day')} a day from each connection. Don't get around these limits, or overload the service or the city services it relies on, for example by scraping the map or looping requests.`,
-        `Don't use ${SITE_NAME} to harass anyone or to break the law.`,
       ])}
       ${section('data', 'The data and the code', [
         `The records come from cities, counties and utilities, each under its own license. The <a href="/credits">data credits page</a> lists every source and its terms; reusing the data means following them.`,
