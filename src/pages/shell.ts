@@ -27,6 +27,8 @@ export const FOOT_LINKS: { href: string; label: string }[] = [
   ...SITE_NAV,
   { href: '/credits', label: 'Data credits' },
   { href: '/privacy', label: 'Privacy' },
+  { href: '/terms', label: 'Terms' },
+  { href: '/support', label: 'Help' },
 ];
 
 export interface PageHead {

@@ -35,6 +35,8 @@ describe('city slugs', () => {
       '/credits',
       '/faq',
       '/about',
+      '/support',
+      '/terms',
       '/api',
       '/og',
       '/fonts',
@@ -155,6 +157,8 @@ describe('site files', () => {
       '/credits',
       '/faq',
       '/about',
+      '/support',
+      '/terms',
       ...REGIONS.map((region) => `/${citySlug(region)}`),
     ]);
     const xml = sitemapXml(['/', '/a&b']);
@@ -185,6 +189,8 @@ describe('site files', () => {
         'credits.html',
         'faq.html',
         'about.html',
+        'terms.html',
+        'support.html',
         'robots.txt',
         'sitemap.xml',
       ].sort(),
