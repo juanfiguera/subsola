@@ -160,8 +160,10 @@ if (quickReload)
     navigation: quickReload.navigation,
     url_write_before_close_ms: quickReload.urlWriteBeforeCloseMs,
   });
-// A test switch for the Google app's double load: with ?nourl the page never rewrites its URL.
-const writesUrl = !new URLSearchParams(location.search).has('nourl');
+// The Google app and other in-app browsers on iPhone take a rewritten URL as a navigation and
+// open the page again about 3 s in (load_repeated, src/reloads.ts). There the address bar keeps
+// the URL the page opened with, and links are built when someone asks for one.
+const writesUrl = !isInAppBrowser(navigator.userAgent);
 
 // Without WebGL 2 the card still answers for the address; the map's place explains why it's
 // empty (index.html). Counted here rather than left to Sentry, where crawlers without a GPU
@@ -633,7 +635,7 @@ const showFeedback = async () => {
   mountFeedback(
     ui.card,
     import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined,
-    () => `${location.pathname}${location.search}`,
+    () => `${location.pathname}${sharedSearch()}`,
     () => trackEvent('feedback_sent', { city: state.region.id }),
   );
 };
@@ -863,14 +865,22 @@ const cameraOf = (): SharedCamera | null => {
   return { lngLat: [lng!, lat!], zoom, tilt, bearing };
 };
 
-function writeUrl() {
-  if (!writesUrl || !state.address || inCity()) return;
-  const search = sharedViewSearch({
+/** The query that brings back what's on screen: the address, camera, open card and years. */
+function sharedSearch() {
+  if (!state.address || inCity()) return location.search;
+  return sharedViewSearch({
     address: state.address.label,
     camera: cameraOf(),
     pick: pendingPick ?? pickOf(state.view),
     since: state.since,
   });
+}
+
+const sharedUrl = () => `${location.origin}${location.pathname}${sharedSearch()}`;
+
+function writeUrl() {
+  if (!writesUrl) return;
+  const search = sharedSearch();
   if (search === location.search) return;
   history.replaceState(null, '', search);
   markUrlWritten();
@@ -918,14 +928,15 @@ const copyLink = async () => {
   });
   clearTimeout(urlTimer);
   writeUrl();
+  const url = sharedUrl();
   const done = ui.share.querySelector('.share-done')!;
   try {
     // Phones get their share sheet, which is how people send a link there.
     if (phone.matches && navigator.share) {
-      await navigator.share({ title: document.title, url: location.href });
+      await navigator.share({ title: document.title, url });
       return;
     }
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText(url);
     done.textContent = 'Link copied';
     ui.share.dataset.copied = 'true';
     setTimeout(() => delete ui.share.dataset.copied, 1800);
@@ -1049,7 +1060,7 @@ const renderReport = async () => {
       )
       .join(', '),
     readOn: recordsFreshness(state.recordsBuiltAt ?? new Date().toISOString(), new Date())!.date,
-    link: location.href,
+    link: sharedUrl(),
     region: state.region,
   });
 };
