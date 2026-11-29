@@ -164,10 +164,6 @@ if (quickReload)
 // open the page again about 3 s in (load_repeated, src/reloads.ts). There the address bar keeps
 // the URL the page opened with, and links are built when someone asks for one.
 const writesUrl = !isInAppBrowser(navigator.userAgent);
-// A test switch: ?sharp draws the map at the screen's full resolution (up to 3x) instead of 2x.
-// Read here, before the page rewrites its URL.
-const drawsSharp = new URLSearchParams(location.search).has('sharp');
-if (drawsSharp) markStage('drawing at full resolution');
 
 // Without WebGL 2 the card still answers for the address; the map's place explains why it's
 // empty (index.html). Counted here rather than left to Sentry, where crawlers without a GPU
@@ -431,7 +427,7 @@ type Scene = ReturnType<typeof createScene>;
 let scene!: Scene;
 let sceneLoaded = false;
 const sceneReady: Promise<Scene> = import('./scene/scene').then(({ createScene }) => {
-  scene = createScene(byId<HTMLDivElement>('scene'), sceneHandlers, { sharp: drawsSharp });
+  scene = createScene(byId<HTMLDivElement>('scene'), sceneHandlers);
   sceneLoaded = true;
   return scene;
 });
@@ -884,9 +880,7 @@ const sharedUrl = () => `${location.origin}${location.pathname}${sharedSearch()}
 
 function writeUrl() {
   if (!writesUrl) return;
-  // The test switch stays in the address bar, so a refresh keeps it, but not in shared links.
-  const view = sharedSearch();
-  const search = drawsSharp ? `${view}${view ? '&' : '?'}sharp` : view;
+  const search = sharedSearch();
   if (search === location.search) return;
   history.replaceState(null, '', search);
   markUrlWritten();
@@ -2748,7 +2742,6 @@ if (new URLSearchParams(location.search).has('debug'))
       'cells loading': cellsLoading,
       'cell limit': maxBuiltCells(),
       'in-app browser': inApp ? 'yes' : 'no',
-      resolution: `${drawsSharp ? Math.min(devicePixelRatio, 3) : Math.min(devicePixelRatio, 2)}x of ${devicePixelRatio}x`,
       'permit records': state.permitGroups.reduce((sum, group) => sum + group.properties.count, 0),
       assets: state.assets.length,
     })),
