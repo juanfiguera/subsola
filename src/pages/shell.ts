@@ -1,6 +1,14 @@
 import { escapeHtml } from '../ui/dom';
 import { themeSwitchHtml } from '../ui/themeToggle';
-import { SHARE_IMAGE, SHARE_IMAGE_ALT, SITE_NAME, SITE_URL } from '../site';
+import {
+  FOOT_LINKS,
+  SHARE_IMAGE,
+  SHARE_IMAGE_ALT,
+  SITE_NAME,
+  SITE_URL,
+  SITE_NAV,
+  type NavPage,
+} from '../site';
 
 /**
  * The shell every Subsola page outside the map shares: the top bar (logo, site nav with the
@@ -13,23 +21,7 @@ import { SHARE_IMAGE, SHARE_IMAGE_ALT, SITE_NAME, SITE_URL } from '../site';
  * src/pages/shell.test.ts renders every page and fails when one is missing a piece.
  */
 
-export type NavPage = 'map' | 'insights' | 'mcp' | 'faq' | 'about';
-
-export const SITE_NAV: { page: NavPage; href: string; label: string }[] = [
-  { page: 'map', href: '/', label: 'Map' },
-  { page: 'insights', href: '/insights', label: 'Insights' },
-  { page: 'mcp', href: '/mcp', label: 'AI assistants' },
-  { page: 'faq', href: '/faq', label: 'FAQ' },
-  { page: 'about', href: '/about', label: 'About' },
-];
-
-export const FOOT_LINKS: { href: string; label: string }[] = [
-  ...SITE_NAV,
-  { href: '/credits', label: 'Data credits' },
-  { href: '/support', label: 'Support' },
-  { href: '/privacy', label: 'Privacy' },
-  { href: '/terms', label: 'Terms' },
-];
+export { FOOT_LINKS, SITE_NAV, type NavPage } from '../site';
 
 export interface PageHead {
   title: string;
