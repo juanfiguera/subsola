@@ -504,12 +504,7 @@ const visibleOf = (state: SceneState): Visible => {
   };
 };
 
-/** `sharp` draws at up to 3x instead of 2x, to test whether a phone can afford it. */
-export const createScene = (
-  container: HTMLDivElement,
-  handlers: SceneHandlers,
-  { sharp = false }: { sharp?: boolean } = {},
-) => {
+export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) => {
   let state: SceneState | null = null;
   let visible: Visible | null = null;
   let labels: PipeLabel[] = [];
@@ -611,7 +606,7 @@ export const createScene = (
     parent: container,
     // A 3x phone screen at full resolution needs drawing and picking buffers over twice the size
     // of 2x, and iPhones kill tabs that run short. Below 2x the map turns visibly soft.
-    useDevicePixels: Math.min(window.devicePixelRatio || 1, sharp ? 3 : 2),
+    useDevicePixels: Math.min(window.devicePixelRatio || 1, 2),
     views: orbitView,
     effects: [lighting],
     initialViewState: INITIAL_VIEW,
