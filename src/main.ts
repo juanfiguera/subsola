@@ -2054,8 +2054,8 @@ const ADDRESSES_URL =
   (import.meta.env.VITE_ADDRESSES_URL as string | undefined)?.replace(/\/$/, '') ?? CELLS_URL;
 const addressIndex = ADDRESSES_URL ? createAddressIndex(ADDRESSES_URL) : null;
 const inApp = isInAppBrowser(navigator.userAgent);
-const builtCellsAtOnce = () => (inApp ? 2 : phone.matches ? 3 : 6);
-const maxBuiltCells = () => (inApp ? 24 : phone.matches ? 48 : 120);
+const builtCellsAtOnce = () => (phone.matches ? 3 : 6);
+const maxBuiltCells = () => (phone.matches ? 48 : 120);
 let cellIndexTask: Promise<CellIndex | null> | null = null;
 let cellIndex: CellIndex | null = null;
 
