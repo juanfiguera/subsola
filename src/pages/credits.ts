@@ -23,13 +23,13 @@ export const creditsPage = (stylesheet: string) =>
   page({
     head: {
       title: `Data credits | ${SITE_NAME}`,
-      description: `Whose public records ${SITE_NAME} is built from, city by city, with the credit each publisher asks for.`,
+      description: `The public records ${SITE_NAME} is built from, city by city, with the credit each publisher asks for.`,
       path: '/credits',
       stylesheet,
     },
     intro: {
       label: 'Credits',
-      title: 'Whose records these are',
+      title: 'Data credits',
       lede: `${SITE_NAME} is built from public records that cities, counties and utilities publish. The map and its answers credit each one the way its terms ask. ${escapeHtml(NOT_ENDORSED)}`,
     },
     body: `${REGIONS.map(
