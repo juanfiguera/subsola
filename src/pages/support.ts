@@ -20,7 +20,7 @@ export const supportPage = (stylesheet: string) =>
     },
     intro: {
       label: 'Support',
-      title: 'Get help',
+      title: 'Contact and support',
       lede: `Ask a question, report a mistake or get ${SITE_NAME} working with your AI assistant.`,
     },
     body: `

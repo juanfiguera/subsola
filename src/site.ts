@@ -20,3 +20,25 @@ export const CONTACT_LINK = `<!--email_off--><a href="mailto:${CONTACT_EMAIL}">$
 export const SHARE_IMAGE = `${SITE_URL}/og.png`;
 export const SHARE_IMAGE_ALT =
   'A street cut open to show water, sewer, gas, electric and telecom lines below it.';
+
+/**
+ * The site's pages in one order, for every page's nav and footer and the map's own row
+ * (src/ui/siteLinks.ts), so the links read the same everywhere.
+ */
+export type NavPage = 'map' | 'insights' | 'mcp' | 'faq' | 'about';
+
+export const SITE_NAV: { page: NavPage; href: string; label: string }[] = [
+  { page: 'map', href: '/', label: 'Map' },
+  { page: 'insights', href: '/insights', label: 'Insights' },
+  { page: 'mcp', href: '/mcp', label: 'AI assistants' },
+  { page: 'faq', href: '/faq', label: 'FAQ' },
+  { page: 'about', href: '/about', label: 'About' },
+];
+
+export const FOOT_LINKS: { href: string; label: string }[] = [
+  ...SITE_NAV,
+  { href: '/credits', label: 'Data credits' },
+  { href: '/support', label: 'Support' },
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/terms', label: 'Terms' },
+];

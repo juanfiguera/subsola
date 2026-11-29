@@ -1,26 +1,29 @@
-import { REPO_URL } from '../site';
+import { FOOT_LINKS, REPO_URL } from '../site';
 import { SOURCES } from '../sources/catalog';
 
+// The corner row is one line no wider than the card, so it leaves out what's a click away there:
+// Insights is in every other page's nav, and every home card ends with its data credits.
+const CORNER_SKIPS = new Set(['/', '/insights', '/credits']);
+
 /**
- * About, the other pages, support and the legal pages, in one quiet row: in the map's bottom
- * corner on a wide screen, and at the foot of the card on a phone, where the corner is taken by
- * the sheet. The corner row is one line no wider than the card, so it carries fewer links:
- * GitHub is in the top bar, Credits ends every home card just above, and Insights is in every
- * other page's nav. The phone row wraps, so it keeps them all.
+ * The site's links in one quiet row, in the same order as every page's footer (FOOT_LINKS): in
+ * the map's bottom corner on a wide screen, and at the foot of the card on a phone, where the
+ * corner is taken by the sheet. The map itself is left out, being the page they're on. The phone
+ * row wraps, so it keeps every link, and adds GitHub, which the wide screen's top bar has.
  */
 export const siteLinks = (where: 'corner' | 'card') => {
-  const phone = where === 'card';
+  const links = FOOT_LINKS.filter(({ href }) =>
+    where === 'corner' ? !CORNER_SKIPS.has(href) : href !== '/',
+  ).map(({ href, label }) =>
+    href === '/mcp'
+      ? `<a href="${href}" data-mcp-link="${where === 'corner' ? 'site links' : 'card links'}">${label}</a>`
+      : `<a href="${href}">${label}</a>`,
+  );
+  if (where === 'card')
+    links.push(`<a href="${REPO_URL}" target="_blank" rel="noopener">GitHub</a>`);
   return `
   <nav class="site-links site-links-${where}" aria-label="About Subsola">
-    <a href="/about">About</a>
-    ${phone ? '<a href="/insights">Insights</a>' : ''}
-    <a href="/mcp" data-mcp-link="${phone ? 'card links' : 'site links'}">${phone ? 'Use with AI assistants' : 'AI assistants'}</a>
-    <a href="/faq">FAQ</a>
-    ${phone ? '<a href="/credits">Credits</a>' : ''}
-    <a href="/support">Support</a>
-    <a href="/privacy">Privacy</a>
-    <a href="/terms">Terms</a>
-    ${phone ? `<a href="${REPO_URL}" target="_blank" rel="noopener">GitHub</a>` : ''}
+    ${links.join('\n    ')}
   </nav>`;
 };
 
