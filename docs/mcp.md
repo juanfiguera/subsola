@@ -52,8 +52,9 @@ Answers what the lot report says for that address:
   owner publishes one);
 - how each line was placed (the utility's own surveyed map, excavation permits, or inferred from
   the rest of the street) and the confidence label the map shows for it;
-- the water service line's lead status where the city publishes it by lot (NYC DEP, DC Water),
-  and what is known about the house sewer;
+- the water service line's lead status where the utility publishes it by lot and allows reuse
+  (NYC DEP, Seattle Public Utilities, Dallas Water Utilities; DC, San Diego, Denver and San Jose
+  are held back for their terms, see `PAUSED_SOURCES`), and what is known about the house sewer;
 - digging permitted today on the block, the newest permits out front (each with its street and
   its distance from the address, measured as `recent_digs` does), the latest crew location note
   nearby (as scrubbed for the site) and the nearest hydrant, catch basin and manhole.
