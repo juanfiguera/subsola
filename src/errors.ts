@@ -1,6 +1,8 @@
 /**
  * Production error reporting to Sentry. Most failures here are caught and logged with
  * console.error rather than thrown, so those logs are reported too, not only uncaught errors.
+ * Failures the reader expects and the app recovers from (an address that isn't found, a dropped
+ * connection with a fallback) log with console.warn instead, so they stay out of Sentry.
  * No DSN (local builds, previews) means nothing is sent.
  */
 /** A URL without its query, where addresses travel. */
@@ -8,6 +10,10 @@ export const withoutQuery = (url: string) => url.split('?')[0]!;
 
 /** A message without what it quotes: 'Couldn't find "12 Main St"' keeps the shape, not the address. */
 export const withoutQuoted = (text: string) => text.replace(/"[^"]*"/g, '"…"');
+
+/** A request that never got a response: a phone losing signal, not a fault in Subsola. */
+export const isNetworkFailure = (error: unknown) =>
+  error instanceof TypeError && /Failed to fetch|Load failed|NetworkError/.test(error.message);
 
 export const startErrorReporting = (dsn: string | undefined) => {
   if (!dsn) return;

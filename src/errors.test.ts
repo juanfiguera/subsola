@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startErrorReporting, withoutQuery, withoutQuoted } from './errors';
+import { isNetworkFailure, startErrorReporting, withoutQuery, withoutQuoted } from './errors';
 
 const { startSentry } = vi.hoisted(() => ({ startSentry: vi.fn() }));
 vi.mock('./sentry', () => ({ startSentry }));
@@ -36,5 +36,19 @@ describe('startErrorReporting', () => {
     );
     expect(logged).toHaveBeenCalledTimes(1);
     expect(console.error).toBe(logged);
+  });
+});
+
+describe('isNetworkFailure', () => {
+  it('knows a dropped request in Chrome, Safari and Firefox from a real fault', () => {
+    expect(isNetworkFailure(new TypeError('Failed to fetch'))).toBe(true);
+    expect(isNetworkFailure(new TypeError('Load failed'))).toBe(true);
+    expect(isNetworkFailure(new TypeError('NetworkError when attempting to fetch resource.'))).toBe(
+      true,
+    );
+    expect(
+      isNetworkFailure(new TypeError("Cannot read properties of undefined (reading 'x')")),
+    ).toBe(false);
+    expect(isNetworkFailure(new Error('Failed to fetch'))).toBe(false);
   });
 });
