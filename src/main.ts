@@ -4,7 +4,7 @@ import { z } from 'zod';
 // Zod otherwise tries new Function once to check for it, which the page's security policy
 // blocks and reports.
 z.config({ jitless: true });
-import { startErrorReporting } from './errors';
+import { isNetworkFailure, startErrorReporting } from './errors';
 import { markStage, watchForCrashes } from './crashes';
 import { markUrlWritten, watchForReloads } from './reloads';
 import {
@@ -1625,7 +1625,8 @@ const loadAddress = async (
     }
   } catch (error) {
     if (signal.aborted) return;
-    console.error('[subsola] geocode failed', error);
+    // Usually a typo or a place outside the cities; address_not_found counts these.
+    console.warn('[subsola] geocode failed', error);
     const from = searchSource(Boolean(arrival), shared);
     trackEvent('address_searched', { from, found: false });
     trackEvent('address_not_found', { from });
@@ -1966,7 +1967,12 @@ const forCell = async <T>(
     return await task();
   } catch (error) {
     if (signal.aborted) return null;
-    console.error(`[subsola] ${what} for cell ${cell.key} failed`, error);
+    // A dropped connection leaves that part of the cell empty and is the signal, not a fault;
+    // anything else is worth reporting.
+    (isNetworkFailure(error) ? console.warn : console.error)(
+      `[subsola] ${what} for cell ${cell.key} failed`,
+      error,
+    );
     return null;
   }
 };
@@ -2063,7 +2069,7 @@ let cellIndex: CellIndex | null = null;
 const builtCells = () =>
   (cellIndexTask ??= CELLS_URL
     ? fetchCellIndex(CELLS_URL).catch((error: unknown) => {
-        console.error('[subsola] citywide build index failed, loading live instead', error);
+        console.warn('[subsola] citywide build index failed, loading live instead', error);
         return null;
       })
     : Promise.resolve(null));
@@ -2470,7 +2476,7 @@ async function followView() {
   try {
     place = await state.region.reverseGeocode(frame.toLngLat(center) as [number, number], signal);
   } catch (error) {
-    if (!signal.aborted) console.error('[subsola] reverse geocode failed', error);
+    if (!signal.aborted) console.warn('[subsola] reverse geocode failed', error);
     return;
   }
   // A new search may have started while this was out.
@@ -2510,7 +2516,7 @@ const loadPhoto = () => {
             setTimeout(() => fetchTile(attempt + 1), PHOTO_RETRY_MS);
             return;
           }
-          console.error('[subsola] aerial tile failed', tile.url.split('?')[0], error);
+          console.warn('[subsola] aerial tile failed', tile.url.split('?')[0], error);
         });
     };
     fetchTile(1);
