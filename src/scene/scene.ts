@@ -41,6 +41,7 @@ import {
   clipRingToBlock,
   inBlock,
   layerOrder,
+  layerProgress,
   layerText,
   type Block,
 } from './exploded';
@@ -422,7 +423,10 @@ const REVEAL_MS = 900;
 const REVEAL_AT = 0.4;
 const REVEAL_REACH_M = 320;
 const DRILL_MS = 900;
-const EXPLODE_MS = 900;
+const EXPLODE_MS = 1300;
+// Opening, the camera turns to the corner first and the layers burst apart once it's mostly
+// there.
+const EXPLODE_LEAD_MS = 450;
 const EXPLODED_TURN = 35;
 // Wheel travel past the widest zoom before handing off to the city map; a few mouse notches.
 const ZOOM_OUT_PUSH = 120;
@@ -464,6 +468,7 @@ const STACK_MARGIN_PX = 24;
 // The fit never comes in closer than this, so a block with one layer doesn't fill the screen.
 const STACK_MAX_ZOOM = 3;
 const TAG_ROOM_MIN_PX = 640;
+const STACK_BLEED = 1.15;
 // Under the lines rather than through them: about a drawn pipe's radius.
 const PLATE_BELOW_M = 0.8;
 
@@ -576,6 +581,9 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   let visibleExplode = 0;
   /** The block the exploded view lifts apart, picked where the view was when it opened. */
   let explodedBlock: Block | null = null;
+  // The height the camera pivots at: street level, or the middle of the exploded stack, so a
+  // pan there keeps turning about the stack rather than its top layer.
+  let pivotZ = 0;
   // The block's roads, curbs and buildings, cut to its square: the street the layers hang under.
   let blockStreets: {
     block: Block;
@@ -627,17 +635,18 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
 
   const zOf = (depthFt: number) => -depthFt * FEET_TO_METERS * (state?.stretch ?? 6);
 
+  /** The explode as a whole, 0 to 1, evenly in time; each layer eases its own way (exploded.ts). */
   const explodeAt = (now: number) => {
     if (!state?.motion) return explode.to;
-    const t = (now - explode.start) / EXPLODE_MS;
-    return t >= 1 ? explode.to : explode.from + (explode.to - explode.from) * easeInOut(t);
+    const t = Math.min(1, Math.max(0, (now - explode.start) / EXPLODE_MS));
+    return explode.from + (explode.to - explode.from) * t;
   };
 
   const setExploded = (on: boolean) => {
     const now = performance.now();
     explode.from = explodeAt(now);
     explode.to = on ? 1 : 0;
-    explode.start = now;
+    explode.start = on && explode.from === 0 ? now + EXPLODE_LEAD_MS : now;
     if (!frame) frame = requestAnimationFrame(animate);
   };
 
@@ -652,12 +661,21 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const inside = (point: Vec2) => inBlock(block, point);
     const runs = runsInBlock(source, block);
     const metersPerFoot = FEET_TO_METERS * current.stretch;
-    const layerFt = new Map(
-      layerOrder(runs).map((utility, i) => [utility, (LAYER_GAP_M * (i + 1)) / metersPerFoot]),
+    const order = layerOrder(runs);
+    const layers = new Map(
+      order.map((utility, i) => [
+        utility,
+        {
+          feet: (LAYER_GAP_M * (i + 1)) / metersPerFoot,
+          progress: layerProgress(t, i, order.length),
+        },
+      ]),
     );
     const lift = <T extends { utility: UtilityKind; depthFt: number }>(item: T): T => {
-      const to = layerFt.get(item.utility);
-      return to === undefined ? item : { ...item, depthFt: item.depthFt + (to - item.depthFt) * t };
+      const layer = layers.get(item.utility);
+      return layer === undefined
+        ? item
+        : { ...item, depthFt: item.depthFt + (layer.feet - item.depthFt) * layer.progress };
     };
     const points = source.points.filter(
       (point) => point.kind !== 'permit-point' && inside(point.position),
@@ -699,7 +717,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
    * Panning slides the orbit center across the screen plane, which in a tilted view lifts it
    * into the air or sinks it underground. Moving it along the line of sight back to street
    * level leaves the picture unchanged (the camera is orthographic) and keeps rotation pivoting
-   * on the ground, the way Google Maps feels.
+   * on the ground, the way Google Maps feels. In the exploded view, the stack's middle instead.
    */
   const toStreetLevel = (next: OrbitViewState): OrbitViewState => {
     // Near the horizon the line of sight barely meets the ground, so the jump would be huge.
@@ -707,10 +725,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const viewport = viewportFor(next);
     if (!viewport) return next;
     const [x, y] = viewport.unproject([container.clientWidth / 2, container.clientHeight / 2], {
-      targetZ: 0,
+      targetZ: pivotZ,
     });
     if (!Number.isFinite(x) || !Number.isFinite(y)) return next;
-    return { ...next, target: [x!, y!, 0] };
+    return { ...next, target: [x!, y!, pivotZ] };
   };
 
   /** The street-level point under a screen position. */
@@ -1225,7 +1243,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     if (exploded > 0 && explodedBlock) {
       const corners = blockCorners(explodedBlock);
       const layers = layerOrder(inView.runs);
-      const zAt = (i: number) => -(LAYER_GAP_M * (i + 1) + PLATE_BELOW_M) * exploded;
+      const zAt = (i: number) =>
+        -(LAYER_GAP_M * (i + 1) + PLATE_BELOW_M) * layerProgress(exploded, i, layers.length);
       const obstacles = handlers.obstacles();
       // Tags for the top and bottom layers both clear the panels and the screen edge.
       const clear = (corner: Vec2, side: 1 | -1) =>
@@ -1931,8 +1950,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   };
 
   /**
-   * Zooms and slides `view` so the stack, `depth` meters deep under `block`, fills the open map
-   * between the panels, with room on its left for the tags.
+   * Zooms `view` so the stack, `depth` meters deep under `block`, fills the open map between
+   * the panels, with room on its left for the tags.
    */
   const fitStack = (
     view: Partial<OrbitViewState>,
@@ -1949,11 +1968,11 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     // A tall panel against a side narrows the space from that side; the rest (the top bar, the
     // toolbar, the camera tabs) from the top or the bottom, whichever half they sit in.
     for (const box of handlers.obstacles()) {
-      // A phone's round buttons stand one above another at the right edge.
+      // A phone's round buttons float at the right edge; the layers may pass under them.
       const tall = box.y1 - box.y0 > height * 0.3;
       if (tall && box.x1 < width * 0.4) free.x0 = Math.max(free.x0, box.x1 + STACK_MARGIN_PX);
-      else if ((tall && box.x0 > width * 0.6) || box.x0 > width * 0.75)
-        free.x1 = Math.min(free.x1, box.x0 - STACK_MARGIN_PX);
+      else if (tall && box.x0 > width * 0.6) free.x1 = Math.min(free.x1, box.x0 - STACK_MARGIN_PX);
+      else if (box.x0 > width * 0.75) continue;
       else if ((box.y0 + box.y1) / 2 < height / 2)
         free.y0 = Math.max(free.y0, box.y1 + STACK_MARGIN_PX);
       else free.y1 = Math.min(free.y1, box.y0 - STACK_MARGIN_PX);
@@ -1978,23 +1997,19 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       Math.min(...ys),
       Math.max(...ys),
     ];
-    const scale = Math.min(
-      (free.x1 - free.x0) / (right - left),
-      (free.y1 - free.y0) / (bottom - top),
-    );
-    const zoom = Math.min(STACK_MAX_ZOOM, (trial.zoom as number) + Math.log2(scale));
-    const grown = 2 ** (zoom - (trial.zoom as number));
-    // The target stays at the screen's center, so the stack's middle moves out from it with
-    // the zoom; slide the target so that middle lands in the middle of the open space.
+    // The camera stays aimed at the stack's middle, so turning and pinching pivot on the stack
+    // (sliding it off center to fill the space made it swing around an empty spot). It only
+    // zooms, until the stack meets the nearest edge of the open space on any side.
     const [cx, cy] = [width / 2, height / 2];
-    const middle = [cx + ((left + right) / 2 - cx) * grown, cy + ((top + bottom) / 2 - cy) * grown];
-    const fitted = viewportFor({ ...trial, zoom });
-    if (!fitted) return { ...view, zoom };
-    const target = fitted.unproject(
-      [cx + middle[0]! - (free.x0 + free.x1) / 2, cy + middle[1]! - (free.y0 + free.y1) / 2],
-      { targetZ: trial.target[2] ?? 0 },
+    const scale = Math.min(
+      (cx - free.x0) / Math.max(1, cx - left),
+      (free.x1 - cx) / Math.max(1, right - cx),
+      // The top and bottom layers may run a little past the space, for bigger layers.
+      ((cy - free.y0) * STACK_BLEED) / Math.max(1, cy - top),
+      ((free.y1 - cy) * STACK_BLEED) / Math.max(1, bottom - cy),
     );
-    return { ...view, zoom, target: [target[0]!, target[1]!, trial.target[2] ?? 0] };
+    if (!(scale > 0)) return view;
+    return { ...view, zoom: Math.min(STACK_MAX_ZOOM, (trial.zoom as number) + Math.log2(scale)) };
   };
 
   /**
@@ -2004,8 +2019,11 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   const viewFor = (preset: Preset): Partial<OrbitViewState> => {
     const view = presetFor(preset, container.clientWidth);
     if (preset !== 'exploded' || !state || !base) {
+      // Leaving the exploded view lands back on its block, not on the slid camera center.
+      const leaving = explode.to === 1 && explodedBlock;
       setExploded(false);
-      return view;
+      pivotZ = 0;
+      return leaving ? { ...view, target: [leaving.center[0], leaving.center[1], 0] } : view;
     }
     const center: Vec2 = [destination.target[0] ?? 0, destination.target[1] ?? 0];
     const paths = state.data.labels.flatMap((label) => label.paths);
@@ -2023,12 +2041,14 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     explodedBlock = block;
     setExploded(true);
     const layers = layerOrder(runsInBlock(base, block));
-    // Aimed at the middle of the stack, so the street and the deepest layer both fit.
-    const middle = (LAYER_GAP_M * layers.length) / 2;
+    const depth = LAYER_GAP_M * (layers.length + 0.5);
+    // Aimed at the middle of the stack, so the street and the deepest layer both fit, and
+    // turning pivots on the stack.
+    pivotZ = -depth / 2;
     return fitStack(
-      { ...view, target: [center[0], center[1], -middle], rotationOrbit: corner + turns * 90 },
+      { ...view, target: [center[0], center[1], pivotZ], rotationOrbit: corner + turns * 90 },
       block,
-      LAYER_GAP_M * (layers.length + 0.5),
+      depth,
     );
   };
 
@@ -2131,7 +2151,12 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   const diveRemaining = () =>
     motion.dive ? Math.max(0, motion.dive.start + motion.dive.duration - performance.now()) : 0;
 
-  const center = (): Vec2 => [viewState.target[0] ?? 0, viewState.target[1] ?? 0];
+  // The exploded view slides the camera to fit the stack between the panels, so while it's on
+  // the place looked at is its block, not the camera's center; the card follows the block.
+  const center = (): Vec2 =>
+    explode.to === 1 && explodedBlock
+      ? explodedBlock.center
+      : [viewState.target[0] ?? 0, viewState.target[1] ?? 0];
   const zoom = () => viewState.zoom as number;
 
   /** About how far from the orbit center the screen reaches, in meters. */
