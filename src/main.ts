@@ -1700,7 +1700,10 @@ const loadAddress = async (
   askedAt = [0, 0];
   state.inspectables.clear();
   ui.report.hidden = true;
-  ui.input.value = '';
+  // A search blurs the box before it lands, so this clears what was searched. Someone still in
+  // the box is typing over a load they didn't ask for, like the default street on first open,
+  // and keeps their text.
+  if (document.activeElement !== ui.input) ui.input.value = '';
   ui.input.placeholder = prettyAddress(address.label.split(',')[0]!);
   pendingPick = shared?.pick ?? null;
   cameraPlaced = false;
