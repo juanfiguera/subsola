@@ -64,10 +64,17 @@ describe('the ChatGPT plugin package', () => {
     for (const testCase of positive) expect(names).toContain(testCase.tools_triggered);
   });
 
-  it('connects to the one public server, with no headers', () => {
+  // The directory asks every server to declare its auth, even a public one.
+  it('connects to the one public server, with no headers or sign-in', () => {
     const servers = Object.values(
       (JSON.parse(mcpText) as { mcpServers: Record<string, Record<string, unknown>> }).mcpServers,
     );
-    expect(servers).toEqual([{ type: 'streamable-http', url: 'https://subsola.com/mcp' }]);
+    expect(servers).toEqual([
+      {
+        type: 'streamable-http',
+        url: 'https://subsola.com/mcp',
+        extensions: { 'com.openai': { auth: { type: 'none' } } },
+      },
+    ]);
   });
 });
