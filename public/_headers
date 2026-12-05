@@ -27,3 +27,8 @@
 # The fonts the street preview pictures are drawn with (functions/og/street.ts).
 /fonts/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# OpenAI's domain check for the ChatGPT plugin directory reads this token as plain text.
+/.well-known/openai-apps-challenge
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300
