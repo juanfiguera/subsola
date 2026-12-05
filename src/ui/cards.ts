@@ -1,4 +1,4 @@
-import { cityNames, type Region } from '../regions';
+import { type Region } from '../regions';
 import { CITY_CREDITS, linkCredit } from '../attribution';
 import { sinceChoices, splitAtYear, type UtilitySummary } from '../brief';
 import type { RecordsFreshness } from './freshness';
@@ -901,7 +901,7 @@ export const cityCard = (
   current: string | null,
   region: Region,
   others: Region[],
-  // Zoomed in just past the city line, where there's no street to open.
+  // Zoomed in where no address is near the middle of the map.
   missed = false,
 ) => {
   return `
@@ -909,8 +909,8 @@ export const cityCard = (
     ${region.beta ? betaReason(region.beta) : ''}
     ${
       missed
-        ? `<h1 class="card-title">No streets mapped here</h1>
-    <p class="hero-line">Subsola maps ${escapeHtml(cityNames())}. Zoom out and pick a street in one of them.</p>`
+        ? `<h1 class="card-title">No address here</h1>
+    <p class="hero-line">There's no address near the middle of the map. Parks, water and freeways have none, and each city is mapped only inside its city limits. Move the map over a street with buildings and zoom in again.</p>`
         : `<h1 class="card-title">City map</h1>
     <p class="hero-line">Zoom in on any street to see what's under it.</p>`
     }

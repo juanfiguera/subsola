@@ -1628,11 +1628,15 @@ const loadAddress = async (
     // Usually a typo or a place outside the cities; address_not_found counts these.
     console.warn('[subsola] geocode failed', error);
     const from = searchSource(Boolean(arrival), shared);
-    trackEvent('address_searched', { from, found: false });
-    trackEvent('address_not_found', { from });
+    // A city-map miss names the city it happened in (never the spot), so a run of them can be
+    // traced to one city's holes, like Santa Monica inside Los Angeles's frame.
+    const city = arrival ? regionAt(arrival.lngLat)?.id : undefined;
+    trackEvent('address_searched', { from, found: false, ...(city && { city }) });
+    trackEvent('address_not_found', { from, ...(city && { city }) });
     if (arrival) {
-      // Zoomed in on the city map just past the city line, such as Jersey City inside New
-      // York's box. The map stays up for the next try.
+      // Zoomed in on the city map where no address is near: a park, water, a freeway, or just
+      // past the city line, such as Jersey City inside New York's box. The map stays up for the
+      // next try.
       renderCard({ missed: true });
       cityMap.resume();
       return;

@@ -52,6 +52,8 @@ describe('coverageMessage', () => {
     expect(text).toContain('Couldn\'t find "12 Nowhere Lane" in New York City');
     expect(text).toContain('Chicago');
     expect(text).toContain('open the city map');
+    // Most misses are addresses in cities Subsola doesn't map, typed without a comma before the city.
+    expect(text).toContain("If it's somewhere else, Subsola doesn't map it yet.");
   });
 
   it('words an outside place the way the MCP server does', () => {
@@ -80,6 +82,18 @@ describe('coverageCard', () => {
     const html = coverageCard({ kind: 'not-found', typed: 'x' }, '33 Union Square West');
     expect(html).toContain('data-action="open-city"');
     expect(html).toContain('Back to 33 Union Square West');
+  });
+
+  it('asks for a city on a miss outside coverage, not on a covered street without records', () => {
+    expect(coverageCard({ kind: 'not-found', typed: 'x' }, null)).toContain(
+      'data-action="feedback"',
+    );
+    expect(
+      coverageCard({ kind: 'unknown-place', typed: '1 Main St, Hoboken', place: 'Hoboken' }, null),
+    ).toContain('Ask for your city');
+    expect(
+      coverageCard({ kind: 'no-records', address: '9 Far St', region: DEN }, null),
+    ).not.toContain('data-action="feedback"');
   });
 
   it('escapes what was typed', () => {
