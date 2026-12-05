@@ -47,8 +47,9 @@ arbitrary words on an image from subsola.com. Each picture is cached in the data
 for a day under its parsed parameters. Anything that fails (no cells there yet, a fetch timeout)
 serves `/og.png` for ten minutes.
 
-The map's Save image button asks `/og/layers?at=<lat>,<lng>&q=<address>`
-(`functions/og/layers.ts`) for a second picture: the layers under the address lifted apart, each
+`/og/layers?at=<lat>,<lng>&q=<address>` (`functions/og/layers.ts`) draws a second picture, kept
+as a candidate for shared links' preview (the map's Save image button copies the 3D view in the
+browser instead, `src/ui/snapshot.ts`): the layers under the address lifted apart, each
 with its expected depth (`server/og/layers.ts`). It builds the same lot report the MCP server
 answers from (`utilitiesOutFront` in `server/mcp/answers.ts`, `placeAt` in
 `server/mcp/lookup.ts`, so no geocoder is asked), applies the same street-name check before
