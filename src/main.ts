@@ -465,7 +465,9 @@ const sceneHandlers: SceneHandlers = {
   },
   obstacles: () =>
     Array.from(
-      document.querySelectorAll<HTMLElement>('.topbar, .layers, .card, .toolbar, .phone-key'),
+      document.querySelectorAll<HTMLElement>(
+        '.topbar, .views, .layers, .card, .toolbar, .phone-key, .city-button, .share-button, .help-button, .toolbar > button',
+      ),
       (element) => {
         const { left, top, right, bottom } = element.getBoundingClientRect();
         return { x0: left, y0: top, x1: right, y1: bottom };
@@ -1026,6 +1028,8 @@ const saveImage = async (button: HTMLElement) => {
 };
 
 const startProbing = () => {
+  // The dig check drills to real depths, which the exploded view doesn't draw.
+  if (arrivalPreset === 'exploded') goTo('angled');
   state.probing = true;
   state.probe = null;
   open({ kind: 'probe' });
@@ -2809,6 +2813,7 @@ document.addEventListener('keydown', (event) => {
   if (key === '2') goTo('angled');
   if (key === '3') goTo('underground');
   if (key === '4') toggleAerialPhoto();
+  if (key === '6') goTo('exploded');
 });
 
 // Dev-only handle for poking at the scene from the console.

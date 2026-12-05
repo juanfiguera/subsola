@@ -10,6 +10,11 @@ export interface ScenePalette {
   theme: Theme;
   road: Rgba;
   curb: Rgba;
+  /** The exploded view's panes, drawn faint (scene.ts PLATE_ALPHA). */
+  plate: Rgba;
+  /** The exploded view's street layer, solid so it stands apart from the panes under it. */
+  streetPlate: Rgba;
+  streetPlateEdge: Rgba;
   building: Rgba;
   buildingEdge: Rgba;
   /** Street names painted on the road. */
@@ -49,6 +54,9 @@ const LIGHT: ScenePalette = {
   theme: 'light',
   road: [247, 248, 250, 255],
   curb: [182, 190, 202, 255],
+  plate: [255, 255, 255, 255],
+  streetPlate: [214, 219, 227, 255],
+  streetPlateEdge: [150, 159, 174, 255],
   building: [255, 255, 255, 255],
   buildingEdge: [196, 203, 214, 255],
   label: [128, 138, 155, 255],
@@ -83,6 +91,9 @@ const DARK: ScenePalette = {
   // Roads a step lighter than the ground, as on the light model and every dark street map.
   road: [28, 33, 41, 255],
   curb: [78, 87, 102, 255],
+  plate: [58, 66, 80, 255],
+  streetPlate: [40, 46, 57, 255],
+  streetPlateEdge: [96, 106, 122, 255],
   // Lit and shaded by the scene's lights like the white massing; the lights about double it on
   // screen, to a gray a step above the road.
   building: [25, 29, 36, 255],

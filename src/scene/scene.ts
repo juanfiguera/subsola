@@ -32,6 +32,18 @@ import type {
   StreetLabel,
 } from './build';
 import { piecesOf } from './build';
+import { gridBearing } from './orientation';
+import {
+  BLOCK_HALF_M,
+  LAYER_GAP_M,
+  blockCorners,
+  clipPathToBlock,
+  clipRingToBlock,
+  inBlock,
+  layerOrder,
+  layerText,
+  type Block,
+} from './exploded';
 import {
   FONT,
   colorOf,
@@ -91,7 +103,7 @@ import { scenePalette, type ScenePalette } from './palette';
 setLoaderOptions({ core: { worker: false } });
 
 export type Ground = 'plan' | 'photo';
-export type Preset = 'above' | 'angled' | 'underground';
+export type Preset = 'above' | 'angled' | 'underground' | 'exploded';
 export type { ProbeView, WorkZone };
 
 export interface SceneState {
@@ -367,17 +379,24 @@ const PRESETS: Record<Preset, Partial<OrbitViewState>> = {
   angled: { rotationX: 38, zoom: 2.7 },
   // Just under the street, looking up and along the pipes.
   underground: { rotationX: -18, zoom: 3.5 },
+  // Steeper and further back than 3D, so the whole stack of layers under the block fits.
+  exploded: { rotationX: 26, zoom: 1.5 },
 };
 
 // A phone shows a fraction of that width, and at the wide view its pipe labels pile up, so the 3D
 // view comes in closer there. Same width as the phone layout in style.css.
 const NARROW_PX = 900;
 const NARROW_ANGLED_ZOOM = 3.2;
+const NARROW_EXPLODED_ZOOM = 0.7;
 
 const presetFor = (preset: Preset, width: number): Partial<OrbitViewState> =>
-  preset === 'angled' && width < NARROW_PX
-    ? { ...PRESETS.angled, zoom: NARROW_ANGLED_ZOOM }
-    : PRESETS[preset];
+  width >= NARROW_PX
+    ? PRESETS[preset]
+    : preset === 'angled'
+      ? { ...PRESETS.angled, zoom: NARROW_ANGLED_ZOOM }
+      : preset === 'exploded'
+        ? { ...PRESETS.exploded, zoom: NARROW_EXPLODED_ZOOM }
+        : PRESETS[preset];
 
 const INITIAL_VIEW: OrbitViewState = {
   target: [0, 0, 0],
@@ -403,6 +422,8 @@ const REVEAL_MS = 900;
 const REVEAL_AT = 0.4;
 const REVEAL_REACH_M = 320;
 const DRILL_MS = 900;
+const EXPLODE_MS = 900;
+const EXPLODED_TURN = 35;
 // Wheel travel past the widest zoom before handing off to the city map; a few mouse notches.
 const ZOOM_OUT_PUSH = 120;
 const MIN_LABELLED_M = 15;
@@ -418,6 +439,34 @@ interface SectionedView {
   streets: StreetLabel[];
 }
 
+/** One layer of the exploded view. */
+interface Plate {
+  utility: UtilityKind;
+  corners: Vec3[];
+  tagAt: Vec3;
+  /** 1 when the tag reads off to the right of its corner, -1 to the left. */
+  side: 1 | -1;
+  text: string;
+}
+
+const TAG_GAP_PX = 10;
+const TAG_WIDTH_PX = 190;
+
+// The exploded view's panes: faint, so the layers under them still show through.
+const PLATE_ALPHA = 0.3 * 255;
+// The block's curbs traced on each layer: there to place the lines, not to compete with them.
+const LAYER_STREET_ALPHA = 110;
+const LAYER_LINE_PX = 3;
+// The street's roads and curbs sit this far over its solid pane, so the pane doesn't cover them.
+const STREET_LIFT_M = 0.05;
+// Clear of the panels and the screen edge around the fitted stack.
+const STACK_MARGIN_PX = 24;
+// The fit never comes in closer than this, so a block with one layer doesn't fill the screen.
+const STACK_MAX_ZOOM = 3;
+const TAG_ROOM_MIN_PX = 640;
+// Under the lines rather than through them: about a drawn pipe's radius.
+const PLATE_BELOW_M = 0.8;
+
 /** What the user can see right now, recomputed only when the data or the layer switches change. */
 interface Visible {
   runs: PipeRun[];
@@ -431,6 +480,19 @@ interface Visible {
   digSpots: DigSpot[];
   workZones: WorkZone[];
 }
+
+const middleOf = (piece: PipePiece): Vec2 => [
+  (piece.a[0] + piece.b[0]) / 2,
+  (piece.a[1] + piece.b[1]) / 2,
+];
+
+/** The runs with a piece in the block: a long straight run can cross it with no bend inside. */
+const runsInBlock = (source: Visible, block: Block) => {
+  const refs = new Set(
+    source.pieces.filter((piece) => inBlock(block, middleOf(piece))).map((piece) => piece.ref),
+  );
+  return source.runs.filter((run) => refs.has(run.ref));
+};
 
 /**
  * Pipes are drawn oversized, so a shallow one (electric at 0.5 ft) would sit inside the road
@@ -506,7 +568,40 @@ const visibleOf = (state: SceneState): Visible => {
 
 export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) => {
   let state: SceneState | null = null;
+  /** What the switches show, before the exploded view lifts it apart. */
+  let base: Visible | null = null;
   let visible: Visible | null = null;
+  // The exploded view's progress, 0 to 1 (exploded.ts), and how far `visible` has it.
+  const explode = { from: 0, to: 0, start: 0 };
+  let visibleExplode = 0;
+  /** The block the exploded view lifts apart, picked where the view was when it opened. */
+  let explodedBlock: Block | null = null;
+  // The block's roads, curbs and buildings, cut to its square: the street the layers hang under.
+  let blockStreets: {
+    block: Block;
+    data: SceneData;
+    roads: Vec2[][][];
+    curbs: Vec2[][];
+    buildings: SceneBuilding[];
+  } | null = null;
+  const streetsOf = (block: Block, data: SceneData) => {
+    if (blockStreets?.block !== block || blockStreets.data !== data)
+      blockStreets = {
+        block,
+        data,
+        roads: data.roads
+          .map((polygon) =>
+            polygon.map((ring) => clipRingToBlock(ring, block)).filter((ring) => ring.length >= 3),
+          )
+          .filter((polygon) => polygon.length > 0),
+        curbs: data.curbs.flatMap((curb) => clipPathToBlock(curb, block)),
+        buildings: data.buildings.flatMap((building) => {
+          const outline = clipRingToBlock(building.polygon[0] ?? [], block);
+          return outline.length >= 3 ? [{ ...building, polygon: [outline] }] : [];
+        }),
+      };
+    return blockStreets;
+  };
   let labels: PipeLabel[] = [];
   let viewState: OrbitViewState = INITIAL_VIEW;
   let destination: OrbitViewState = INITIAL_VIEW;
@@ -531,6 +626,55 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   };
 
   const zOf = (depthFt: number) => -depthFt * FEET_TO_METERS * (state?.stretch ?? 6);
+
+  const explodeAt = (now: number) => {
+    if (!state?.motion) return explode.to;
+    const t = (now - explode.start) / EXPLODE_MS;
+    return t >= 1 ? explode.to : explode.from + (explode.to - explode.from) * easeInOut(t);
+  };
+
+  const setExploded = (on: boolean) => {
+    const now = performance.now();
+    explode.from = explodeAt(now);
+    explode.to = on ? 1 : 0;
+    explode.start = now;
+    if (!frame) frame = requestAnimationFrame(animate);
+  };
+
+  /**
+   * `source` with the block's lines lifted toward their layers, `t` of the way there, and
+   * everything outside the block left out. Links, ticks, service lines and permit points reach
+   * between depths or hang between the layers, so they go; the mains tell the story.
+   */
+  const explodedOf = (source: Visible, current: SceneState, t: number): Visible => {
+    if (t === 0 || !explodedBlock) return source;
+    const block = explodedBlock;
+    const inside = (point: Vec2) => inBlock(block, point);
+    const runs = runsInBlock(source, block);
+    const metersPerFoot = FEET_TO_METERS * current.stretch;
+    const layerFt = new Map(
+      layerOrder(runs).map((utility, i) => [utility, (LAYER_GAP_M * (i + 1)) / metersPerFoot]),
+    );
+    const lift = <T extends { utility: UtilityKind; depthFt: number }>(item: T): T => {
+      const to = layerFt.get(item.utility);
+      return to === undefined ? item : { ...item, depthFt: item.depthFt + (to - item.depthFt) * t };
+    };
+    const points = source.points.filter(
+      (point) => point.kind !== 'permit-point' && inside(point.position),
+    );
+    return {
+      runs: runs.map(lift),
+      pieces: source.pieces.filter((piece) => inside(middleOf(piece))).map(lift),
+      ticks: [],
+      joints: source.joints.filter((joint) => inside(joint.position)).map(lift),
+      points,
+      assets: points,
+      services: [],
+      links: [],
+      digSpots: source.digSpots.filter((spot) => inside(spot.position)),
+      workZones: source.workZones.filter((zone) => inside(zone.position)),
+    };
+  };
 
   // Orthographic, like a CAD model: parallel lines stay parallel, so pipe spacing reads true.
   // In orthographic mode fovy doesn't change the picture, only how far back the camera sits
@@ -865,7 +1009,13 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   };
 
   function compose() {
-    if (!state || !visible) return;
+    if (!state || !visible || !base) return;
+    const exploded = explodeAt(performance.now());
+    if (exploded !== visibleExplode) {
+      visibleExplode = exploded;
+      visible = explodedOf(base, state, exploded);
+      labels = labelsFor([viewState.target[0], viewState.target[1]]);
+    }
     const section = sectionFor(viewState);
     const { inView, roads, sidewalks, buildings, streets } = sectionedView(
       visible,
@@ -1069,6 +1219,154 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       ? posed.filter((fixture) => Math.hypot(...fixture.position) <= radius)
       : posed;
 
+    // Each layer sits just under its lines, where they're headed, tagged off the corner that's
+    // furthest right on screen, clear of the stack.
+    const plates: Plate[] = [];
+    if (exploded > 0 && explodedBlock) {
+      const corners = blockCorners(explodedBlock);
+      const layers = layerOrder(inView.runs);
+      const zAt = (i: number) => -(LAYER_GAP_M * (i + 1) + PLATE_BELOW_M) * exploded;
+      const obstacles = handlers.obstacles();
+      // Tags for the top and bottom layers both clear the panels and the screen edge.
+      const clear = (corner: Vec2, side: 1 | -1) =>
+        [0, layers.length - 1].every((i) => {
+          const at = project([...corner, zAt(i)]);
+          if (!at) return false;
+          const near = at[0] + side * TAG_GAP_PX;
+          const far = at[0] + side * (TAG_GAP_PX + TAG_WIDTH_PX);
+          const box = {
+            x0: Math.min(near, far),
+            x1: Math.max(near, far),
+            y0: at[1] - 12,
+            y1: at[1] + 12,
+          };
+          return (
+            box.x0 >= 0 &&
+            box.x1 <= container.clientWidth &&
+            box.y0 >= 0 &&
+            box.y1 <= container.clientHeight &&
+            !obstacles.some((o) => o.x0 < box.x1 && box.x0 < o.x1 && o.y0 < box.y1 && box.y0 < o.y1)
+          );
+        });
+      const byX = corners
+        .map((corner) => ({ corner, x: project([...corner, 0])?.[0] ?? -Infinity }))
+        .sort((a, b) => b.x - a.x)
+        .map(({ corner }) => corner);
+      const [right, left] = [byX[0]!, byX[byX.length - 1]!];
+      // Off the right corner reading right, else off the left reading left; with panels on both
+      // sides, inside the left corner, over the layer's own lines.
+      const [tagCorner, side]: [Vec2, 1 | -1] = clear(right, 1)
+        ? [right, 1]
+        : clear(left, -1)
+          ? [left, -1]
+          : [left, 1];
+      layers.forEach((utility, i) => {
+        const z = zAt(i);
+        plates.push({
+          utility,
+          corners: corners.map(([x, y]) => [x, y, z] as Vec3),
+          tagAt: [...tagCorner, z] as Vec3,
+          side,
+          text: layerText(utility, inView.runs),
+        });
+      });
+    }
+
+    // The block's own street on top, its curbs traced faintly on every layer so each reads as
+    // a map of the same block, and a post at each corner tying the stack together.
+    const blockStreetLayers = (block: Block) => {
+      const streets = streetsOf(block, data);
+      const deepest = plates.at(-1)?.corners[0]?.[2] ?? 0;
+      const square = blockCorners(block);
+      return [
+        // The street is the one solid layer, roads and buildings on it, the way a drawing sets
+        // its context layer apart from the systems it explains. Seen from above, it hides
+        // nothing: the layers hang below it. It writes depth so their lines pass behind it.
+        new SolidPolygonLayer<Vec2[]>({
+          id: 'street-plate',
+          data: [square],
+          getPolygon: (d) => d,
+          getFillColor: withAlpha(palette.streetPlate, Math.round(255 * exploded)),
+          updateTriggers: { getFillColor: [exploded, palette.theme] },
+        }),
+        new PathLayer<Vec3[]>({
+          id: 'street-plate-edge',
+          data: [square.map(([x, y]) => [x, y, STREET_LIFT_M] as Vec3)],
+          getPath: (d) => [...d, d[0]!],
+          getColor: palette.streetPlateEdge,
+          opacity: exploded,
+          widthUnits: 'pixels',
+          getWidth: 2,
+          parameters: { depthWriteEnabled: false },
+        }),
+        new SolidPolygonLayer<Vec2[][]>({
+          id: 'block-roads',
+          data: ground === 'plan' ? streets.roads : [],
+          getPolygon: (d) => d.map((ring) => ring.map(([x, y]) => [x, y, STREET_LIFT_M] as Vec3)),
+          getFillColor: palette.road,
+          opacity: exploded * (1 - photoOpacity),
+          parameters: { depthWriteEnabled: false },
+        }),
+        new PathLayer<Vec2[]>({
+          id: 'block-curbs',
+          data: streets.curbs,
+          getPath: (d) => d.map(([x, y]) => [x, y, STREET_LIFT_M * 2] as Vec3),
+          getColor: palette.curb,
+          opacity: exploded,
+          widthUnits: 'pixels',
+          getWidth: 1.25,
+          parameters: { depthWriteEnabled: false },
+        }),
+        new SolidPolygonLayer<SceneBuilding>({
+          id: 'block-buildings',
+          data: streets.buildings,
+          visible: ground !== 'photo' && streets.buildings.length > 0,
+          extruded: true,
+          getPolygon: (d) => d.polygon,
+          getElevation: massingHeight,
+          getFillColor: palette.building,
+          opacity: exploded,
+          material: palette.theme === 'dark' ? DARK_MASSING_MATERIAL : MASSING_MATERIAL,
+        }),
+        new PathLayer<SceneBuilding>({
+          id: 'block-building-edges',
+          data: ground === 'photo' ? [] : streets.buildings,
+          getPath: (d) =>
+            (d.polygon[0] ?? []).map(([x, y]) => [x, y, massingHeight(d) + 0.02] as Vec3),
+          getColor: palette.buildingEdge,
+          opacity: exploded,
+          widthUnits: 'pixels',
+          getWidth: 1,
+        }),
+        new PathLayer<{ path: Vec3[] }>({
+          id: 'layer-streets',
+          data: plates.flatMap((plate) =>
+            streets.curbs.map((curb) => ({
+              path: curb.map(([x, y]) => [x, y, plate.corners[0]![2]] as Vec3),
+            })),
+          ),
+          getPath: (d) => d.path,
+          getColor: withAlpha(palette.curb, LAYER_STREET_ALPHA),
+          opacity: exploded,
+          widthUnits: 'pixels',
+          getWidth: 1,
+          parameters: { depthWriteEnabled: false },
+        }),
+        new LineLayer<Vec2>({
+          id: 'layer-posts',
+          data: square,
+          getSourcePosition: (d) => [d[0], d[1], 0],
+          getTargetPosition: (d) => [d[0], d[1], deepest],
+          getColor: palette.curb,
+          opacity: exploded,
+          widthUnits: 'pixels',
+          getWidth: 1,
+          updateTriggers: { getTargetPosition: deepest },
+          parameters: { depthWriteEnabled: false },
+        }),
+      ];
+    };
+
     const wanted = [
       photoOpacity > 0 &&
         photo.map(
@@ -1087,7 +1385,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         data: ground === 'plan' ? roads : [],
         getPolygon: (d) => d,
         getFillColor: palette.road,
-        opacity: (1 - photoOpacity) * (1 - lowness),
+        // The exploded view keeps only its block's street, so the stack stands on its own.
+        opacity: (1 - photoOpacity) * (1 - lowness) * (1 - exploded),
         parameters: { depthWriteEnabled: false },
       }),
       new PathLayer<Vec2[]>({
@@ -1095,6 +1394,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         data: data.curbs,
         getPath: (d) => d,
         getColor: palette.curb,
+        opacity: 1 - exploded,
         widthUnits: 'pixels',
         getWidth: 1.25,
         parameters: { depthWriteEnabled: false },
@@ -1110,7 +1410,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         getSize: 3.2,
         getColor: palette.label,
         // Painted on the road, these read mirrored from below; the street tags take over there.
-        opacity: 1 - tagging,
+        opacity: (1 - tagging) * (1 - exploded),
         fontFamily: FONT,
         fontWeight: 600,
         characterSet: 'auto',
@@ -1123,7 +1423,9 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       new SolidPolygonLayer<SceneBuilding>({
         id: 'buildings',
         data: buildings,
-        visible: ground !== 'photo' && buildings.length > 0,
+        // Faded out in the exploded view, where they'd stand in front of the layers.
+        visible: ground !== 'photo' && buildings.length > 0 && exploded < 1,
+        opacity: 1 - exploded,
         extruded: true,
         getPolygon: (d) => d.polygon,
         getElevation: massingHeight,
@@ -1132,7 +1434,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       }),
       new PathLayer<SceneBuilding>({
         id: 'building-edges',
-        data: ground === 'photo' ? [] : buildings,
+        data: ground === 'photo' || exploded > 0 ? [] : buildings,
         getPath: (d) =>
           (d.polygon[0] ?? []).map(([x, y]) => [x, y, massingHeight(d) + 0.02] as Vec3),
         getColor: palette.buildingEdge,
@@ -1190,6 +1492,43 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         getColor: (d) => pipeColor(d, 150),
         getWidth: 1,
         updateTriggers: { getColor: triggers, getTargetPosition: triggers },
+      }),
+      ...(exploded > 0 && explodedBlock ? blockStreetLayers(explodedBlock) : []),
+      // The exploded view's layers: a pane of glass under each utility's lines.
+      new SolidPolygonLayer<Plate>({
+        id: 'layer-plates',
+        data: plates,
+        getPolygon: (d) => d.corners,
+        getFillColor: (d) =>
+          withAlpha(
+            palette.plate,
+            Math.round(PLATE_ALPHA * exploded * (faded(d.utility) ? 0.4 : 1)),
+          ),
+        parameters: { depthWriteEnabled: false },
+        updateTriggers: { getFillColor: [exploded, ...triggers] },
+      }),
+      new PathLayer<Plate>({
+        id: 'layer-plate-edges',
+        data: plates,
+        getPath: (d) => [...d.corners, d.corners[0]!],
+        getColor: withAlpha(palette.curb, Math.round(palette.curb[3] * exploded)),
+        widthUnits: 'pixels',
+        getWidth: 1.5,
+        parameters: { depthWriteEnabled: false },
+        updateTriggers: { getColor: [exploded, palette.theme] },
+      }),
+      // Zoomed out to fit the stack, the tubes thin to hairlines; a line of steady width keeps
+      // each layer's lines bold, as in a drawing.
+      new LineLayer<PipePiece>({
+        id: 'layer-lines',
+        data: exploded > 0 ? pieces : [],
+        getSourcePosition: (d) => [d.a[0], d.a[1], zOf(d.depthFt)],
+        getTargetPosition: (d) => [d.b[0], d.b[1], zOf(d.depthFt)],
+        getColor: (d) => pipeColor(d),
+        widthUnits: 'pixels',
+        getWidth: LAYER_LINE_PX,
+        opacity: exploded,
+        updateTriggers: { getColor: triggers },
       }),
       ...tubeLayers({
         pieces,
@@ -1425,7 +1764,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       }),
       new TextLayer<PipeLabel & { lift: number }>({
         id: 'pipe-labels',
-        data: revealing || state.probe ? [] : placedLabels,
+        // The exploded view tags each layer instead (layer-tags).
+        data: revealing || state.probe || exploded > 0 ? [] : placedLabels,
         getPosition: (d) => d.position,
         getText: (d) => d.text,
         getSize: 12,
@@ -1444,6 +1784,28 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         fontWeight: 700,
         characterSet: 'auto',
         parameters: { depthCompare: 'always' },
+      }),
+      new TextLayer<Plate>({
+        id: 'layer-tags',
+        data: exploded > 0.6 ? plates : [],
+        getPosition: (d) => d.tagAt,
+        getText: (d) => d.text,
+        getSize: 12,
+        getColor: (d) => inkRgb(d.utility),
+        getTextAnchor: (d) => (d.side === 1 ? 'start' : 'end'),
+        getAlignmentBaseline: 'center',
+        getPixelOffset: (d) => [d.side * TAG_GAP_PX, 0],
+        background: true,
+        getBackgroundColor: (d) => colorOf(d.utility, faded(d.utility) ? 70 : 255),
+        getBorderColor: (d) => edge(d.utility),
+        getBorderWidth: 1,
+        backgroundPadding: [6, 3],
+        backgroundBorderRadius: 4,
+        fontFamily: FONT,
+        fontWeight: 700,
+        characterSet: 'auto',
+        parameters: { depthCompare: 'always' },
+        updateTriggers: { getBackgroundColor: triggers },
       }),
       new TextLayer<{ text: string; position: Vec2 }>({
         id: 'street-tags',
@@ -1504,7 +1866,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       requestAnimationFrame(() => settleWaiters.splice(0).forEach((resolve) => resolve()));
     stagingDone = !staged.deferred;
 
-    const moving = revealing || motion.dive !== null || probeProgress < 1;
+    const moving =
+      revealing || motion.dive !== null || probeProgress < 1 || exploded !== explode.to;
     const pulsing = state.motion && inView.workZones.length > 0;
     if (moving && !frame) frame = requestAnimationFrame(animate);
     // Active work pulses slowly, and a compose remakes labels, filters and fixtures: at every
@@ -1526,7 +1889,9 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       previous.stretch !== next.stretch ||
       previous.workZones !== next.workZones
     ) {
-      visible = visibleOf(next);
+      base = visibleOf(next);
+      visibleExplode = explodeAt(performance.now());
+      visible = explodedOf(base, next, visibleExplode);
     }
     const probeKey = next.probe ? `${next.probe.position.join(',')}|${next.probe.depthFt}` : '';
     if (probeKey !== motion.probeKey) {
@@ -1565,8 +1930,109 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     }
   };
 
-  const goTo = (preset: Preset, duration = 900) =>
-    transitionTo(presetFor(preset, container.clientWidth), duration);
+  /**
+   * Zooms and slides `view` so the stack, `depth` meters deep under `block`, fills the open map
+   * between the panels, with room on its left for the tags.
+   */
+  const fitStack = (
+    view: Partial<OrbitViewState>,
+    block: Block,
+    depth: number,
+  ): Partial<OrbitViewState> => {
+    const [width, height] = [container.clientWidth, container.clientHeight];
+    const free = {
+      x0: STACK_MARGIN_PX,
+      y0: STACK_MARGIN_PX,
+      x1: width - STACK_MARGIN_PX,
+      y1: height - STACK_MARGIN_PX,
+    };
+    // A tall panel against a side narrows the space from that side; the rest (the top bar, the
+    // toolbar, the camera tabs) from the top or the bottom, whichever half they sit in.
+    for (const box of handlers.obstacles()) {
+      // A phone's round buttons stand one above another at the right edge.
+      const tall = box.y1 - box.y0 > height * 0.3;
+      if (tall && box.x1 < width * 0.4) free.x0 = Math.max(free.x0, box.x1 + STACK_MARGIN_PX);
+      else if ((tall && box.x0 > width * 0.6) || box.x0 > width * 0.75)
+        free.x1 = Math.min(free.x1, box.x0 - STACK_MARGIN_PX);
+      else if ((box.y0 + box.y1) / 2 < height / 2)
+        free.y0 = Math.max(free.y0, box.y1 + STACK_MARGIN_PX);
+      else free.y1 = Math.min(free.y1, box.y0 - STACK_MARGIN_PX);
+    }
+    // Room for the tags off the stack's left corner where there's width to spare; on a phone
+    // they sit over the stack's own corner instead.
+    if (free.x1 - free.x0 > TAG_ROOM_MIN_PX) free.x0 += TAG_GAP_PX + TAG_WIDTH_PX;
+    const trial = { ...destination, ...view } as OrbitViewState;
+    const viewport = viewportFor(trial);
+    if (!viewport || free.x1 - free.x0 < 100 || free.y1 - free.y0 < 100) return view;
+    const points = blockCorners(block)
+      .flatMap(([x, y]) => [
+        [x, y, 0],
+        [x, y, -depth],
+      ])
+      .map((point) => viewport.project(point));
+    const xs = points.map((point) => point[0]!);
+    const ys = points.map((point) => point[1]!);
+    const [left, right, top, bottom] = [
+      Math.min(...xs),
+      Math.max(...xs),
+      Math.min(...ys),
+      Math.max(...ys),
+    ];
+    const scale = Math.min(
+      (free.x1 - free.x0) / (right - left),
+      (free.y1 - free.y0) / (bottom - top),
+    );
+    const zoom = Math.min(STACK_MAX_ZOOM, (trial.zoom as number) + Math.log2(scale));
+    const grown = 2 ** (zoom - (trial.zoom as number));
+    // The target stays at the screen's center, so the stack's middle moves out from it with
+    // the zoom; slide the target so that middle lands in the middle of the open space.
+    const [cx, cy] = [width / 2, height / 2];
+    const middle = [cx + ((left + right) / 2 - cx) * grown, cy + ((top + bottom) / 2 - cy) * grown];
+    const fitted = viewportFor({ ...trial, zoom });
+    if (!fitted) return { ...view, zoom };
+    const target = fitted.unproject(
+      [cx + middle[0]! - (free.x0 + free.x1) / 2, cy + middle[1]! - (free.y0 + free.y1) / 2],
+      { targetZ: trial.target[2] ?? 0 },
+    );
+    return { ...view, zoom, target: [target[0]!, target[1]!, trial.target[2] ?? 0] };
+  };
+
+  /**
+   * A preset's camera. The exploded view picks the block at the view's center, square to its
+   * streets, and turns to one of its corners.
+   */
+  const viewFor = (preset: Preset): Partial<OrbitViewState> => {
+    const view = presetFor(preset, container.clientWidth);
+    if (preset !== 'exploded' || !state || !base) {
+      setExploded(false);
+      return view;
+    }
+    const center: Vec2 = [destination.target[0] ?? 0, destination.target[1] ?? 0];
+    const paths = state.data.labels.flatMap((label) => label.paths);
+    const bearing = gridBearing(paths, center);
+    // Seen square on, a line's place across the street would read as a difference in depth,
+    // so the view turns to a corner: the quarter turn nearest the current view.
+    const corner = bearing + EXPLODED_TURN;
+    const turns = Math.round(((destination.rotationOrbit ?? 0) - corner) / 90);
+    const block: Block = { center, halfAcross: BLOCK_HALF_M, halfUp: BLOCK_HALF_M, bearing };
+    // A new block starts flat, so its lines rise from where they are rather than jumping.
+    if (explodedBlock && distance2(explodedBlock.center, center) > 1) {
+      explode.to = explode.from = 0;
+      visibleExplode = -1;
+    }
+    explodedBlock = block;
+    setExploded(true);
+    const layers = layerOrder(runsInBlock(base, block));
+    // Aimed at the middle of the stack, so the street and the deepest layer both fit.
+    const middle = (LAYER_GAP_M * layers.length) / 2;
+    return fitStack(
+      { ...view, target: [center[0], center[1], -middle], rotationOrbit: corner + turns * 90 },
+      block,
+      LAYER_GAP_M * (layers.length + 0.5),
+    );
+  };
+
+  const goTo = (preset: Preset, duration = 900) => transitionTo(viewFor(preset), duration);
 
   const poseView = ({ target, zoom, tilt, bearing }: CameraPose): Partial<OrbitViewState> => ({
     target: [target[0], target[1], 0],
@@ -1613,8 +2079,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const landing: Partial<OrbitViewState> = options.to
       ? poseView(options.to)
       : {
-          ...presetFor(options.preset ?? 'underground', container.clientWidth),
           target: [target[0], target[1], 0],
+          ...viewFor(options.preset ?? 'underground'),
         };
     if (!options.motion) {
       motion.revealPending = false;
@@ -1715,7 +2181,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
 
   /** From straight down, tips into a preset view while zooming in, like coming in to land. */
   const land = (duration: number, preset: Preset = 'angled') =>
-    transitionTo(presetFor(preset, container.clientWidth), duration, easeInOut);
+    transitionTo(viewFor(preset), duration, easeInOut);
 
   /**
    * Resolves once every layer is on the map and drawn. The first full draw is staged over
