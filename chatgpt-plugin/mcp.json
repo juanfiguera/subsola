@@ -3,7 +3,12 @@
   "mcpServers": {
     "subsola": {
       "type": "streamable-http",
-      "url": "https://subsola.com/mcp"
+      "url": "https://subsola.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": { "type": "none" }
+        }
+      }
     }
   }
 }
