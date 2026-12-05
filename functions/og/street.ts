@@ -1,12 +1,17 @@
 import { z } from 'zod';
-import { initWasm, Resvg } from '@resvg/resvg-wasm';
-import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import { regionAt } from '../../src/regions';
 import { streetName } from '../../src/ui/dom';
 import { cellsUrlFor, indexCacheFor } from '../../server/mcp/lookup';
 import { streetLine } from '../../server/share/meta';
 import { loadPlan, nearestStreetName, streetIsNear } from '../../server/og/plan';
 import { streetPreviewSvg } from '../../server/og/draw';
+import {
+  fallback,
+  loadFonts,
+  pngResponse,
+  startRenderer,
+  type AssetsEnv,
+} from '../../server/og/render';
 
 // Workers forbid eval; without this zod tries new Function once to find out.
 z.config({ jitless: true });
@@ -18,8 +23,7 @@ z.config({ jitless: true });
  * then served from the edge cache; anything that goes wrong serves the site's own picture.
  */
 
-interface Env {
-  ASSETS: { fetch: (request: Request | string) => Promise<Response> };
+interface Env extends AssetsEnv {
   /** Where the cells are; unset, the public bucket. */
   CELLS_URL?: string;
 }
@@ -30,50 +34,12 @@ interface Context {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
-// A day: the cells are rebuilt each night, and a street rarely changes between builds.
-const CACHE_SECONDS = 86_400;
-// Long enough to stop a burst of retries, short enough that a fixed fault clears soon.
-const FALLBACK_SECONDS = 600;
-
-let ready: Promise<void> | null = null;
-const startRenderer = () => {
-  ready ??= initWasm(resvgWasm).catch((error: unknown) => {
-    ready = null;
-    throw error;
-  });
-  return ready;
-};
-
-let fonts: Promise<Uint8Array[]> | null = null;
-const loadFonts = (env: Env, origin: string) => {
-  fonts ??= Promise.all(
-    ['/fonts/Barlow-SemiBold.ttf', '/fonts/BarlowCondensed-ExtraBold.ttf'].map(async (path) => {
-      const res = await env.ASSETS.fetch(new Request(new URL(path, origin)));
-      if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-      return new Uint8Array(await res.arrayBuffer());
-    }),
-  ).catch((error: unknown) => {
-    fonts = null;
-    throw error;
-  });
-  return fonts;
-};
-
 const atSchema = z
   .tuple([
     z.coerce.number().finite().min(-90).max(90),
     z.coerce.number().finite().min(-180).max(180),
   ])
   .transform(([lat, lng]): [number, number] => [lng, lat]);
-
-const fallback = async (env: Env, origin: string) => {
-  const res = await env.ASSETS.fetch(new Request(new URL('/og.png', origin)));
-  const headers = new Headers({
-    'Content-Type': 'image/png',
-    'Cache-Control': `public, max-age=${FALLBACK_SECONDS}`,
-  });
-  return new Response(res.body, { status: res.ok ? 200 : 502, headers });
-};
 
 const preview = async ({ request, env, waitUntil }: Context) => {
   const url = new URL(request.url);
@@ -111,24 +77,8 @@ const preview = async ({ request, env, waitUntil }: Context) => {
       loaded.plan,
       loaded.facts,
     );
-    const resvg = new Resvg(svg, {
-      font: { fontBuffers, defaultFontFamily: 'Barlow', loadSystemFonts: false },
-    });
-    const rendered = resvg.render();
-    const png = rendered.asPng();
-    // Wasm memory isn't collected; an isolate draws many pictures.
-    rendered.free();
-    resvg.free();
-    console.info(
-      `[subsola og] ${region.short} ${png.byteLength} bytes in ${Date.now() - started} ms`,
-    );
-    const response = new Response(png.slice().buffer, {
-      headers: {
-        'Content-Type': 'image/png',
-        'Cache-Control': `public, max-age=${CACHE_SECONDS}`,
-        'X-Content-Type-Options': 'nosniff',
-      },
-    });
+    const { bytes, response } = pngResponse(svg, fontBuffers);
+    console.info(`[subsola og] ${region.short} ${bytes} bytes in ${Date.now() - started} ms`);
     waitUntil(cache.put(key, response.clone()));
     return response;
   } catch (error) {

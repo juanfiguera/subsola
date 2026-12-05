@@ -8,7 +8,7 @@ preview.
 Cloudflare Pages decides each request in this order:
 
 1. **Functions**, for the paths in the `_routes.json` that `wrangler pages functions build`
-   writes from `functions/`: `/` (`functions/index.ts`), `/og/street`, `/mcp`, `/api/feedback`.
+   writes from `functions/`: `/` (`functions/index.ts`), `/og/street`, `/og/layers`, `/mcp`, `/api/feedback`.
 2. **Static files** in `dist/`. Pages drops `.html`, so `dist/seattle.html` answers `/seattle`
    (and `/seattle.html` redirects there), `dist/insights.html` answers `/insights`.
 3. **`dist/404.html`**, with status 404, for everything else. Its presence is what turns off
@@ -46,6 +46,14 @@ within 80 m of the spot; otherwise the nearest street's name, so a crafted URL c
 arbitrary words on an image from subsola.com. Each picture is cached in the data center's cache
 for a day under its parsed parameters. Anything that fails (no cells there yet, a fetch timeout)
 serves `/og.png` for ten minutes.
+
+The map's Save image button asks `/og/layers?at=<lat>,<lng>&q=<address>`
+(`functions/og/layers.ts`) for a second picture: the layers under the address lifted apart, each
+with its expected depth (`server/og/layers.ts`). It builds the same lot report the MCP server
+answers from (`utilitiesOutFront` in `server/mcp/answers.ts`, `placeAt` in
+`server/mcp/lookup.ts`, so no geocoder is asked), applies the same street-name check before
+printing the typed address, and shares the renderer, cache and fallback with `/og/street`
+(`server/og/render.ts`).
 
 Measured locally (wrangler pages dev, cold isolate): 0.8 to 2.1 s per new picture, most of it
 fetching cells; 70 to 370 ms of that is the resvg render. Cached: under 10 ms.

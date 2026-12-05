@@ -599,6 +599,35 @@ const withJob = (work: string, job: PermitJob | null) => {
   return note ? `${work} (${note}${job!.workOrder ? `, work order ${job!.workOrder}` : ''})` : work;
 };
 
+/**
+ * Each utility in the street out front as the answers report it: its depth, how it was placed
+ * and how sure that is. The saved street picture (functions/og/layers.ts) draws from this too,
+ * so the picture and the answers never disagree.
+ */
+export const utilitiesOutFront = (report: LotReport, region: Region): WhatsUnder['utilities'] =>
+  report.mains.map((main) => {
+    const { placement, placedBy, confidence } = placementOf(main);
+    return {
+      utility: main.utility,
+      // San Diego's and Los Angeles's storm drains are reported apart from the sewer.
+      label: isStormDrain(main.surveyed) ? 'Storm drain' : utilityLabel(main.utility),
+      distanceFromLotLineFt: feet(main.distanceM),
+      diameterIn: main.surveyed?.diameterIn ?? null,
+      depth: depthOf(main, region),
+      placement,
+      placedBy,
+      confidence: CONFIDENCE_LABELS[confidence].label,
+      confidenceDetail: CONFIDENCE_LABELS[confidence].detail,
+      permitsOnBlock: main.surveyed || main.assumed ? null : main.digs,
+      permitYears: main.firstYear
+        ? main.firstYear === main.lastYear
+          ? String(main.firstYear)
+          : `${main.firstYear} to ${main.lastYear}`
+        : null,
+      permittees: [...new Set(main.permittees.map(ownerName))].slice(0, 3),
+    };
+  });
+
 export const whatsUnderAnswer = ({
   asked,
   farther = [],
@@ -619,28 +648,7 @@ export const whatsUnderAnswer = ({
     lot: lotName(report.bbl, region),
     leadServiceLine: leadServiceLine(report, region, serviceLots),
     houseSewer: houseSewer(report, region),
-    utilities: report.mains.map((main) => {
-      const { placement, placedBy, confidence } = placementOf(main);
-      return {
-        utility: main.utility,
-        // San Diego's and Los Angeles's storm drains are reported apart from the sewer.
-        label: isStormDrain(main.surveyed) ? 'Storm drain' : utilityLabel(main.utility),
-        distanceFromLotLineFt: feet(main.distanceM),
-        diameterIn: main.surveyed?.diameterIn ?? null,
-        depth: depthOf(main, region),
-        placement,
-        placedBy,
-        confidence: CONFIDENCE_LABELS[confidence].label,
-        confidenceDetail: CONFIDENCE_LABELS[confidence].detail,
-        permitsOnBlock: main.surveyed || main.assumed ? null : main.digs,
-        permitYears: main.firstYear
-          ? main.firstYear === main.lastYear
-            ? String(main.firstYear)
-            : `${main.firstYear} to ${main.lastYear}`
-          : null,
-        permittees: [...new Set(main.permittees.map(ownerName))].slice(0, 3),
-      };
-    }),
+    utilities: utilitiesOutFront(report, region),
     permittedToday: report.live.map((record) => ({
       utility: record.utility,
       permittee: ownerName(record.permittee),
