@@ -711,6 +711,7 @@ export const lotReportHtml = (report: LotReport, heading: ReportHeading) => {
   return `
     <div class="report-bar">
       <button class="pill" data-action="close-report">Back to the map</button>
+      <button class="pill" data-action="save-image">Save image</button>
       <button class="pill pill-ink" data-action="print-report">Print or save as PDF</button>
     </div>
     <article class="report-page">

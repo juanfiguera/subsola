@@ -27,6 +27,7 @@ export type AnalyticsEvent =
   | 'city_switched'
   | 'dig_checked'
   | 'link_copied'
+  | 'image_saved'
   | 'feedback_sent'
   | 'load_crashed'
   | 'load_repeated'

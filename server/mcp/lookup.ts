@@ -241,29 +241,45 @@ export const lookupPlace = async (
     return found.reason === 'timeout'
       ? { ok: false, reason: 'timeout' }
       : { ok: false, reason: 'not-found', problem: found.problem };
+  return placeAt(found.address, found.region, deps, { reachM, filter, differs: found.differs });
+};
 
+/**
+ * The records around an address already placed, with no geocoding: the saved street picture
+ * knows its spot from the map (functions/og/layers.ts), so it skips the city's lookup.
+ */
+export const placeAt = async (
+  address: GeocodedAddress,
+  region: Region,
+  deps: LookupDeps,
+  {
+    reachM,
+    filter = forStreetAt,
+    differs = false,
+  }: { reachM: number; filter?: (origin: Position) => CellFilter; differs?: boolean },
+): Promise<Lookup> => {
   let index: CellIndex;
   try {
     index = await deps.cellIndex();
   } catch (error) {
     console.error('[subsola mcp] cell index failed', String(error));
-    return { ok: false, reason: 'data-unavailable', region: found.region.id };
+    return { ok: false, reason: 'data-unavailable', region: region.id };
   }
-  const frame = createFrame(found.address.lngLat);
+  const frame = createFrame(address.lngLat);
   const wanted = builtCellsAround(frame, [0, 0], reachM, index.cells);
-  if (!wanted.length) return { ok: false, reason: 'no-records', region: found.region.id };
+  if (!wanted.length) return { ok: false, reason: 'no-records', region: region.id };
 
-  const { loaded, failed } = await loadCells(deps, wanted, filter(found.address.lngLat));
+  const { loaded, failed } = await loadCells(deps, wanted, filter(address.lngLat));
   // The count only: a cell's name says roughly where the address is.
   if (failed) console.error(`[subsola mcp] ${failed} of ${wanted.length} cells failed to load`);
-  if (!loaded.length) return { ok: false, reason: 'data-unavailable', region: found.region.id };
+  if (!loaded.length) return { ok: false, reason: 'data-unavailable', region: region.id };
 
   return {
     ok: true,
     place: {
-      address: found.address,
-      region: found.region,
-      differs: found.differs,
+      address,
+      region,
+      differs,
       frame,
       builtAt: index.builtAt,
       records: mergeCells(frame, loaded),

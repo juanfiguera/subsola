@@ -244,6 +244,7 @@ export const homeCard = ({
   return `${heading}
     ${digButton}
     <button class="pill report-cta" data-action="report">View lot report</button>
+    ${pipes.length ? '<button class="pill report-cta" data-action="save-image">Save image of this street</button>' : ''}
     <a class="ai-link" href="/mcp" data-mcp-link="address card">${CHAT_ICON}Ask your AI assistant about this address</a>
     ${liveSection(active)}
     <section class="card-section">

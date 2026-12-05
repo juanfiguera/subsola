@@ -951,6 +951,64 @@ const copyLink = async () => {
 };
 ui.share.addEventListener('click', () => void copyLink());
 
+// The picture last fetched, so a second tap can share it: a phone's share sheet only opens
+// straight from a tap, and fetching the picture can outlast that.
+let savedImage: { url: string; file: File } | null = null;
+
+/**
+ * The street's layers as a picture (/og/layers), into the phone's share sheet or downloaded.
+ * The request carries the spot and the street line, as a shared link's preview does.
+ */
+const saveImage = async (button: HTMLElement) => {
+  const address = state.address;
+  if (!address || button.getAttribute('aria-busy') === 'true') return;
+  const street = address.label.split(',')[0]!;
+  const [lng, lat] = address.lngLat;
+  const url = `/og/layers?at=${lat.toFixed(5)},${lng.toFixed(5)}&q=${encodeURIComponent(street)}`;
+  // Kept from the first tap, so the button reads the same once it's done.
+  const label = (button.dataset.label ??= button.textContent ?? '');
+  const share = phone.matches && typeof navigator.canShare === 'function';
+  try {
+    if (savedImage?.url !== url) {
+      button.setAttribute('aria-busy', 'true');
+      button.textContent = 'Making the image…';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const name = `subsola-${street
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')}.png`;
+      savedImage = { url, file: new File([await res.blob()], name, { type: 'image/png' }) };
+    }
+    const { file } = savedImage;
+    if (share && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: `What's under ${street}` });
+      trackEvent('image_saved', { city: state.region.id, how: 'share sheet' });
+    } else {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      trackEvent('image_saved', { city: state.region.id, how: 'download' });
+    }
+    button.textContent = label;
+  } catch (error) {
+    // Closing the share sheet rejects too; that one isn't a failure.
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      button.textContent = label;
+    } else if (error instanceof DOMException && error.name === 'NotAllowedError') {
+      // The tap's permission ran out while the picture was made; the next tap shares it.
+      button.textContent = 'Image ready. Tap to share';
+    } else {
+      console.error('[subsola] save image failed', error);
+      button.textContent = "Couldn't make the image. Try again";
+    }
+  } finally {
+    button.removeAttribute('aria-busy');
+  }
+};
+
 const startProbing = () => {
   state.probing = true;
   state.probe = null;
@@ -1014,6 +1072,7 @@ ui.card.addEventListener('click', (event) => {
   if (target.dataset.action === 'guide-done') return dismissGuide();
   if (target.dataset.action === 'explainer') return openExplainer('card');
   if (target.dataset.action === 'open-city') return void enterCity();
+  if (target.dataset.action === 'save-image') return void saveImage(target);
   if (target.dataset.action === 'beta') {
     const reason = ui.card.querySelector<HTMLElement>('#beta-reason');
     if (!reason) return;
@@ -1095,6 +1154,7 @@ const closeReport = () => {
 ui.report.addEventListener('click', (event) => {
   const target = (event.target as Element).closest<HTMLElement>('[data-action]');
   if (target?.dataset.action === 'close-report') closeReport();
+  if (target?.dataset.action === 'save-image') void saveImage(target);
   if (target?.dataset.action === 'print-report') {
     trackEvent('report_printed', { city: state.region.id });
     window.print();
