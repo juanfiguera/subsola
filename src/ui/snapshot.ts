@@ -20,6 +20,8 @@ export const captionLines = ({ recordsAsOf }: PictureCaption) => [
 
 const STRIP_CSS_PX = 76;
 const PAD_CSS_PX = 16;
+// The site's mark: a strip of locator paint, electric, gas, telecom, water, sewer (style.css .mark).
+const MARK_COLORS = ['#e3262b', '#f2c200', '#f47c20', '#1f6fd1', '#2e9a48'];
 
 /**
  * Draws `view` (a canvas just redrawn, so its pixels are still there) above the strip. Must run
@@ -49,18 +51,47 @@ export const framePicture = (
   context.fillStyle = colors.line;
   context.fillRect(0, view.height, picture.width, Math.max(1, scale));
 
+  // The mark and wordmark sit small at the strip's top right, as the site's header has them.
+  const markSize = 13 * scale;
+  context.font = `800 ${16 * scale}px "Barlow Condensed", sans-serif`;
+  const wordWidth = context.measureText('Subsola').width;
+  const brandWidth = markSize + 5 * scale + wordWidth;
+  const brandX = picture.width - pad - brandWidth;
+  const markY = view.height + 18 * scale;
+  context.save();
+  context.beginPath();
+  context.roundRect(brandX, markY, markSize, markSize, 3.5 * scale);
+  context.clip();
+  MARK_COLORS.forEach((color, i) => {
+    context.fillStyle = color;
+    context.fillRect(brandX + (i * markSize) / 5, markY, markSize / 5 + 0.5, markSize);
+  });
+  context.restore();
+  context.fillStyle = colors.muted;
+  context.textBaseline = 'alphabetic';
+  context.fillText('Subsola', brandX + markSize + 5 * scale, markY + markSize - 0.5 * scale);
+
   // Lines shrink to fit a narrow phone rather than run off the edge; the two small lines share
-  // one size, set by the wider, so they read as a pair.
+  // one size, set by the wider, so they read as a pair. The title leaves room for the brand.
   const room = picture.width - pad * 2;
-  const write = (lines: [string, number][], font: (size: number) => string, size: number) => {
+  const write = (
+    lines: [string, number][],
+    font: (size: number) => string,
+    size: number,
+    width = room,
+  ) => {
     context.font = font(size * scale);
     const widest = Math.max(...lines.map(([text]) => context.measureText(text).width));
-    if (widest > room) context.font = font((size * scale * room) / widest);
+    if (widest > width) context.font = font((size * scale * width) / widest);
     for (const [text, y] of lines) context.fillText(text, pad, view.height + y * scale);
   };
-  context.textBaseline = 'alphabetic';
   context.fillStyle = colors.ink;
-  write([[caption.title, 30]], (size) => `800 ${size}px "Barlow Condensed", sans-serif`, 24);
+  write(
+    [[caption.title, 30]],
+    (size) => `800 ${size}px "Barlow Condensed", sans-serif`,
+    24,
+    room - brandWidth - 16 * scale,
+  );
   context.fillStyle = colors.muted;
   const [records, notice] = captionLines(caption);
   write(
