@@ -18,7 +18,7 @@ export type CoverageMiss =
   | { kind: 'no-records'; address: string; region: Region };
 
 const HOW_TO_FIX =
-  'Search a house number, street and city, like 25-87 37th St, Queens, or 800 F St NW, Washington, DC, or open the city map and zoom in on a street.';
+  "If it's in one of them, search a house number, street and city, like 25-87 37th St, Queens, or 800 F St NW, Washington, DC, or open the city map and zoom in on a street. If it's somewhere else, Subsola doesn't map it yet.";
 
 export const coverageMessage = (miss: CoverageMiss): { title: string; text: string } => {
   switch (miss.kind) {
@@ -61,5 +61,6 @@ export const coverageCard = (miss: CoverageMiss, backTo: string | null) => {
       <h2>Subsola maps</h2>
       <ul class="coverage-cities">${covered.map((name) => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
     </section>
+    ${miss.kind === 'no-records' ? '' : '<p class="fine">Subsola adds the cities people ask for. <button class="link" data-action="feedback">Ask for your city</button></p>'}
     <p class="fine">Planning to dig anywhere? Call 811 first: it's free, and it's the law.</p>`;
 };
