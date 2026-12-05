@@ -53,31 +53,31 @@
             {
               "description": "Utilities and depths at a Washington, DC address",
               "prompt": "What utilities run under the street in front of 1350 Pennsylvania Ave NW, Washington, DC, and how deep are they?",
-              "tools_triggered": ["whats_under"],
+              "tools_triggered": "whats_under",
               "expected_behavior": "Calls whats_under with the address. Lists each utility in the street with its distance from the lot line and expected depth, says how each line was placed, gives the records-as-of date, says it is public records rather than a utility locate, and ends with DC's 811 notice."
             },
             {
               "description": "Lead status of a New York water service line",
               "prompt": "Is the water service line at 350 5th Ave in New York lead?",
-              "tools_triggered": ["whats_under"],
+              "tools_triggered": "whats_under",
               "expected_behavior": "Calls whats_under. Says NYC DEP lists the service line to this lot as not lead, known from a field inspection, and gives the records-as-of date."
             },
             {
               "description": "Recent permits near San Francisco City Hall",
               "prompt": "Who has dug up the street near 1 Dr Carlton B Goodlett Pl, San Francisco, since 2025?",
-              "tools_triggered": ["recent_digs"],
+              "tools_triggered": "recent_digs",
               "expected_behavior": "Calls recent_digs with since_year 2025. Lists permits newest first with the utility, the permit holder (such as PG&E), the work, the issue date and the street, and says how many were found."
             },
             {
               "description": "Gas work near an address in Chicago",
               "prompt": "Has Peoples Gas been digging near 233 S Wacker Dr in Chicago?",
-              "tools_triggered": ["recent_digs"],
+              "tools_triggered": "recent_digs",
               "expected_behavior": "Calls recent_digs with utility gas. Lists Peoples Gas excavation permits near the address with their dates, streets and distances, and notes whether any are permitted today."
             },
             {
               "description": "Planning a small dig in Los Angeles",
               "prompt": "I'm putting in a fence at 200 N Spring St in Los Angeles. What's under the street there, and what should I do first?",
-              "tools_triggered": ["whats_under"],
+              "tools_triggered": "whats_under",
               "expected_behavior": "Calls whats_under. Summarizes the utilities likely in the street and their expected depths, says LADWP doesn't publish service lines by lot, and tells the person to call 811 before digging. Never says the spot is safe to dig."
             }
           ],

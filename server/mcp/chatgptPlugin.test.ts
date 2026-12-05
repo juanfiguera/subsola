@@ -19,7 +19,7 @@ interface Plugin {
       onboardingSkill: string;
       review: {
         test_cases: {
-          positive: { prompt: string; tools_triggered: string[]; expected_behavior: string }[];
+          positive: { prompt: string; tools_triggered: string; expected_behavior: string }[];
           negative: { prompt: string }[];
         };
       };
@@ -60,8 +60,8 @@ describe('the ChatGPT plugin package', () => {
     expect(positive).toHaveLength(5);
     expect(negative).toHaveLength(3);
     const names = TOOLS.map((tool) => tool.name);
-    for (const testCase of positive)
-      for (const tool of testCase.tools_triggered) expect(names).toContain(tool);
+    // The directory's validator takes one tool name as a string, not a list.
+    for (const testCase of positive) expect(names).toContain(testCase.tools_triggered);
   });
 
   it('connects to the one public server, with no headers', () => {
