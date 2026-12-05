@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PipeRun } from './build';
-import { blockCorners, inBlock, layerOrder, layerText } from './exploded';
+import { blockCorners, inBlock, layerOrder, layerProgress, layerText } from './exploded';
 
 const run = (utility: PipeRun['utility'], depthFt: number, measured?: number) =>
   ({
@@ -58,5 +58,21 @@ describe('layerText', () => {
     );
     expect(layerText('sewer', [run('sewer', 9, 9), run('sewer', 5)])).toMatch(/^Sewer, est\. /);
     expect(layerText('electric', [run('electric', 3)])).toBe('Electric, depth unknown');
+  });
+});
+
+describe('layerProgress', () => {
+  it('starts and ends every layer in place', () => {
+    for (const i of [0, 2, 4]) {
+      expect(layerProgress(0, i, 5)).toBe(0);
+      expect(layerProgress(1, i, 5)).toBe(1);
+    }
+  });
+
+  it('opens the stack from the top down, each layer flying past its place before settling', () => {
+    expect(layerProgress(0.3, 0, 5)).toBeGreaterThan(layerProgress(0.3, 4, 5));
+    expect(layerProgress(0.3, 4, 5)).toBe(0);
+    const path = Array.from({ length: 21 }, (_, step) => layerProgress(step / 20, 0, 5));
+    expect(Math.max(...path)).toBeGreaterThan(1);
   });
 });

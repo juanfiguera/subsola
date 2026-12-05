@@ -158,3 +158,21 @@ export const clipPathToBlock = (path: Vec2[], block: Block): Vec2[][] => {
   if (current.length > 1) pieces.push(current);
   return pieces;
 };
+
+// Each layer sets off a little after the one above it, so the stack opens from the top down.
+const STAGGER = 0.4;
+// How far past its place a layer flies before it settles back, as a share of the way there.
+const OVERSHOOT = 1.7;
+
+/**
+ * How far layer `index` of `count` is toward its place when the explode as a whole is `t` of
+ * the way (0 to 1). Staggered and springing past its mark before it settles, so the stack
+ * reads as bursting apart rather than sliding.
+ */
+export const layerProgress = (t: number, index: number, count: number) => {
+  const delay = count > 1 ? (STAGGER * index) / (count - 1) : 0;
+  const p = Math.min(1, Math.max(0, (t - delay) / (1 - STAGGER)));
+  if (p === 0 || p === 1) return p;
+  const q = p - 1;
+  return 1 + (OVERSHOOT + 1) * q ** 3 + OVERSHOOT * q ** 2;
+};
