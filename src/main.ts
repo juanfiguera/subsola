@@ -130,6 +130,7 @@ import {
 import { SUGGESTION_LIMIT, suggestAddresses, type CitySuggestion } from './sources/suggest';
 import { createAddressIndex } from './sources/addressIndex';
 import { attachSuggestions } from './ui/suggestions';
+import { framePicture, pictureBlob } from './ui/snapshot';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
 import { canDrawWebGL2, isInAppBrowser } from './device';
@@ -951,38 +952,54 @@ const copyLink = async () => {
 };
 ui.share.addEventListener('click', () => void copyLink());
 
-// The picture last fetched, so a second tap can share it: a phone's share sheet only opens
-// straight from a tap, and fetching the picture can outlast that.
-let savedImage: { url: string; file: File } | null = null;
+// A picture the share sheet refused because the tap's permission ran out while it was made;
+// the next tap shares it as it was rather than making another.
+let pendingImage: File | null = null;
 
 /**
- * The street's layers as a picture (/og/layers), into the phone's share sheet or downloaded.
- * The request carries the spot and the street line, as a shared link's preview does.
+ * The 3D view as it is on screen, with the address strip (ui/snapshot.ts), into the phone's
+ * share sheet or downloaded. Drawn in the browser, so nothing is sent anywhere.
  */
 const saveImage = async (button: HTMLElement) => {
   const address = state.address;
-  if (!address || button.getAttribute('aria-busy') === 'true') return;
+  if (!address || !sceneLoaded || button.getAttribute('aria-busy') === 'true') return;
   const street = address.label.split(',')[0]!;
-  const [lng, lat] = address.lngLat;
-  const url = `/og/layers?at=${lat.toFixed(5)},${lng.toFixed(5)}&q=${encodeURIComponent(street)}`;
   // Kept from the first tap, so the button reads the same once it's done.
   const label = (button.dataset.label ??= button.textContent ?? '');
   const share = phone.matches && typeof navigator.canShare === 'function';
   try {
-    if (savedImage?.url !== url) {
+    let file = pendingImage;
+    pendingImage = null;
+    if (!file) {
       button.setAttribute('aria-busy', 'true');
-      button.textContent = 'Making the image…';
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const view = scene.snapshot();
+      if (!view) throw new Error('No scene canvas');
+      const css = getComputedStyle(document.documentElement);
+      const token = (name: string) => css.getPropertyValue(name).trim();
+      const picture = framePicture(
+        view,
+        { title: `${street}, ${state.region.name}`, recordsAsOf: recordsAsOf() },
+        {
+          ground: getComputedStyle(view.parentElement ?? view).backgroundColor,
+          panel: token('--panel'),
+          ink: token('--ink'),
+          muted: token('--ink-2'),
+          line: token('--line'),
+        },
+      );
       const name = `subsola-${street
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')}.png`;
-      savedImage = { url, file: new File([await res.blob()], name, { type: 'image/png' }) };
+      file = new File([await pictureBlob(picture)], name, { type: 'image/png' });
     }
-    const { file } = savedImage;
     if (share && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: `What's under ${street}` });
+      try {
+        await navigator.share({ files: [file], title: `What's under ${street}` });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'NotAllowedError') pendingImage = file;
+        throw error;
+      }
       trackEvent('image_saved', { city: state.region.id, how: 'share sheet' });
     } else {
       const link = document.createElement('a');
@@ -998,7 +1015,6 @@ const saveImage = async (button: HTMLElement) => {
     if (error instanceof DOMException && error.name === 'AbortError') {
       button.textContent = label;
     } else if (error instanceof DOMException && error.name === 'NotAllowedError') {
-      // The tap's permission ran out while the picture was made; the next tap shares it.
       button.textContent = 'Image ready. Tap to share';
     } else {
       console.error('[subsola] save image failed', error);

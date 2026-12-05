@@ -1736,9 +1736,16 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     compose();
   };
 
+  /** The view drawn fresh for Save image; read it before this task ends (ui/snapshot.ts). */
+  const snapshot = () => {
+    deck.redraw('snapshot');
+    return deck.getCanvas();
+  };
+
   return {
     update,
     whenSettled,
+    snapshot,
     setHydrant,
     setSignal,
     goTo,

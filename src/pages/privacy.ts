@@ -42,7 +42,7 @@ export const privacyPage = (stylesheet: string) =>
       'When you pick an address or press Enter, your browser sends it to that city’s own address lookup (the city or county geocoder) to place it on the map. Those services have their own policies.',
       'Map tiles, aerial photos and city open data load from their publishers’ servers, and the street data from Subsola’s own file server. They see the request like any website does.',
       'A shared link carries the address in the link itself (<code>?q=...</code>). Nobody gets it unless you share the link.',
-      'Save image sends the spot and the street address to Subsola’s server, which draws the picture from its records and sends it back. Nothing about the request is kept.',
+      'Save image copies the 3D view in your browser. The picture is made on your device and isn’t sent to Subsola.',
       'The map sets no cookies. It keeps two small notes in your browser’s storage: whether you have seen the welcome guide, and how far a page load got, so a load that crashed can be reported on your next visit (stages only, never an address).',
     ])}
       ${section('analytics', 'Analytics and error reports', [
