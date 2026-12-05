@@ -220,6 +220,9 @@ export const attachSuggestions = ({
   };
 
   input.addEventListener('input', () => requests.update(input.value));
+  // A fast typist can start before the app's script runs; those keystrokes fired no input event
+  // anyone heard, so look up whatever is already in the box.
+  if (input.value) requests.update(input.value);
 
   input.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
