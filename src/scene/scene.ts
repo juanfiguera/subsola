@@ -468,7 +468,7 @@ const STACK_MARGIN_PX = 24;
 // The fit never comes in closer than this, so a block with one layer doesn't fill the screen.
 const STACK_MAX_ZOOM = 3;
 const TAG_ROOM_MIN_PX = 640;
-const STACK_BLEED = 1.15;
+const STACK_BLEED = 1.25;
 // Under the lines rather than through them: about a drawn pipe's radius.
 const PLATE_BELOW_M = 0.8;
 
@@ -667,7 +667,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         utility,
         {
           feet: (LAYER_GAP_M * (i + 1)) / metersPerFoot,
-          progress: layerProgress(t, i, order.length),
+          progress: layerProgress(t, explode.to === 1),
         },
       ]),
     );
@@ -1029,6 +1029,16 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   function compose() {
     if (!state || !visible || !base) return;
     const exploded = explodeAt(performance.now());
+    // Opening, the camera sinks with the stack's middle: the street rises as the deep layers
+    // sink, and the stack opens about its middle rather than dropping away from the street.
+    if (explode.to === 1 && exploded > 0 && !motion.dive && pivotZ !== 0) {
+      const z = pivotZ * layerProgress(exploded, true);
+      if (Math.abs((viewState.target[2] ?? 0) - z) > 0.01) {
+        viewState = { ...viewState, target: [viewState.target[0]!, viewState.target[1]!, z] };
+        destination = { ...destination, target: viewState.target };
+        deck.setProps({ initialViewState: { ...viewState } });
+      }
+    }
     if (exploded !== visibleExplode) {
       visibleExplode = exploded;
       visible = explodedOf(base, state, exploded);
@@ -1244,7 +1254,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       const corners = blockCorners(explodedBlock);
       const layers = layerOrder(inView.runs);
       const zAt = (i: number) =>
-        -(LAYER_GAP_M * (i + 1) + PLATE_BELOW_M) * layerProgress(exploded, i, layers.length);
+        -(LAYER_GAP_M * (i + 1) + PLATE_BELOW_M) * layerProgress(exploded, explode.to === 1);
       const obstacles = handlers.obstacles();
       // Tags for the top and bottom layers both clear the panels and the screen edge.
       const clear = (corner: Vec2, side: 1 | -1) =>
@@ -2045,14 +2055,22 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     // Aimed at the middle of the stack, so the street and the deepest layer both fit, and
     // turning pivots on the stack.
     pivotZ = -depth / 2;
-    return fitStack(
+    const fitted = fitStack(
       { ...view, target: [center[0], center[1], pivotZ], rotationOrbit: corner + turns * 90 },
       block,
       depth,
     );
+    // A flat block starts with the camera at street level; it sinks to the stack's middle as
+    // the layers open (compose), so the stack bursts open about its middle.
+    return explode.from > 0 ? fitted : { ...fitted, target: [center[0], center[1], 0] };
   };
 
-  const goTo = (preset: Preset, duration = 900) => transitionTo(viewFor(preset), duration);
+  // Opening, the camera turns to the corner in the lead-in, before the layers burst apart.
+  const goTo = (preset: Preset, duration = 900) =>
+    transitionTo(
+      viewFor(preset),
+      preset === 'exploded' && explode.from === 0 ? EXPLODE_LEAD_MS : duration,
+    );
 
   const poseView = ({ target, zoom, tilt, bearing }: CameraPose): Partial<OrbitViewState> => ({
     target: [target[0], target[1], 0],

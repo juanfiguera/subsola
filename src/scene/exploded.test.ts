@@ -62,17 +62,17 @@ describe('layerText', () => {
 });
 
 describe('layerProgress', () => {
-  it('starts and ends every layer in place', () => {
-    for (const i of [0, 2, 4]) {
-      expect(layerProgress(0, i, 5)).toBe(0);
-      expect(layerProgress(1, i, 5)).toBe(1);
+  it('starts and ends in place both ways', () => {
+    for (const opening of [true, false]) {
+      expect(layerProgress(0, opening)).toBe(0);
+      expect(layerProgress(1, opening)).toBe(1);
     }
   });
 
-  it('opens the stack from the top down, each layer flying past its place before settling', () => {
-    expect(layerProgress(0.3, 0, 5)).toBeGreaterThan(layerProgress(0.3, 4, 5));
-    expect(layerProgress(0.3, 4, 5)).toBe(0);
-    const path = Array.from({ length: 21 }, (_, step) => layerProgress(step / 20, 0, 5));
-    expect(Math.max(...path)).toBeGreaterThan(1);
+  it('springs past its place opening, and closes without pushing outward first', () => {
+    const path = (opening: boolean) =>
+      Array.from({ length: 21 }, (_, step) => layerProgress(step / 20, opening));
+    expect(Math.max(...path(true))).toBeGreaterThan(1);
+    expect(Math.max(...path(false))).toBe(1);
   });
 });
