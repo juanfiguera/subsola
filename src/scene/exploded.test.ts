@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import type { PipeRun } from './build';
+import { blockCorners, inBlock, layerOrder, layerText } from './exploded';
+
+const run = (utility: PipeRun['utility'], depthFt: number, measured?: number) =>
+  ({
+    ref: `${utility}-${depthFt}`,
+    utility,
+    path: [],
+    depthFt,
+    digSpots: 0,
+    ...(measured !== undefined ? { surveyed: { depthFt: measured } } : {}),
+  }) as PipeRun;
+
+describe('inBlock', () => {
+  it('turns the square with the street grid', () => {
+    const square = { center: [0, 0] as [number, number], halfAcross: 10, halfUp: 10, bearing: 0 };
+    const turned = { ...square, bearing: 45 };
+    // 12 m out on the diagonal: inside the square's corner, past the turned one's edge.
+    expect(inBlock(square, [8.5, 8.5])).toBe(true);
+    expect(inBlock(turned, [8.5, 8.5])).toBe(false);
+    // 13 m north: past the square's edge, inside the turned one's corner.
+    expect(inBlock(square, [0, 13])).toBe(false);
+    expect(inBlock(turned, [0, 13])).toBe(true);
+  });
+
+  it('runs long across the grid and short up it', () => {
+    const block = { center: [0, 0] as [number, number], halfAcross: 20, halfUp: 5, bearing: 0 };
+    expect(inBlock(block, [18, 0])).toBe(true);
+    expect(inBlock(block, [0, 8])).toBe(false);
+  });
+
+  it('has its corners on its edge', () => {
+    const block = { center: [5, 5] as [number, number], halfAcross: 20, halfUp: 10, bearing: 20 };
+    for (const corner of blockCorners(block))
+      expect(inBlock({ ...block, halfAcross: 20.001, halfUp: 10.001 }, corner)).toBe(true);
+  });
+});
+
+describe('layerOrder', () => {
+  it('stacks the shallowest utility on top, crews order for ties', () => {
+    expect(
+      layerOrder([
+        run('sewer', 8),
+        run('water', 4),
+        run('sewer', 5),
+        run('gas', 4),
+        run('telecom', 4),
+      ]),
+    ).toEqual(['telecom', 'gas', 'water', 'sewer']);
+  });
+});
+
+describe('layerText', () => {
+  it('gives the published depths of the layer, marked as estimates unless measured', () => {
+    expect(layerText('sewer', [run('sewer', 9, 9), run('sewer', 16.4, 16.4)])).toBe(
+      'Sewer, 9 ft to 16 ft 6 in',
+    );
+    expect(layerText('sewer', [run('sewer', 9, 9), run('sewer', 5)])).toMatch(/^Sewer, est\. /);
+    expect(layerText('electric', [run('electric', 3)])).toBe('Electric, depth unknown');
+  });
+});
