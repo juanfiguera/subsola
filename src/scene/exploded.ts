@@ -21,12 +21,18 @@ export interface Block {
   bearing: number;
 }
 
-// About a city block across: enough street to see each line's run, few enough lines to read.
-// Square: long sheets were tried and read worse.
-export const BLOCK_HALF_M = 50;
-// Between layers, in scene meters: about a third of a layer's height on screen at the view's
-// tilt, so each layer mostly clears the one above and reads on its own.
-export const LAYER_GAP_M = 40;
+// The block is the street the 3D view was showing, so the exploded view keeps about its zoom
+// and detail; a fixed city block made it zoom far out from a close look. At most a city block
+// across, few enough lines to read; at least enough street to see each line's run. Square:
+// long sheets were tried and read worse.
+export const BLOCK_HALF_MAX_M = 50;
+export const BLOCK_HALF_MIN_M = 15;
+// Between layers, as a share of the block's half width: about a third of a layer's height on
+// screen at the view's tilt, so each layer mostly clears the one above and reads on its own.
+const LAYER_GAP_PER_HALF = 0.8;
+
+/** Between layers, in scene meters. Scales with the block, so the stack keeps its shape. */
+export const layerGap = (block: Block) => block.halfAcross * LAYER_GAP_PER_HALF;
 // Degrees off the street grid the view turns. Seen square on, a line's place across the street
 // reads as a difference in depth, so the exploded view, and the first view of a street to
 // match it, look in from a corner.

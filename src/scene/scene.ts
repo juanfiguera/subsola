@@ -34,8 +34,9 @@ import type {
 import { piecesOf } from './build';
 import { gridBearing } from './orientation';
 import {
-  BLOCK_HALF_M,
-  LAYER_GAP_M,
+  BLOCK_HALF_MAX_M,
+  BLOCK_HALF_MIN_M,
+  layerGap,
   blockCorners,
   clipPathToBlock,
   clipRingToBlock,
@@ -429,6 +430,8 @@ const DRILL_MS = 900;
 const EXPLODE_MS = 1600;
 // How near the corner angle the view can be for the exploded view to keep it.
 const CLOSE_ENOUGH_DEG = 8;
+// The exploded block's half width, as a share of the ground across the screen.
+const BLOCK_OF_VIEW = 0.35;
 // A button's camera move.
 const VIEW_MS = 900;
 // Opening is closing played backwards: closing shuts the stack, then moves the camera once the
@@ -690,7 +693,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       order.map((utility, i) => [
         utility,
         {
-          feet: (LAYER_GAP_M * (i + 1)) / metersPerFoot,
+          feet: (layerGap(block) * (i + 1)) / metersPerFoot,
           progress: layerProgress(t),
         },
       ]),
@@ -1296,7 +1299,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     if (exploded > 0 && explodedBlock) {
       const corners = blockCorners(explodedBlock);
       const layers = layerOrder(inView.runs);
-      const zAt = (i: number) => -(LAYER_GAP_M * (i + 1) + PLATE_BELOW_M) * layerProgress(exploded);
+      const gap = layerGap(explodedBlock);
+      const zAt = (i: number) => -(gap * (i + 1) + PLATE_BELOW_M) * layerProgress(exploded);
       const obstacles = handlers.obstacles();
       // Tags for the top and bottom layers both clear the panels and the screen edge.
       const clear = (corner: Vec2, side: 1 | -1) =>
@@ -2096,16 +2100,35 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     // A street opens at about this angle already (main.ts), from a grid read off slightly
     // different streets; keep it rather than nudge the view a few degrees.
     const orbit = Math.abs(current - turned) < CLOSE_ENOUGH_DEG ? current : turned;
-    const block: Block = { center, halfAcross: BLOCK_HALF_M, halfUp: BLOCK_HALF_M, bearing };
+    // About the street on screen: the width of ground across the middle, a little in from the
+    // edges, since the turned square reaches past its own width.
+    const viewport = viewportFor(destination);
+    const [left, right] = [0, container.clientWidth].map((x) =>
+      viewport?.unproject([x, container.clientHeight / 2], { targetZ: 0 }),
+    );
+    const across =
+      left && right ? Math.hypot(right[0]! - left[0]!, right[1]! - left[1]!) : Infinity;
+    // Already open (a resize refits it), the block stays: the fitted view is no guide to it.
+    const half =
+      explode.to === 1 && explodedBlock
+        ? explodedBlock.halfAcross
+        : Math.min(
+            BLOCK_HALF_MAX_M,
+            Math.max(BLOCK_HALF_MIN_M, Math.round(across * BLOCK_OF_VIEW)),
+          );
+    const block: Block = { center, halfAcross: half, halfUp: half, bearing };
     // A new block starts flat, so its lines rise from where they are rather than jumping.
-    if (explodedBlock && distance2(explodedBlock.center, center) > 1) {
+    if (
+      explodedBlock &&
+      (distance2(explodedBlock.center, center) > 1 || explodedBlock.halfAcross !== half)
+    ) {
       explode.to = explode.from = 0;
       visibleExplode = -1;
     }
     explodedBlock = block;
     setExploded(true);
     const layers = layerOrder(runsInBlock(base, block));
-    const depth = LAYER_GAP_M * (layers.length + 0.5);
+    const depth = layerGap(block) * (layers.length + 0.5);
     // Aimed at the middle of the stack, so the street and the deepest layer both fit, and
     // turning pivots on the stack.
     stackZ = pivotZ = -depth / 2;
