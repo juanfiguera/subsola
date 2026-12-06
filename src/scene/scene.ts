@@ -38,6 +38,7 @@ import {
   BLOCK_HALF_MIN_M,
   layerGap,
   blockAround,
+  blockPlace,
   blockCorners,
   clipPathToBlock,
   clipRingToBlock,
@@ -2152,8 +2153,14 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       pivotZ = 0;
       return leaving ? { ...view, target: [leaving.center[0], leaving.center[1], 0] } : view;
     }
-    const center: Vec2 = [destination.target[0] ?? 0, destination.target[1] ?? 0];
     const paths = state.data.labels.flatMap((label) => label.paths);
+    const viewCenter: Vec2 = [destination.target[0] ?? 0, destination.target[1] ?? 0];
+    // Already open (a resize refits it), the block stays where it is.
+    const place =
+      explode.to === 1 && explodedBlock
+        ? { center: explodedBlock.center, leastHalf: BLOCK_HALF_MIN_M }
+        : blockPlace(viewCenter, state.address?.position, paths);
+    const center = place.center;
     const bearing = gridBearing(paths, center);
     // Turned to a corner (CORNER_TURN): the quarter turn nearest the current view.
     const corner = bearing + CORNER_TURN;
@@ -2192,11 +2199,12 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     // stays: the fitted view is no guide to it.
     const near = (destination.zoom as number) - EXPLODE_ZOOM_BACK;
     const fits = (half: number) => (fitWith(blockOf(half)).view.zoom as number) >= near;
-    let half = BLOCK_HALF_MIN_M;
+    // Never smaller than holds the address and its street, even if that zooms out further.
+    let half = place.leastHalf;
     if (explode.to === 1 && explodedBlock) half = explodedBlock.halfAcross;
     else if (fits(BLOCK_HALF_MAX_M)) half = BLOCK_HALF_MAX_M;
-    else if (fits(BLOCK_HALF_MIN_M)) {
-      let [low, high] = [BLOCK_HALF_MIN_M, BLOCK_HALF_MAX_M];
+    else if (fits(place.leastHalf)) {
+      let [low, high] = [place.leastHalf, BLOCK_HALF_MAX_M];
       while (high - low > 1) {
         const middle = (low + high) / 2;
         if (fits(middle)) low = middle;

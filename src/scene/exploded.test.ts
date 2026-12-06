@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { PipeRun } from './build';
 import {
+  ADDRESS_NEAR_M,
   blockAround,
+  blockPlace,
   blockCorners,
   inBlock,
   layerOrder,
   layerProgress,
   layerText,
+  nearestOnPaths,
   sceneFade,
 } from './exploded';
 
@@ -105,5 +108,43 @@ describe('blockAround', () => {
 
   it('stays put for a point far off', () => {
     expect(blockAround(block, [200, 0], 4)).toEqual(block);
+  });
+});
+
+describe('blockPlace', () => {
+  // Two streets running east, 80 m apart, with lots between them.
+  const streets: [number, number][][] = [
+    [
+      [-200, 0],
+      [200, 0],
+    ],
+    [
+      [-200, 80],
+      [200, 80],
+    ],
+  ];
+
+  it('finds the nearest point on a line', () => {
+    expect(nearestOnPaths(streets, [10, 30])).toEqual([10, 0]);
+    expect(nearestOnPaths([], [10, 30])).toBeNull();
+  });
+
+  it('sits halfway between a nearby address and the street in front of it, holding both', () => {
+    const { center, leastHalf } = blockPlace([0, 40], [20, 50], streets);
+    expect(center[0]).toBeCloseTo(20);
+    expect(center[1]).toBeCloseTo(65);
+    expect(leastHalf).toBeGreaterThanOrEqual(15 + 15);
+    expect(
+      inBlock({ center, halfAcross: leastHalf, halfUp: leastHalf, bearing: 0 }, [20, 50]),
+    ).toBe(true);
+  });
+
+  it('takes the street nearest the view when the address is far', () => {
+    expect(blockPlace([0, 30], [ADDRESS_NEAR_M + 10, 30], streets).center).toEqual([0, 0]);
+    expect(blockPlace([0, 30], undefined, streets).center).toEqual([0, 0]);
+  });
+
+  it('keeps the view when there are no streets', () => {
+    expect(blockPlace([5, 5], undefined, []).center).toEqual([5, 5]);
   });
 });
