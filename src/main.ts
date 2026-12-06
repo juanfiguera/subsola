@@ -224,7 +224,7 @@ siteLinksCorner.addEventListener('click', (event) => {
 
 // Phones, upright or on their side: the layout in style.css switches at the same sizes.
 const phone = window.matchMedia('(max-width: 900px), (max-height: 520px)');
-const sheet = createSheet(ui.sheet, ui.sheetHandle, phone);
+const sheet = createSheet(ui.sheet, ui.sheetHandle, ui.card, phone);
 
 const setLayersOpen = (open: boolean) => {
   if (open) document.body.dataset.layers = 'open';
