@@ -1459,6 +1459,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           (tile, i) =>
             new BitmapLayer({
               id: `photo-${i}`,
+              // A bitmap draws its image, not data, but staging (staging.ts) holds back a layer
+              // whose data is empty, and deck.gl defaults it to empty: without this the photo
+              // never came on.
+              ...({ data: [tile] } as object),
               image: tile.image,
               bounds: tile.bounds,
               opacity: photoOpacity,
