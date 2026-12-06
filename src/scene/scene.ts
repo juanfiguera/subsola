@@ -426,8 +426,12 @@ const REVEAL_AT = 0.4;
 const REVEAL_REACH_M = 320;
 const DRILL_MS = 900;
 const EXPLODE_MS = 1600;
-// Opening, the camera turns to the corner first and the explode starts once it's mostly there.
-const EXPLODE_LEAD_MS = 450;
+// A button's camera move.
+const VIEW_MS = 900;
+// Opening is closing played backwards: closing shuts the stack, then moves the camera once the
+// layers are flat, while the street is still fading back. So opening moves the camera first and
+// starts the explode that long before the move ends.
+const EXPLODE_LEAD_MS = VIEW_MS - LIFT_START * EXPLODE_MS;
 const EXPLODED_TURN = 35;
 // Wheel travel past the widest zoom before handing off to the city map; a few mouse notches.
 const ZOOM_OUT_PUSH = 120;
@@ -2072,7 +2076,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   };
 
   // Opening, the camera turns to the corner in the lead-in, before the layers burst apart.
-  const goTo = (preset: Preset, duration = 900) => {
+  const goTo = (preset: Preset, duration = VIEW_MS) => {
     window.clearTimeout(cameraWait);
     const closing = preset !== 'exploded' && explode.to === 1 && state?.motion;
     const spread = explodeAt(performance.now());
@@ -2084,7 +2088,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       cameraWait = window.setTimeout(() => transitionTo(view, duration), wait);
       return;
     }
-    transitionTo(view, preset === 'exploded' && explode.from === 0 ? EXPLODE_LEAD_MS : duration);
+    transitionTo(view, duration);
   };
 
   const poseView = ({ target, zoom, tilt, bearing }: CameraPose): Partial<OrbitViewState> => ({
