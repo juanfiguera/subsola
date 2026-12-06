@@ -480,7 +480,11 @@ const STACK_MARGIN_PX = 24;
 // The fit never comes in closer than this, so a block with one layer doesn't fill the screen.
 const STACK_MAX_ZOOM = 3;
 const TAG_ROOM_MIN_PX = 640;
+// The bottom layer may run this much past the open space, for bigger layers. The top never
+// does: the street and its address tag are what say where the stack is.
 const STACK_BLEED = 1.25;
+// The address tag's text, over the point its stem reaches.
+const ADDRESS_TAG_TEXT_PX = 24;
 // Under the lines rather than through them: about a drawn pipe's radius.
 const PLATE_BELOW_M = 0.8;
 
@@ -2054,8 +2058,21 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         [x, y, -depth],
       ])
       .map((point) => viewport.project(point));
+    const address = state?.address;
+    const tag =
+      // Near the block, not only in it: a small block can end just short of the lot.
+      address &&
+      inBlock(
+        { ...block, halfAcross: block.halfAcross * 2, halfUp: block.halfUp * 2 },
+        address.position,
+      )
+        ? viewport.project([...address.position, ADDRESS_TAG_M])
+        : null;
     const xs = points.map((point) => point[0]!);
-    const ys = points.map((point) => point[1]!);
+    const ys = [
+      ...points.map((point) => point[1]!),
+      ...(tag ? [tag[1]! - ADDRESS_TAG_TEXT_PX] : []),
+    ];
     const [left, right, top, bottom] = [
       Math.min(...xs),
       Math.max(...xs),
@@ -2069,8 +2086,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const scale = Math.min(
       (cx - free.x0) / Math.max(1, cx - left),
       (free.x1 - cx) / Math.max(1, right - cx),
-      // The top and bottom layers may run a little past the space, for bigger layers.
-      ((cy - free.y0) * STACK_BLEED) / Math.max(1, cy - top),
+      (cy - free.y0) / Math.max(1, cy - top),
       ((free.y1 - cy) * STACK_BLEED) / Math.max(1, bottom - cy),
     );
     if (!(scale > 0)) return view;

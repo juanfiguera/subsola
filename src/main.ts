@@ -2643,6 +2643,10 @@ const goTo = (preset: Preset) => {
   trackEvent('view_changed', { view: preset, city: state.region.id, from_city_map: inCity() });
   arrivalPreset = preset;
   if (inCity()) return backToStreet(preset);
+  // The dig check cuts the street open at real depths, which the exploded view lifts apart, so
+  // it closes first (startProbing does the reverse).
+  if (preset === 'exploded' && state.view.kind === 'probe')
+    open({ kind: 'home' }, { focus: false });
   scene.goTo(preset);
   markPreset(preset);
 };
