@@ -37,6 +37,7 @@ import {
   BLOCK_HALF_MAX_M,
   BLOCK_HALF_MIN_M,
   layerGap,
+  blockAround,
   blockCorners,
   clipPathToBlock,
   clipRingToBlock,
@@ -430,6 +431,8 @@ const DRILL_MS = 900;
 const EXPLODE_MS = 1600;
 // How near the corner angle the view can be for the exploded view to keep it.
 const CLOSE_ENOUGH_DEG = 8;
+// How far in from the block's edge a nearby address is brought, as a share of its half width.
+const ADDRESS_IN_BLOCK = 0.2;
 // How far the exploded view may zoom out from the 3D view to fit the stack, in zoom steps
 // (each halves the scale): a step back, so the street in focus stays in focus.
 const EXPLODE_ZOOM_BACK = 0.5;
@@ -1087,6 +1090,12 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     if (!state || !visible || !base) return;
     const exploded = explodeAt(performance.now());
     const shown = sceneFade(exploded);
+    // An address off the exploded block fades with the street around it, so its tag doesn't
+    // hang beside the stack.
+    const addressFade =
+      state.address && explodedBlock && !inBlock(explodedBlock, state.address.position)
+        ? 1 - shown
+        : 1;
     // Opening, the camera sinks with the stack's middle: the street rises as the deep layers
     // sink, and the stack opens about its middle rather than dropping away from the street.
     if (exploded > 0 && !motion.dive && stackZ !== 0) {
@@ -1196,7 +1205,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       tagging > 0.5 ? streetTagsNear(streets, center, 1 / 2 ** viewState.zoom) : [];
 
     // The address tag claims its space first, then the street tags, then the pipe labels.
-    const addressAt = state.address ? project([...state.address.position, ADDRESS_TAG_M]) : null;
+    const addressAt =
+      state.address && addressFade > 0 ? project([...state.address.position, ADDRESS_TAG_M]) : null;
     const reserved = [
       ...handlers.obstacles(),
       ...(addressAt && state.address
@@ -1928,6 +1938,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         new LineLayer<{ label: string; position: Vec2 }>({
           id: 'address-pin',
           data: [state.address],
+          opacity: addressFade,
+          visible: addressFade > 0,
           getSourcePosition: (d) => [d.position[0], d.position[1], 0],
           getTargetPosition: (d) => [d.position[0], d.position[1], ADDRESS_TAG_M],
           getColor: palette.addressStem,
@@ -1938,6 +1950,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         new TextLayer<{ label: string; position: Vec2 }>({
           id: 'address-label',
           data: [state.address],
+          opacity: addressFade,
+          visible: addressFade > 0,
           getPosition: (d) => [d.position[0], d.position[1], ADDRESS_TAG_M],
           getText: (d) => d.label,
           getSize: 13,
@@ -2073,12 +2087,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       .map((point) => viewport.project(point));
     const address = state?.address;
     const tag =
-      // Near the block, not only in it: a small block can end just short of the lot.
-      address &&
-      inBlock(
-        { ...block, halfAcross: block.halfAcross * 2, halfUp: block.halfUp * 2 },
-        address.position,
-      )
+      address && inBlock(block, address.position)
         ? viewport.project([...address.position, ADDRESS_TAG_M])
         : null;
     const xs = points.map((point) => point[0]!);
@@ -2130,7 +2139,13 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     // different streets; keep it rather than nudge the view a few degrees.
     const orbit = Math.abs(current - turned) < CLOSE_ENOUGH_DEG ? current : turned;
     const visible = base;
-    const blockOf = (half: number): Block => ({ center, halfAcross: half, halfUp: half, bearing });
+    // Slid to take in the address when it's just off the block: its tag otherwise floated in the
+    // empty space beside the stack, over street the view had faded away.
+    const address = state.address?.position;
+    const blockOf = (half: number): Block => {
+      const square = { center, halfAcross: half, halfUp: half, bearing };
+      return address ? blockAround(square, address, half * ADDRESS_IN_BLOCK) : square;
+    };
     const fitWith = (block: Block) => {
       const layers = layerOrder(runsInBlock(visible, block));
       const depth = layerGap(block) * (layers.length + 0.5);
@@ -2138,7 +2153,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       // turning pivots on the stack.
       const aimed: Partial<OrbitViewState> = {
         ...view,
-        target: [center[0], center[1], -depth / 2],
+        target: [block.center[0], block.center[1], -depth / 2],
         rotationOrbit: orbit,
       };
       return { block, depth, view: fitStack(aimed, block, depth) };
@@ -2161,21 +2176,21 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       }
       half = Math.floor(low);
     }
+    const { block, depth, view: fitted } = fitWith(blockOf(half));
     // A new block starts flat, so its lines rise from where they are rather than jumping.
     if (
       explodedBlock &&
-      (distance2(explodedBlock.center, center) > 1 || explodedBlock.halfAcross !== half)
+      (distance2(explodedBlock.center, block.center) > 1 || explodedBlock.halfAcross !== half)
     ) {
       explode.to = explode.from = 0;
       visibleExplode = -1;
     }
-    const { block, depth, view: fitted } = fitWith(blockOf(half));
     explodedBlock = block;
     setExploded(true);
     stackZ = pivotZ = -depth / 2;
     // A flat block starts with the camera at street level; it sinks to the stack's middle as
     // the layers open (compose), so the stack bursts open about its middle.
-    return explode.from > 0 ? fitted : { ...fitted, target: [center[0], center[1], 0] };
+    return explode.from > 0 ? fitted : { ...fitted, target: [block.center[0], block.center[1], 0] };
   };
 
   // Opening, the camera turns to the corner in the lead-in, before the layers burst apart.
