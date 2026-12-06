@@ -468,6 +468,8 @@ const PLATE_ALPHA = 0.3 * 255;
 // The block's curbs traced on each layer: there to place the lines, not to compete with them.
 const LAYER_STREET_ALPHA = 110;
 const LAYER_LINE_PX = 3;
+// Thinner than the mains, so the branches read as coming off them.
+const CONNECTION_LINE_PX = 1.5;
 // The street's roads and curbs sit this far over its solid pane, so the pane doesn't cover them.
 const STREET_LIFT_M = 0.05;
 // Clear of the panels and the screen edge around the fitted stack.
@@ -491,6 +493,16 @@ interface Visible {
   links: AssetLink[];
   digSpots: DigSpot[];
   workZones: WorkZone[];
+  /** The exploded view only: service lines and fixture branches, flat on their layers. */
+  connections?: Connection[];
+}
+
+/** A line off a main, to a lot or a fixture, as the exploded view draws it. */
+interface Connection {
+  utility: UtilityKind;
+  a: Vec2;
+  b: Vec2;
+  depthFt: number;
 }
 
 const middleOf = (piece: PipePiece): Vec2 => [
@@ -663,8 +675,9 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
 
   /**
    * `source` with the block's lines lifted toward their layers, `t` of the way there, and
-   * everything outside the block left out. Links, ticks, service lines and permit points reach
-   * between depths or hang between the layers, so they go; the mains tell the story.
+   * everything outside the block left out. Service lines and fixture branches ride on their
+   * main's layer as flat connections; their risers and shafts would reach through the layers
+   * above, so they go, as do ticks and permit points.
    */
   const explodedOf = (source: Visible, current: SceneState, t: number): Visible => {
     if (t === 0 || !explodedBlock) return source;
@@ -691,6 +704,20 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const points = source.points.filter(
       (point) => point.kind !== 'permit-point' && inside(point.position),
     );
+    // Starting on a main in the block and on a layer; cut where they leave the block.
+    const connections = [
+      ...source.services.map(({ utility, a, b, depthFt }) => ({ utility, a, b, depthFt })),
+      ...source.links.map(({ utility, to, from, depthFt }) => ({
+        utility,
+        a: to,
+        b: from,
+        depthFt,
+      })),
+    ].flatMap((line): Connection[] => {
+      if (!layers.has(line.utility) || !inside(line.a)) return [];
+      const [piece] = clipPathToBlock([line.a, line.b], block);
+      return piece ? [lift({ ...line, a: piece[0]!, b: piece[piece.length - 1]! })] : [];
+    });
     return {
       runs: runs.map(lift),
       pieces: source.pieces.filter((piece) => inside(middleOf(piece))).map(lift),
@@ -702,6 +729,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       links: [],
       digSpots: source.digSpots.filter((spot) => inside(spot.position)),
       workZones: source.workZones.filter((zone) => inside(zone.position)),
+      connections,
     };
   };
 
@@ -1567,6 +1595,17 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         getColor: (d) => pipeColor(d),
         widthUnits: 'pixels',
         getWidth: LAYER_LINE_PX,
+        opacity: shown,
+        updateTriggers: { getColor: triggers },
+      }),
+      new LineLayer<Connection>({
+        id: 'layer-connections',
+        data: exploded > 0 ? (visible.connections ?? []) : [],
+        getSourcePosition: (d) => [d.a[0], d.a[1], zOf(d.depthFt)],
+        getTargetPosition: (d) => [d.b[0], d.b[1], zOf(d.depthFt)],
+        getColor: (d) => colorOf(d.utility, faded(d.utility) ? 40 : 255),
+        widthUnits: 'pixels',
+        getWidth: CONNECTION_LINE_PX,
         opacity: shown,
         updateTriggers: { getColor: triggers },
       }),
