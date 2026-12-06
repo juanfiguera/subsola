@@ -512,15 +512,19 @@ interface Connection {
   depthFt: number;
 }
 
-const middleOf = (piece: PipePiece): Vec2 => [
-  (piece.a[0] + piece.b[0]) / 2,
-  (piece.a[1] + piece.b[1]) / 2,
-];
+/**
+ * The part of a piece inside the block, or null. A long piece can cross a small block with
+ * neither end nor its middle in it.
+ */
+const pieceInBlock = (piece: PipePiece, block: Block): PipePiece | null => {
+  const [inside] = clipPathToBlock([piece.a, piece.b], block);
+  return inside ? { ...piece, a: inside[0]!, b: inside[inside.length - 1]! } : null;
+};
 
 /** The runs with a piece in the block: a long straight run can cross it with no bend inside. */
 const runsInBlock = (source: Visible, block: Block) => {
   const refs = new Set(
-    source.pieces.filter((piece) => inBlock(block, middleOf(piece))).map((piece) => piece.ref),
+    source.pieces.filter((piece) => pieceInBlock(piece, block)).map((piece) => piece.ref),
   );
   return source.runs.filter((run) => refs.has(run.ref));
 };
@@ -727,7 +731,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     });
     return {
       runs: runs.map(lift),
-      pieces: source.pieces.filter((piece) => inside(middleOf(piece))).map(lift),
+      pieces: source.pieces.flatMap((piece) => {
+        const inside = pieceInBlock(piece, block);
+        return inside ? [lift(inside)] : [];
+      }),
       ticks: [],
       joints: source.joints.filter((joint) => inside(joint.position)).map(lift),
       points,
@@ -1526,24 +1533,25 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       new SolidPolygonLayer<Vec2[][]>({
         id: 'road-slab',
         data: roads,
-        visible: lowness > 0 && roads.length > 0,
+        visible: lowness > 0 && shown < 1 && roads.length > 0,
         extruded: true,
         getPolygon: (d) => d.map((ring) => ring.map(([x, y]) => [x, y, -SLAB_M] as Vec3)),
         getElevation: SLAB_M,
         getFillColor: palette.roadAbove,
-        opacity: lowness,
+        // The exploded view keeps only its block's street, like the flat roads.
+        opacity: lowness * (1 - shown),
         material: false,
         parameters: { depthWriteEnabled: false },
       }),
       new SolidPolygonLayer<Vec2[][]>({
         id: 'sidewalk-slab',
         data: sidewalks,
-        visible: lowness > 0 && sidewalks.length > 0,
+        visible: lowness > 0 && shown < 1 && sidewalks.length > 0,
         extruded: true,
         getPolygon: (d) => d.map((ring) => ring.map(([x, y]) => [x, y, -SLAB_M] as Vec3)),
         getElevation: SLAB_M,
         getFillColor: palette.sidewalkAbove,
-        opacity: lowness,
+        opacity: lowness * (1 - shown),
         material: false,
         parameters: { depthWriteEnabled: false },
       }),
