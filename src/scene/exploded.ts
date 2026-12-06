@@ -159,18 +159,19 @@ export const clipPathToBlock = (path: Vec2[], block: Block): Vec2[][] => {
   return pieces;
 };
 
-// How far past its place a layer flies before it settles back, opening.
-const OVERSHOOT = 1.2;
+// Opening, the city fades out and the block's panes fade in first, then the layers spread, so
+// the stack bursts out of a quiet street. The overlap keeps it from reading as two steps.
+// Closing runs the same path backwards: the layers draw together, then the city comes back.
+// Springing the layers out at once was tried: on a phone they landed in a frame or two, before
+// the city had faded, and the panes arrived last, so it read backwards.
+const FADE_END = 0.35;
+const LIFT_START = 0.2;
 
-/**
- * How far the layers are toward their places when the explode as a whole is `t` of the way
- * (0 to 1). Opening, they spring out past their marks and settle, so the stack bursts open;
- * closing, they draw straight back together, with no push outward first.
- */
-export const layerProgress = (t: number, opening: boolean) => {
-  const p = Math.min(1, Math.max(0, t));
-  if (p === 0 || p === 1) return p;
-  if (!opening) return p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
-  const q = p - 1;
-  return 1 + (OVERSHOOT + 1) * q ** 3 + OVERSHOOT * q ** 2;
-};
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+const easeInOut = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
+
+/** How far the city has faded out and the block's panes in, for the explode at `t` (0 to 1). */
+export const sceneFade = (t: number) => easeInOut(clamp01(t / FADE_END));
+
+/** How far the layers are toward their places, for the explode at `t` (0 to 1). */
+export const layerProgress = (t: number) => easeInOut(clamp01((t - LIFT_START) / (1 - LIFT_START)));

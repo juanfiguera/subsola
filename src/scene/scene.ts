@@ -42,6 +42,7 @@ import {
   inBlock,
   layerOrder,
   layerProgress,
+  sceneFade,
   layerText,
   type Block,
 } from './exploded';
@@ -423,9 +424,8 @@ const REVEAL_MS = 900;
 const REVEAL_AT = 0.4;
 const REVEAL_REACH_M = 320;
 const DRILL_MS = 900;
-const EXPLODE_MS = 1300;
-// Opening, the camera turns to the corner first and the layers burst apart once it's mostly
-// there.
+const EXPLODE_MS = 1600;
+// Opening, the camera turns to the corner first and the explode starts once it's mostly there.
 const EXPLODE_LEAD_MS = 450;
 const EXPLODED_TURN = 35;
 // Wheel travel past the widest zoom before handing off to the city map; a few mouse notches.
@@ -667,7 +667,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         utility,
         {
           feet: (LAYER_GAP_M * (i + 1)) / metersPerFoot,
-          progress: layerProgress(t, explode.to === 1),
+          progress: layerProgress(t),
         },
       ]),
     );
@@ -1029,10 +1029,11 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   function compose() {
     if (!state || !visible || !base) return;
     const exploded = explodeAt(performance.now());
+    const shown = sceneFade(exploded);
     // Opening, the camera sinks with the stack's middle: the street rises as the deep layers
     // sink, and the stack opens about its middle rather than dropping away from the street.
     if (explode.to === 1 && exploded > 0 && !motion.dive && pivotZ !== 0) {
-      const z = pivotZ * layerProgress(exploded, true);
+      const z = pivotZ * layerProgress(exploded);
       if (Math.abs((viewState.target[2] ?? 0) - z) > 0.01) {
         viewState = { ...viewState, target: [viewState.target[0]!, viewState.target[1]!, z] };
         destination = { ...destination, target: viewState.target };
@@ -1253,8 +1254,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     if (exploded > 0 && explodedBlock) {
       const corners = blockCorners(explodedBlock);
       const layers = layerOrder(inView.runs);
-      const zAt = (i: number) =>
-        -(LAYER_GAP_M * (i + 1) + PLATE_BELOW_M) * layerProgress(exploded, explode.to === 1);
+      const zAt = (i: number) => -(LAYER_GAP_M * (i + 1) + PLATE_BELOW_M) * layerProgress(exploded);
       const obstacles = handlers.obstacles();
       // Tags for the top and bottom layers both clear the panels and the screen edge.
       const clear = (corner: Vec2, side: 1 | -1) =>
@@ -1315,15 +1315,15 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           id: 'street-plate',
           data: [square],
           getPolygon: (d) => d,
-          getFillColor: withAlpha(palette.streetPlate, Math.round(255 * exploded)),
-          updateTriggers: { getFillColor: [exploded, palette.theme] },
+          getFillColor: withAlpha(palette.streetPlate, Math.round(255 * shown)),
+          updateTriggers: { getFillColor: [shown, palette.theme] },
         }),
         new PathLayer<Vec3[]>({
           id: 'street-plate-edge',
           data: [square.map(([x, y]) => [x, y, STREET_LIFT_M] as Vec3)],
           getPath: (d) => [...d, d[0]!],
           getColor: palette.streetPlateEdge,
-          opacity: exploded,
+          opacity: shown,
           widthUnits: 'pixels',
           getWidth: 2,
           parameters: { depthWriteEnabled: false },
@@ -1333,7 +1333,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           data: ground === 'plan' ? streets.roads : [],
           getPolygon: (d) => d.map((ring) => ring.map(([x, y]) => [x, y, STREET_LIFT_M] as Vec3)),
           getFillColor: palette.road,
-          opacity: exploded * (1 - photoOpacity),
+          opacity: shown * (1 - photoOpacity),
           parameters: { depthWriteEnabled: false },
         }),
         new PathLayer<Vec2[]>({
@@ -1341,7 +1341,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           data: streets.curbs,
           getPath: (d) => d.map(([x, y]) => [x, y, STREET_LIFT_M * 2] as Vec3),
           getColor: palette.curb,
-          opacity: exploded,
+          opacity: shown,
           widthUnits: 'pixels',
           getWidth: 1.25,
           parameters: { depthWriteEnabled: false },
@@ -1354,7 +1354,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           getPolygon: (d) => d.polygon,
           getElevation: massingHeight,
           getFillColor: palette.building,
-          opacity: exploded,
+          opacity: shown,
           material: palette.theme === 'dark' ? DARK_MASSING_MATERIAL : MASSING_MATERIAL,
         }),
         new PathLayer<SceneBuilding>({
@@ -1363,7 +1363,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           getPath: (d) =>
             (d.polygon[0] ?? []).map(([x, y]) => [x, y, massingHeight(d) + 0.02] as Vec3),
           getColor: palette.buildingEdge,
-          opacity: exploded,
+          opacity: shown,
           widthUnits: 'pixels',
           getWidth: 1,
         }),
@@ -1376,7 +1376,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           ),
           getPath: (d) => d.path,
           getColor: withAlpha(palette.curb, LAYER_STREET_ALPHA),
-          opacity: exploded,
+          opacity: shown,
           widthUnits: 'pixels',
           getWidth: 1,
           parameters: { depthWriteEnabled: false },
@@ -1387,7 +1387,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           getSourcePosition: (d) => [d[0], d[1], 0],
           getTargetPosition: (d) => [d[0], d[1], deepest],
           getColor: palette.curb,
-          opacity: exploded,
+          opacity: shown,
           widthUnits: 'pixels',
           getWidth: 1,
           updateTriggers: { getTargetPosition: deepest },
@@ -1415,7 +1415,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         getPolygon: (d) => d,
         getFillColor: palette.road,
         // The exploded view keeps only its block's street, so the stack stands on its own.
-        opacity: (1 - photoOpacity) * (1 - lowness) * (1 - exploded),
+        opacity: (1 - photoOpacity) * (1 - lowness) * (1 - shown),
         parameters: { depthWriteEnabled: false },
       }),
       new PathLayer<Vec2[]>({
@@ -1423,7 +1423,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         data: data.curbs,
         getPath: (d) => d,
         getColor: palette.curb,
-        opacity: 1 - exploded,
+        opacity: 1 - shown,
         widthUnits: 'pixels',
         getWidth: 1.25,
         parameters: { depthWriteEnabled: false },
@@ -1439,7 +1439,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         getSize: 3.2,
         getColor: palette.label,
         // Painted on the road, these read mirrored from below; the street tags take over there.
-        opacity: (1 - tagging) * (1 - exploded),
+        opacity: (1 - tagging) * (1 - shown),
         fontFamily: FONT,
         fontWeight: 600,
         characterSet: 'auto',
@@ -1453,8 +1453,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         id: 'buildings',
         data: buildings,
         // Faded out in the exploded view, where they'd stand in front of the layers.
-        visible: ground !== 'photo' && buildings.length > 0 && exploded < 1,
-        opacity: 1 - exploded,
+        visible: ground !== 'photo' && buildings.length > 0 && shown < 1,
+        opacity: 1 - shown,
         extruded: true,
         getPolygon: (d) => d.polygon,
         getElevation: massingHeight,
@@ -1529,22 +1529,19 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         data: plates,
         getPolygon: (d) => d.corners,
         getFillColor: (d) =>
-          withAlpha(
-            palette.plate,
-            Math.round(PLATE_ALPHA * exploded * (faded(d.utility) ? 0.4 : 1)),
-          ),
+          withAlpha(palette.plate, Math.round(PLATE_ALPHA * shown * (faded(d.utility) ? 0.4 : 1))),
         parameters: { depthWriteEnabled: false },
-        updateTriggers: { getFillColor: [exploded, ...triggers] },
+        updateTriggers: { getFillColor: [shown, ...triggers] },
       }),
       new PathLayer<Plate>({
         id: 'layer-plate-edges',
         data: plates,
         getPath: (d) => [...d.corners, d.corners[0]!],
-        getColor: withAlpha(palette.curb, Math.round(palette.curb[3] * exploded)),
+        getColor: withAlpha(palette.curb, Math.round(palette.curb[3] * shown)),
         widthUnits: 'pixels',
         getWidth: 1.5,
         parameters: { depthWriteEnabled: false },
-        updateTriggers: { getColor: [exploded, palette.theme] },
+        updateTriggers: { getColor: [shown, palette.theme] },
       }),
       // Zoomed out to fit the stack, the tubes thin to hairlines; a line of steady width keeps
       // each layer's lines bold, as in a drawing.
@@ -1556,7 +1553,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         getColor: (d) => pipeColor(d),
         widthUnits: 'pixels',
         getWidth: LAYER_LINE_PX,
-        opacity: exploded,
+        opacity: shown,
         updateTriggers: { getColor: triggers },
       }),
       ...tubeLayers({
@@ -1816,7 +1813,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       }),
       new TextLayer<Plate>({
         id: 'layer-tags',
-        data: exploded > 0.6 ? plates : [],
+        data: layerProgress(exploded) > 0.85 ? plates : [],
         getPosition: (d) => d.tagAt,
         getText: (d) => d.text,
         getSize: 12,
