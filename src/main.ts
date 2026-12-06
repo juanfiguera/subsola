@@ -197,6 +197,7 @@ const ui = {
   tooltip: byId('tooltip'),
   report: byId('report'),
   city: byId('city'),
+  streetLoading: byId('street-loading'),
   cityTab: byId<HTMLButtonElement>('city-tab'),
   share: byId<HTMLButtonElement>('share'),
   call811: byId<HTMLAnchorElement>('call-811'),
@@ -1622,6 +1623,7 @@ async function landDive(frontage: Vec2 | null): Promise<boolean> {
   ]);
   await nextPaint();
   markStage('diving');
+  ui.streetLoading.hidden = true;
   const target = dive.to?.target ?? frontage ?? [0, 0];
   // The camera lands on the street out front, which can be well off the address point (one set
   // back on a big lot); the card keeps to the searched address until the user moves on.
@@ -1671,7 +1673,23 @@ function showCoverageMiss(miss: CoverageMiss, backTo: string | null, from: Searc
 }
 
 /** Loads the street around an address, or around the address nearest a point on the city map. */
-const loadAddress = async (
+/**
+ * `loadStreet`, with the loading indicator up until the camera heads down to the street (landDive,
+ * revealStreet) or the load ends without a dive (a failed search, a miss outside coverage).
+ */
+const loadAddress = async (...args: Parameters<typeof loadStreet>) => {
+  ui.streetLoading.hidden = false;
+  const run = loadStreet(...args);
+  // Set before the load's first wait, so a newer search can tell this one apart.
+  const mine = controller;
+  try {
+    await run;
+  } finally {
+    if (controller === mine && !pendingDive) ui.streetLoading.hidden = true;
+  }
+};
+
+const loadStreet = async (
   // Typed text, a point on the city map, or a row picked from the search box's suggestions,
   // whose city is already known.
   query: string | [number, number] | CitySuggestion,
@@ -2720,6 +2738,7 @@ const enterCity = async () => {
 /** Fades the city map away over the street, which tips down into its view. */
 function revealStreet() {
   cityMap.hide();
+  ui.streetLoading.hidden = true;
   const preset = landIn ?? 'above';
   markCityMode(false);
   presetButtons.forEach((button) =>

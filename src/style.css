@@ -190,6 +190,57 @@ svg {
   display: none;
 }
 
+/* Over the map, centered in the space between the panels. */
+.street-loading {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-weight: 600;
+  pointer-events: none;
+  /* Halfway between the legend's edge and the card's. */
+  transform: translate(calc(-50% + (var(--layers-w) - var(--card-w)) / 2), -50%);
+}
+
+.street-loading[hidden] {
+  display: none;
+}
+
+.street-loading-ring {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line);
+  border-top-color: var(--ink-2);
+  border-radius: 50%;
+  animation: street-loading-turn 0.8s linear infinite;
+}
+
+@keyframes street-loading-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .street-loading-ring {
+    animation-duration: 2.4s;
+  }
+}
+
+/* The phone's sheet sits under the map rather than beside it. */
+@media (max-width: 900px), (max-height: 520px) {
+  .street-loading {
+    top: 40%;
+    transform: translate(-50%, -50%);
+  }
+}
+
 .no-3d .no-3d-note {
   display: block;
   position: fixed;
