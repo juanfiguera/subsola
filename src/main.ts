@@ -204,6 +204,8 @@ const ui = {
   sheet: byId('sheet'),
   sheetHandle: byId<HTMLButtonElement>('sheet-handle'),
   layersToggle: byId<HTMLButtonElement>('layers-toggle'),
+  layersFold: byId<HTMLButtonElement>('layers-fold'),
+  cardFold: byId<HTMLButtonElement>('card-fold'),
   scene: byId('scene'),
   help: byId<HTMLButtonElement>('help'),
   explainer: byId('explainer'),
@@ -234,6 +236,58 @@ ui.layersToggle.addEventListener('click', () =>
 );
 // Touching the map puts the layer list away, the way a menu closes.
 ui.scene.addEventListener('pointerdown', () => setLayersOpen(false));
+
+/* Panel folds (wide screens): the layer list and the card each fold to a pill in their corner. */
+
+type Fold = 'layers' | 'card';
+// Which panels are folded, so a reader who wants the map clear keeps it that way.
+const FOLD_STORAGE = 'subsola:folded';
+const FOLD_LABELS: Record<Fold, { show: string; hide: string }> = {
+  layers: { show: 'Show layers', hide: 'Hide layers' },
+  card: { show: 'Show details', hide: 'Hide details' },
+};
+
+const folded = new Set<Fold>(
+  (() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(FOLD_STORAGE) ?? '[]');
+      return Array.isArray(saved)
+        ? saved.filter((panel): panel is Fold => panel === 'layers' || panel === 'card')
+        : [];
+    } catch {
+      return [];
+    }
+  })(),
+);
+
+const showFold = (panel: Fold) => {
+  const fold = folded.has(panel);
+  document.body.classList.toggle(`${panel}-folded`, fold);
+  const button = panel === 'layers' ? ui.layersFold : ui.cardFold;
+  const label = FOLD_LABELS[panel][fold ? 'show' : 'hide'];
+  button.setAttribute('aria-expanded', String(!fold));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+};
+
+const setFolded = (panel: Fold, fold: boolean) => {
+  if (folded.has(panel) === fold) return;
+  if (fold) folded.add(panel);
+  else folded.delete(panel);
+  showFold(panel);
+  try {
+    localStorage.setItem(FOLD_STORAGE, JSON.stringify([...folded]));
+  } catch (error) {
+    console.warn('[subsola] could not remember the folded panels', error);
+  }
+  // The exploded stack fits the open space between the panels, which just changed.
+  if (sceneLoaded && arrivalPreset === 'exploded' && !inCity()) scene.goTo('exploded');
+};
+
+showFold('layers');
+showFold('card');
+ui.layersFold.addEventListener('click', () => setFolded('layers', !folded.has('layers')));
+ui.cardFold.addEventListener('click', () => setFolded('card', !folded.has('card')));
 
 type CardView =
   | { kind: 'home' }
@@ -626,6 +680,10 @@ const renderCard = ({ missed = false } = {}) => {
     });
   }
   ui.card.scrollTop = 0;
+  const place = state.place?.label.split(',')[0];
+  ui.cardFold.querySelector('.panel-fold-label')!.textContent = place
+    ? prettyAddress(place)
+    : 'Details';
   // The visual tests wait on this before taking their pictures.
   document.body.dataset.records = state.permitsLoaded ? 'loaded' : 'loading';
   renderLayers();
@@ -687,6 +745,10 @@ function renderLayers() {
     label: UTILITY_STYLES[utility].label,
     color: UTILITY_STYLES[utility].color,
   }));
+  // The folded pill keeps the street's colors, so it still reads as the layer list.
+  ui.layersFold.querySelector('.layers-fold-colors')!.innerHTML = underground
+    .map((row) => `<span style="--accent:${row.color}"></span>`)
+    .join('');
   const onStreet: LayerRow[] = ASSET_LAYERS.flatMap(({ kind, label }) => {
     const matching = state.assets.filter((a) => a.properties.kind === kind);
     if (!matching.length) return [];
@@ -817,6 +879,8 @@ function open(view: CardView, options: { focus: boolean } = { focus: true }) {
   if (view.kind !== 'home' && opening)
     trackEvent('card_opened', { ...cardProperties(view), city: state.region.id });
   state.view = view;
+  // Something new for the card to show, like a picked pipe or a dig check, brings it back.
+  if (view.kind !== 'home' && view.kind !== 'city') setFolded('card', false);
   if (view.kind !== 'probe') {
     state.probing = false;
     state.probe = null;
