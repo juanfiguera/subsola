@@ -2091,10 +2091,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         ? viewport.project([...address.position, ADDRESS_TAG_M])
         : null;
     const xs = points.map((point) => point[0]!);
-    const ys = [
-      ...points.map((point) => point[1]!),
-      ...(tag ? [tag[1]! - ADDRESS_TAG_TEXT_PX] : []),
-    ];
+    const ys = points.map((point) => point[1]!);
     const [left, right, top, bottom] = [
       Math.min(...xs),
       Math.max(...xs),
@@ -2110,6 +2107,9 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       (free.x1 - cx) / Math.max(1, right - cx),
       (cy - free.y0) / Math.max(1, cy - top),
       ((free.y1 - cy) * STACK_BLEED) / Math.max(1, bottom - cy),
+      // The tag's stem grows with the zoom, its text doesn't: scaling the text too kept a phone's
+      // stack small, under a gap meant for a tag several times its size.
+      tag ? (cy - free.y0 - ADDRESS_TAG_TEXT_PX) / Math.max(1, cy - tag[1]!) : Infinity,
     );
     if (!(scale > 0)) return view;
     return { ...view, zoom: Math.min(STACK_MAX_ZOOM, (trial.zoom as number) + Math.log2(scale)) };
@@ -2140,11 +2140,15 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const orbit = Math.abs(current - turned) < CLOSE_ENOUGH_DEG ? current : turned;
     const visible = base;
     // Slid to take in the address when it's just off the block: its tag otherwise floated in the
-    // empty space beside the stack, over street the view had faded away.
+    // empty space beside the stack, over street the view had faded away. Never at the cost of a
+    // layer: a small block slid onto the middle of a big lot lost the street, and every line.
     const address = state.address?.position;
     const blockOf = (half: number): Block => {
       const square = { center, halfAcross: half, halfUp: half, bearing };
-      return address ? blockAround(square, address, half * ADDRESS_IN_BLOCK) : square;
+      if (!address) return square;
+      const slid = blockAround(square, address, half * ADDRESS_IN_BLOCK);
+      const layerCount = (block: Block) => layerOrder(runsInBlock(visible, block)).length;
+      return slid === square || layerCount(slid) >= layerCount(square) ? slid : square;
     };
     const fitWith = (block: Block) => {
       const layers = layerOrder(runsInBlock(visible, block));
