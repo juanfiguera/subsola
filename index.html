@@ -183,6 +183,19 @@
     </header>
 
     <aside id="layers" class="layers panel" aria-label="Layers"></aside>
+    <!-- Wide screens: folds the layer list to a pill in its corner, and back (main.ts). -->
+    <button
+      id="layers-fold"
+      class="panel-fold layers-fold"
+      aria-controls="layers"
+      aria-expanded="true"
+      aria-label="Hide layers"
+      title="Hide layers"
+    >
+      <span class="layers-fold-colors" aria-hidden="true"></span>
+      <span class="panel-fold-label">Layers</span>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" /></svg>
+    </button>
 
     <div class="toolbar panel" role="toolbar" aria-label="View controls">
       <button
@@ -272,6 +285,18 @@
       </button>
       <section id="card" class="card panel" aria-live="polite"></section>
     </div>
+    <!-- Wide screens: folds the card to a pill with the address, and back (main.ts). -->
+    <button
+      id="card-fold"
+      class="panel-fold card-fold"
+      aria-controls="card"
+      aria-expanded="true"
+      aria-label="Hide details"
+      title="Hide details"
+    >
+      <span class="panel-fold-label"></span>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" /></svg>
+    </button>
 
     <!-- Wide screens: About, the other pages and contact, small in the corner (src/ui/siteLinks.ts). -->
     <div id="site-links"></div>

@@ -854,6 +854,106 @@ svg {
   scrollbar-width: thin;
 }
 
+/* Panel folds: wide screens only, since a phone folds both panels its own way. */
+.panel-fold {
+  display: none;
+}
+
+@media (min-width: 901px) and (min-height: 521px) {
+  .panel-fold {
+    position: fixed;
+    top: calc(var(--topbar) + 16px + 10px);
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    padding: 0 7px;
+    border-radius: 8px;
+    color: var(--ink-3);
+  }
+
+  .panel-fold:hover {
+    color: var(--ink);
+    background: var(--panel-2);
+  }
+
+  .panel-fold svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .layers-fold {
+    left: calc(16px + var(--layers-w) - 36px);
+  }
+
+  .card-fold {
+    right: calc(16px + 10px);
+  }
+
+  .panel-fold-label,
+  .layers-fold-colors {
+    display: none;
+  }
+
+  /* Folded, the panel goes and its button becomes a pill in the same corner. */
+  body.layers-folded .layers,
+  body.card-folded .card {
+    display: none;
+  }
+
+  .panel-fold[aria-expanded='false'] {
+    top: calc(var(--topbar) + 16px);
+    height: 42px;
+    padding: 0 12px 0 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--ink);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    font-weight: 600;
+  }
+
+  .panel-fold[aria-expanded='false'] svg {
+    transform: rotate(180deg);
+    color: var(--ink-3);
+  }
+
+  .layers-fold[aria-expanded='false'] {
+    left: 16px;
+  }
+
+  .card-fold[aria-expanded='false'] {
+    right: 16px;
+    max-width: var(--card-w);
+  }
+
+  .panel-fold[aria-expanded='false'] .panel-fold-label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .layers-fold[aria-expanded='false'] .layers-fold-colors {
+    display: flex;
+    gap: 3px;
+  }
+
+  .layers-fold-colors span {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+}
+
 .layers-title {
   margin: 10px 8px 4px;
   color: var(--ink-3);
