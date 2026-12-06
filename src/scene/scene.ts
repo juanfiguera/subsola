@@ -379,14 +379,18 @@ const MASSING_MATERIAL = {
 // white, so the dark model gets a faint sheen instead.
 const DARK_MASSING_MATERIAL = { ...MASSING_MATERIAL, specularColor: [24, 27, 33] as Vec3 };
 
+// Low enough to see the layers stacked under the block apart, high enough to see into each.
+const EXPLODED_TILT = 26;
+
 const PRESETS: Record<Preset, Partial<OrbitViewState>> = {
   above: { rotationX: 90, zoom: 2.4 },
   // Far enough back that a wide screen shows the cross streets and the whole run of pipes between.
-  angled: { rotationX: 38, zoom: 2.7 },
+  // The exploded view's tilt, so switching between them only lifts the layers, never tips the
+  // street. Just above LOW_TILT_START, so the roadbed stays light.
+  angled: { rotationX: EXPLODED_TILT, zoom: 2.7 },
   // Just under the street, looking up and along the pipes.
   underground: { rotationX: -18, zoom: 3.5 },
-  // Steeper and further back than 3D, so the whole stack of layers under the block fits.
-  exploded: { rotationX: 26, zoom: 1.5 },
+  exploded: { rotationX: EXPLODED_TILT, zoom: 1.5 },
 };
 
 // A phone shows a fraction of that width, and at the wide view its pipe labels pile up, so the 3D
