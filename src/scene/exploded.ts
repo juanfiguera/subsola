@@ -27,9 +27,9 @@ export interface Block {
 // long sheets were tried and read worse.
 export const BLOCK_HALF_MAX_M = 50;
 export const BLOCK_HALF_MIN_M = 15;
-// Between layers, as a share of the block's half width: about a third of a layer's height on
-// screen at the view's tilt, so each layer mostly clears the one above and reads on its own.
-const LAYER_GAP_PER_HALF = 0.8;
+// Between layers, as a share of the block's half width: tight, so the stack stays short and the
+// block can be wide at about the 3D view's zoom. Wider gaps made a tall tower of a small patch.
+const LAYER_GAP_PER_HALF = 0.5;
 
 /** Between layers, in scene meters. Scales with the block, so the stack keeps its shape. */
 export const layerGap = (block: Block) => block.halfAcross * LAYER_GAP_PER_HALF;
