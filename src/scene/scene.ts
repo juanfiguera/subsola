@@ -430,8 +430,9 @@ const DRILL_MS = 900;
 const EXPLODE_MS = 1600;
 // How near the corner angle the view can be for the exploded view to keep it.
 const CLOSE_ENOUGH_DEG = 8;
-// The exploded block's half width, as a share of the ground across the screen.
-const BLOCK_OF_VIEW = 0.35;
+// How far the exploded view may zoom out from the 3D view to fit the stack, in zoom steps
+// (each halves the scale): a step back, so the street in focus stays in focus.
+const EXPLODE_ZOOM_BACK = 0.5;
 // A button's camera move.
 const VIEW_MS = 900;
 // Opening is closing played backwards: closing shuts the stack, then moves the camera once the
@@ -2128,23 +2129,38 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     // A street opens at about this angle already (main.ts), from a grid read off slightly
     // different streets; keep it rather than nudge the view a few degrees.
     const orbit = Math.abs(current - turned) < CLOSE_ENOUGH_DEG ? current : turned;
-    // About the street on screen: the width of ground across the middle, a little in from the
-    // edges, since the turned square reaches past its own width.
-    const viewport = viewportFor(destination);
-    const [left, right] = [0, container.clientWidth].map((x) =>
-      viewport?.unproject([x, container.clientHeight / 2], { targetZ: 0 }),
-    );
-    const across =
-      left && right ? Math.hypot(right[0]! - left[0]!, right[1]! - left[1]!) : Infinity;
-    // Already open (a resize refits it), the block stays: the fitted view is no guide to it.
-    const half =
-      explode.to === 1 && explodedBlock
-        ? explodedBlock.halfAcross
-        : Math.min(
-            BLOCK_HALF_MAX_M,
-            Math.max(BLOCK_HALF_MIN_M, Math.round(across * BLOCK_OF_VIEW)),
-          );
-    const block: Block = { center, halfAcross: half, halfUp: half, bearing };
+    const visible = base;
+    const blockOf = (half: number): Block => ({ center, halfAcross: half, halfUp: half, bearing });
+    const fitWith = (block: Block) => {
+      const layers = layerOrder(runsInBlock(visible, block));
+      const depth = layerGap(block) * (layers.length + 0.5);
+      // Aimed at the middle of the stack, so the street and the deepest layer both fit, and
+      // turning pivots on the stack.
+      const aimed: Partial<OrbitViewState> = {
+        ...view,
+        target: [center[0], center[1], -depth / 2],
+        rotationOrbit: orbit,
+      };
+      return { block, depth, view: fitStack(aimed, block, depth) };
+    };
+    // The street in focus stays in focus: the block is the most street whose stack fits a small
+    // step back from the 3D view. Sizing the block off the view and zooming out to fit its stack
+    // lost the detail the 3D view was showing. Already open (a resize refits it), the block
+    // stays: the fitted view is no guide to it.
+    const near = (destination.zoom as number) - EXPLODE_ZOOM_BACK;
+    const fits = (half: number) => (fitWith(blockOf(half)).view.zoom as number) >= near;
+    let half = BLOCK_HALF_MIN_M;
+    if (explode.to === 1 && explodedBlock) half = explodedBlock.halfAcross;
+    else if (fits(BLOCK_HALF_MAX_M)) half = BLOCK_HALF_MAX_M;
+    else if (fits(BLOCK_HALF_MIN_M)) {
+      let [low, high] = [BLOCK_HALF_MIN_M, BLOCK_HALF_MAX_M];
+      while (high - low > 1) {
+        const middle = (low + high) / 2;
+        if (fits(middle)) low = middle;
+        else high = middle;
+      }
+      half = Math.floor(low);
+    }
     // A new block starts flat, so its lines rise from where they are rather than jumping.
     if (
       explodedBlock &&
@@ -2153,18 +2169,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       explode.to = explode.from = 0;
       visibleExplode = -1;
     }
+    const { block, depth, view: fitted } = fitWith(blockOf(half));
     explodedBlock = block;
     setExploded(true);
-    const layers = layerOrder(runsInBlock(base, block));
-    const depth = layerGap(block) * (layers.length + 0.5);
-    // Aimed at the middle of the stack, so the street and the deepest layer both fit, and
-    // turning pivots on the stack.
     stackZ = pivotZ = -depth / 2;
-    const fitted = fitStack(
-      { ...view, target: [center[0], center[1], pivotZ], rotationOrbit: orbit },
-      block,
-      depth,
-    );
     // A flat block starts with the camera at street level; it sinks to the stack's middle as
     // the layers open (compose), so the stack bursts open about its middle.
     return explode.from > 0 ? fitted : { ...fitted, target: [center[0], center[1], 0] };
