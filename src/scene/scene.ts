@@ -484,9 +484,9 @@ const STACK_MARGIN_PX = 24;
 // The fit never comes in closer than this, so a block with one layer doesn't fill the screen.
 const STACK_MAX_ZOOM = 3;
 const TAG_ROOM_MIN_PX = 640;
-// The bottom layer may run this much past the open space, for bigger layers. The top never
-// does: the street and its address tag are what say where the stack is.
-const STACK_BLEED = 1.25;
+// The bottom layer may run past the open space, behind the tabs, by this share of its height,
+// for bigger layers. The top never does: the street and its address tag say where the stack is.
+const STACK_BLEED = 0.15;
 // The address tag's text, over the point its stem reaches.
 const ADDRESS_TAG_TEXT_PX = 24;
 // Under the lines rather than through them: about a drawn pipe's radius.
@@ -2098,21 +2098,41 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       Math.min(...ys),
       Math.max(...ys),
     ];
-    // The camera stays aimed at the stack's middle, so turning and pinching pivot on the stack
-    // (sliding it off center to fill the space made it swing around an empty spot). It only
-    // zooms, until the stack meets the nearest edge of the open space on any side.
+    // The camera stays on the stack's upright axis, so turning and pinching pivot on the stack
+    // (sliding it sideways to fill the space made it swing around an empty spot). Across, it
+    // only zooms until the stack meets the nearer side. Up and down, it also slides along that
+    // axis, so the stack fills the open height: held to the screen's middle, a phone's stack
+    // stopped at the tabs with room to spare under the search bar.
     const [cx, cy] = [width / 2, height / 2];
-    const scale = Math.min(
+    const floor = free.y1 + (free.y1 - free.y0) * STACK_BLEED;
+    // The tag's stem grows with the zoom, its text doesn't.
+    const tall = (scale: number) => {
+      const stackTop = cy - (cy - top) * scale;
+      return {
+        top: tag ? Math.min(stackTop, cy - (cy - tag[1]!) * scale - ADDRESS_TAG_TEXT_PX) : stackTop,
+        bottom: cy + (bottom - cy) * scale,
+      };
+    };
+    const fitScale = Math.min(
       (cx - free.x0) / Math.max(1, cx - left),
       (free.x1 - cx) / Math.max(1, right - cx),
-      (cy - free.y0) / Math.max(1, cy - top),
-      ((free.y1 - cy) * STACK_BLEED) / Math.max(1, bottom - cy),
-      // The tag's stem grows with the zoom, its text doesn't: scaling the text too kept a phone's
-      // stack small, under a gap meant for a tag several times its size.
-      tag ? (cy - free.y0 - ADDRESS_TAG_TEXT_PX) / Math.max(1, cy - tag[1]!) : Infinity,
+      (floor - free.y0) / Math.max(1, bottom - top),
+      tag ? (floor - free.y0 - ADDRESS_TAG_TEXT_PX) / Math.max(1, bottom - tag[1]!) : Infinity,
     );
-    if (!(scale > 0)) return view;
-    return { ...view, zoom: Math.min(STACK_MAX_ZOOM, (trial.zoom as number) + Math.log2(scale)) };
+    if (!(fitScale > 0)) return view;
+    const zoom = Math.min(STACK_MAX_ZOOM, (trial.zoom as number) + Math.log2(fitScale));
+    const scale = 2 ** (zoom - (trial.zoom as number));
+    // Centered in the open space, then nudged so the top clears it.
+    const span = tall(scale);
+    let slide = (free.y0 + free.y1) / 2 - (span.top + span.bottom) / 2;
+    slide = Math.max(slide, free.y0 - span.top);
+    slide = Math.min(slide, floor - span.bottom);
+    const [x, y, z] = trial.target as number[];
+    const metersUp = viewport.project([x!, y!, z! + 1])[1]! - viewport.project([x!, y!, z!])[1]!;
+    const perMeter = Math.abs(metersUp) * scale;
+    if (!(perMeter > 0)) return { ...view, zoom };
+    // Aiming higher moves the stack down the screen.
+    return { ...view, zoom, target: [x!, y!, z! + slide / perMeter] };
   };
 
   /**
@@ -2191,7 +2211,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     }
     explodedBlock = block;
     setExploded(true);
-    stackZ = pivotZ = -depth / 2;
+    stackZ = pivotZ = (fitted.target as number[] | undefined)?.[2] ?? -depth / 2;
     // A flat block starts with the camera at street level; it sinks to the stack's middle as
     // the layers open (compose), so the stack bursts open about its middle.
     return explode.from > 0 ? fitted : { ...fitted, target: [block.center[0], block.center[1], 0] };
