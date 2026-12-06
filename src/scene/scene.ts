@@ -42,6 +42,7 @@ import {
   inBlock,
   layerOrder,
   layerProgress,
+  LIFT_START,
   sceneFade,
   layerText,
   type Block,
@@ -584,6 +585,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   // The height the camera pivots at: street level, or the middle of the exploded stack, so a
   // pan there keeps turning about the stack rather than its top layer.
   let pivotZ = 0;
+  // The stack's middle, kept after leaving so the closing stack shuts about it as it opened.
+  let stackZ = 0;
+  // A camera move held back until the closing stack has shut (goTo).
+  let cameraWait = 0;
   // The block's roads, curbs and buildings, cut to its square: the street the layers hang under.
   let blockStreets: {
     block: Block;
@@ -780,7 +785,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       const grounded = interactionState.isPanning ? { ...next, ...toStreetLevel(next) } : next;
       viewState = grounded;
       // Once the user takes over, their view becomes the base for the next button press.
-      if (!interactionState.inTransition) destination = viewState;
+      if (!interactionState.inTransition) {
+        destination = viewState;
+        window.clearTimeout(cameraWait);
+      }
       refreshLabels();
       reportCamera();
       // Label layout depends on the camera, so redo it on the next frame.
@@ -1032,8 +1040,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const shown = sceneFade(exploded);
     // Opening, the camera sinks with the stack's middle: the street rises as the deep layers
     // sink, and the stack opens about its middle rather than dropping away from the street.
-    if (explode.to === 1 && exploded > 0 && !motion.dive && pivotZ !== 0) {
-      const z = pivotZ * layerProgress(exploded);
+    if (exploded > 0 && !motion.dive && stackZ !== 0) {
+      const z = stackZ * layerProgress(exploded);
       if (Math.abs((viewState.target[2] ?? 0) - z) > 0.01) {
         viewState = { ...viewState, target: [viewState.target[0]!, viewState.target[1]!, z] };
         destination = { ...destination, target: viewState.target };
@@ -1935,6 +1943,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     duration: number,
     easing: (t: number) => number = (t) => t,
   ) => {
+    window.clearTimeout(cameraWait);
     destination = { ...destination, ...partial };
     deck.setProps({
       initialViewState: {
@@ -2051,7 +2060,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const depth = LAYER_GAP_M * (layers.length + 0.5);
     // Aimed at the middle of the stack, so the street and the deepest layer both fit, and
     // turning pivots on the stack.
-    pivotZ = -depth / 2;
+    stackZ = pivotZ = -depth / 2;
     const fitted = fitStack(
       { ...view, target: [center[0], center[1], pivotZ], rotationOrbit: corner + turns * 90 },
       block,
@@ -2063,11 +2072,20 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   };
 
   // Opening, the camera turns to the corner in the lead-in, before the layers burst apart.
-  const goTo = (preset: Preset, duration = 900) =>
-    transitionTo(
-      viewFor(preset),
-      preset === 'exploded' && explode.from === 0 ? EXPLODE_LEAD_MS : duration,
-    );
+  const goTo = (preset: Preset, duration = 900) => {
+    window.clearTimeout(cameraWait);
+    const closing = preset !== 'exploded' && explode.to === 1 && state?.motion;
+    const spread = explodeAt(performance.now());
+    const view = viewFor(preset);
+    if (closing) {
+      // The layers draw together first with the camera still, then the camera moves. Moving
+      // in while the stack was still open swept the layers past the screen.
+      const wait = Math.max(0, spread - LIFT_START) * EXPLODE_MS;
+      cameraWait = window.setTimeout(() => transitionTo(view, duration), wait);
+      return;
+    }
+    transitionTo(view, preset === 'exploded' && explode.from === 0 ? EXPLODE_LEAD_MS : duration);
+  };
 
   const poseView = ({ target, zoom, tilt, bearing }: CameraPose): Partial<OrbitViewState> => ({
     target: [target[0], target[1], 0],

@@ -165,7 +165,7 @@ export const clipPathToBlock = (path: Vec2[], block: Block): Vec2[][] => {
 // Springing the layers out at once was tried: on a phone they landed in a frame or two, before
 // the city had faded, and the panes arrived last, so it read backwards.
 const FADE_END = 0.35;
-const LIFT_START = 0.2;
+export const LIFT_START = 0.2;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const easeInOut = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
