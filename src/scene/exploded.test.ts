@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PipeRun } from './build';
-import { blockCorners, inBlock, layerOrder, layerProgress, layerText } from './exploded';
+import { blockCorners, inBlock, layerOrder, layerProgress, layerText, sceneFade } from './exploded';
 
 const run = (utility: PipeRun['utility'], depthFt: number, measured?: number) =>
   ({
@@ -61,18 +61,22 @@ describe('layerText', () => {
   });
 });
 
-describe('layerProgress', () => {
-  it('starts and ends in place both ways', () => {
-    for (const opening of [true, false]) {
-      expect(layerProgress(0, opening)).toBe(0);
-      expect(layerProgress(1, opening)).toBe(1);
+describe('the explode', () => {
+  const path = (curve: (t: number) => number) =>
+    Array.from({ length: 21 }, (_, step) => curve(step / 20));
+
+  it('starts and ends in place, never past it', () => {
+    for (const curve of [layerProgress, sceneFade]) {
+      expect(curve(0)).toBe(0);
+      expect(curve(1)).toBe(1);
+      const steps = path(curve);
+      steps.slice(1).forEach((value, i) => expect(value).toBeGreaterThanOrEqual(steps[i]!));
     }
   });
 
-  it('springs past its place opening, and closes without pushing outward first', () => {
-    const path = (opening: boolean) =>
-      Array.from({ length: 21 }, (_, step) => layerProgress(step / 20, opening));
-    expect(Math.max(...path(true))).toBeGreaterThan(1);
-    expect(Math.max(...path(false))).toBe(1);
+  it('fades the city before the layers spread', () => {
+    expect(layerProgress(0.15)).toBe(0);
+    expect(sceneFade(0.35)).toBe(1);
+    expect(layerProgress(0.35)).toBeLessThan(0.1);
   });
 });
