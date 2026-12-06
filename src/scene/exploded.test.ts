@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { PipeRun } from './build';
-import { blockCorners, inBlock, layerOrder, layerProgress, layerText, sceneFade } from './exploded';
+import {
+  blockAround,
+  blockCorners,
+  inBlock,
+  layerOrder,
+  layerProgress,
+  layerText,
+  sceneFade,
+} from './exploded';
 
 const run = (utility: PipeRun['utility'], depthFt: number, measured?: number) =>
   ({
@@ -78,5 +86,24 @@ describe('the explode', () => {
     expect(layerProgress(0.15)).toBe(0);
     expect(sceneFade(0.35)).toBe(1);
     expect(layerProgress(0.35)).toBeLessThan(0.1);
+  });
+});
+
+describe('blockAround', () => {
+  const block = { center: [0, 0] as [number, number], halfAcross: 20, halfUp: 20, bearing: 30 };
+
+  it('leaves a block that already holds the point', () => {
+    expect(blockAround(block, [5, 5], 4)).toEqual(block);
+  });
+
+  it('slides the least that brings a nearby point inside', () => {
+    const moved = blockAround(block, [30, 0], 4);
+    expect(inBlock(moved, [30, 0])).toBe(true);
+    expect(inBlock({ ...moved, halfAcross: 16, halfUp: 16 }, [30, 0])).toBe(true);
+    expect(Math.hypot(...moved.center)).toBeLessThan(15);
+  });
+
+  it('stays put for a point far off', () => {
+    expect(blockAround(block, [200, 0], 4)).toEqual(block);
   });
 });

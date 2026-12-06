@@ -58,6 +58,27 @@ export const inBlock = ({ center, halfAcross, halfUp, bearing }: Block, [x, y]: 
   );
 };
 
+/**
+ * The block slid the least that puts `point` inside it, `margin` meters in from its edges, or
+ * the block as it is when the point lies further than its own size away.
+ */
+export const blockAround = (block: Block, point: Vec2, margin: number): Block => {
+  const { up, across } = axes(block.bearing);
+  const [dx, dy] = [point[0] - block.center[0], point[1] - block.center[1]];
+  const [a, u] = [dx * across[0] + dy * across[1], dx * up[0] + dy * up[1]];
+  if (Math.abs(a) > block.halfAcross * 2 || Math.abs(u) > block.halfUp * 2) return block;
+  const past = (offset: number, half: number) =>
+    Math.sign(offset) * Math.max(0, Math.abs(offset) - Math.max(0, half - margin));
+  const [slideA, slideU] = [past(a, block.halfAcross), past(u, block.halfUp)];
+  return {
+    ...block,
+    center: [
+      block.center[0] + slideA * across[0] + slideU * up[0],
+      block.center[1] + slideA * across[1] + slideU * up[1],
+    ],
+  };
+};
+
 /** The block's corners, going around. */
 export const blockCorners = ({ center, halfAcross, halfUp, bearing }: Block): Vec2[] => {
   const { up, across } = axes(bearing);
