@@ -42,6 +42,7 @@ import {
   inBlock,
   layerOrder,
   layerProgress,
+  CORNER_TURN,
   LIFT_START,
   sceneFade,
   layerText,
@@ -426,13 +427,14 @@ const REVEAL_AT = 0.4;
 const REVEAL_REACH_M = 320;
 const DRILL_MS = 900;
 const EXPLODE_MS = 1600;
+// How near the corner angle the view can be for the exploded view to keep it.
+const CLOSE_ENOUGH_DEG = 8;
 // A button's camera move.
 const VIEW_MS = 900;
 // Opening is closing played backwards: closing shuts the stack, then moves the camera once the
 // layers are flat, while the street is still fading back. So opening moves the camera first and
 // starts the explode that long before the move ends.
 const EXPLODE_LEAD_MS = VIEW_MS - LIFT_START * EXPLODE_MS;
-const EXPLODED_TURN = 35;
 // Wheel travel past the widest zoom before handing off to the city map; a few mouse notches.
 const ZOOM_OUT_PUSH = 120;
 const MIN_LABELLED_M = 15;
@@ -2048,10 +2050,13 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const center: Vec2 = [destination.target[0] ?? 0, destination.target[1] ?? 0];
     const paths = state.data.labels.flatMap((label) => label.paths);
     const bearing = gridBearing(paths, center);
-    // Seen square on, a line's place across the street would read as a difference in depth,
-    // so the view turns to a corner: the quarter turn nearest the current view.
-    const corner = bearing + EXPLODED_TURN;
-    const turns = Math.round(((destination.rotationOrbit ?? 0) - corner) / 90);
+    // Turned to a corner (CORNER_TURN): the quarter turn nearest the current view.
+    const corner = bearing + CORNER_TURN;
+    const current = destination.rotationOrbit ?? 0;
+    const turned = corner + Math.round((current - corner) / 90) * 90;
+    // A street opens at about this angle already (main.ts), from a grid read off slightly
+    // different streets; keep it rather than nudge the view a few degrees.
+    const orbit = Math.abs(current - turned) < CLOSE_ENOUGH_DEG ? current : turned;
     const block: Block = { center, halfAcross: BLOCK_HALF_M, halfUp: BLOCK_HALF_M, bearing };
     // A new block starts flat, so its lines rise from where they are rather than jumping.
     if (explodedBlock && distance2(explodedBlock.center, center) > 1) {
@@ -2066,7 +2071,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     // turning pivots on the stack.
     stackZ = pivotZ = -depth / 2;
     const fitted = fitStack(
-      { ...view, target: [center[0], center[1], pivotZ], rotationOrbit: corner + turns * 90 },
+      { ...view, target: [center[0], center[1], pivotZ], rotationOrbit: orbit },
       block,
       depth,
     );

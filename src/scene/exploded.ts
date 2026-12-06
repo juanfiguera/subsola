@@ -27,6 +27,10 @@ export const BLOCK_HALF_M = 50;
 // Between layers, in scene meters: about a third of a layer's height on screen at the view's
 // tilt, so each layer mostly clears the one above and reads on its own.
 export const LAYER_GAP_M = 40;
+// Degrees off the street grid the view turns. Seen square on, a line's place across the street
+// reads as a difference in depth, so the exploded view, and the first view of a street to
+// match it, look in from a corner.
+export const CORNER_TURN = 35;
 
 // Shallow to deep, as crews usually find them, for utilities at the same depth (depthLayers.ts).
 const ORDER: UtilityKind[] = ['telecom', 'electric', 'gas', 'capital', 'steam', 'water', 'sewer'];

@@ -34,6 +34,7 @@ import { CONFIDENCE_LABELS, SOURCES, type Confidence, type SourceKey } from './s
 import { fetchSignalRows, signalsFromRows } from './sources/signals';
 import type { Spot } from './sources/elevations';
 import { fetchOutfalls } from './sources/outfalls';
+import { CORNER_TURN } from './scene/exploded';
 import { gridBearing } from './scene/orientation';
 import { summarize, type UtilitySummary } from './brief';
 import { depthStandards, describeDepth, formatFeet, useDepthStandards } from './depth';
@@ -1816,7 +1817,11 @@ const loadAddress = async (
           bearing: camera.bearing,
         }
       : undefined;
-    scene.poise(to ? to.target : [0, 0], { first: firstDive, bearing: to?.bearing ?? bearing });
+    // A new street opens at the exploded view's corner angle, so switching to it keeps the view.
+    scene.poise(to ? to.target : [0, 0], {
+      first: firstDive,
+      bearing: to?.bearing ?? bearing + CORNER_TURN,
+    });
     firstDive = false;
     pendingDive = {
       to,
