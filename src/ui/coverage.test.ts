@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverageCard, coverageMessage } from './coverage';
+import { coverageCard, coverageMessage, waitlistPlace } from './coverage';
 import { outsideCoverage } from './outsideCoverage';
 import { DEN, NYC } from '../regions';
 import type { GeocodedAddress } from '../sources/geocode';
@@ -96,7 +96,35 @@ describe('coverageCard', () => {
     ).not.toContain('data-action="feedback"');
   });
 
+  it('offers the waitlist instead when the hosted service is there', () => {
+    const hoboken = coverageCard(
+      { kind: 'unknown-place', typed: '1 Main St, Hoboken', place: 'Hoboken' },
+      null,
+      { waitlist: true },
+    );
+    expect(hoboken).toContain('id="waitlist-form"');
+    expect(hoboken).toContain('value="Hoboken"');
+    expect(hoboken).not.toContain('Ask for your city');
+    expect(
+      coverageCard({ kind: 'no-records', address: '9 Far St', region: DEN }, null, {
+        waitlist: true,
+      }),
+    ).not.toContain('waitlist-form');
+  });
+
+  it('names the place searched in the waitlist', () => {
+    expect(waitlistPlace({ kind: 'other-state', typed: '1 Main St, Boston, MA' })).toBe(
+      '1 Main St, Boston, MA',
+    );
+    expect(
+      waitlistPlace({ kind: 'unknown-place', typed: '1 Main St, Hoboken', place: 'Hoboken' }),
+    ).toBe('Hoboken');
+  });
+
   it('escapes what was typed', () => {
     expect(coverageCard({ kind: 'not-found', typed: '<b>' }, null)).not.toContain('<b>');
+    expect(
+      coverageCard({ kind: 'other-state', typed: '"><b>' }, null, { waitlist: true }),
+    ).not.toContain('"><b>');
   });
 });

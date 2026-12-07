@@ -29,6 +29,8 @@ export type AnalyticsEvent =
   | 'link_copied'
   | 'image_saved'
   | 'feedback_sent'
+  | 'pdf_requested'
+  | 'waitlist_joined'
   | 'load_crashed'
   | 'load_repeated'
   | 'map_unavailable'

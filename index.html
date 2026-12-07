@@ -65,14 +65,26 @@
     </div>
     <!-- Shown in place of the map when the browser can't draw WebGL 2 (src/device.ts). -->
     <section class="no-3d-note panel" aria-labelledby="no-3d-title">
+      <!-- No src here: main.ts sets one only when this note shows, so other visits don't load it. -->
+      <img
+        id="no-3d-picture"
+        class="no-3d-picture"
+        alt="A plan of the block with the utility lines public records place under it"
+        width="1200"
+        height="630"
+      />
       <h2 id="no-3d-title">This browser can't draw the map</h2>
-      <p>
-        The map needs WebGL 2, which is turned off or not supported here. Everything the records say
-        about this address is still in the card: expected depths, active work and the lot report.
+      <p id="no-3d-hint">
+        The map needs WebGL 2, which is turned off or not supported here. To see it, turn on
+        hardware acceleration in your browser's settings, or open Subsola in another browser.
       </p>
-      <p>
-        To see the map, turn on hardware acceleration in your browser's settings, or open Subsola in
-        another browser.
+      <!-- Shown by main.ts only where the hosted block PDF is offered (VITE_BIZ, New York City). -->
+      <button id="no-3d-pdf" class="pill pill-ink no-3d-pdf" type="button" hidden>
+        Email me the block PDF
+      </button>
+      <p class="no-3d-card-note">
+        Everything the records say about this address is still in the card: expected depths, active
+        work and the lot report.
       </p>
     </section>
 

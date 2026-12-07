@@ -247,11 +247,37 @@ svg {
   top: 50%;
   left: 16px;
   right: calc(16px + var(--card-w) + 12px);
-  max-width: 440px;
+  max-width: 480px;
+  max-height: calc(100% - 96px);
+  overflow-y: auto;
   margin: 0 auto;
   transform: translateY(-50%);
   padding: 18px 20px;
   border-radius: 12px;
+}
+
+/* The block plan a shared link previews with, standing in for the 3D view. */
+.no-3d-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.no-3d-pdf[hidden] {
+  display: none;
+}
+
+.no-3d-pdf {
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 700;
 }
 
 .no-3d-note h2 {
@@ -3623,5 +3649,50 @@ svg {
     top: 72px;
     right: 68px;
     transform: none;
+    /* Above the sheet's peek, which still holds the address. */
+    max-height: calc(100% - 72px - 180px);
+    padding: 14px 16px;
   }
+
+  /* A strip of the picture, so the way out and the brief fit above the sheet. */
+  .no-3d-picture {
+    aspect-ratio: 2.4;
+    object-fit: cover;
+    object-position: left center;
+  }
+
+  /* The sheet below already shows the card this points to. */
+  .no-3d-card-note {
+    display: none;
+  }
+}
+
+/* Hosted-service forms (src/ui/leadForms.ts) share the feedback form's look. */
+.lead-form select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.lead-form [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* The block PDF box at the foot of a lot report: a screen-only offer, never printed. */
+.lead-box .feedback-form {
+  max-width: 420px;
+}
+
+@media print {
+  .lead-box {
+    display: none;
+  }
+}
+
+.lead-waitlist .hero-line {
+  margin-bottom: 0;
 }

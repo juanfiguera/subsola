@@ -1,5 +1,6 @@
 import { REGIONS, cityNames, type Region } from '../regions';
 import { escapeHtml } from './dom';
+import { waitlistSection } from './leadForms';
 
 /**
  * What the card says when a search lands nowhere Subsola can show: an address outside the cities
@@ -45,8 +46,20 @@ export const coverageMessage = (miss: CoverageMiss): { title: string; text: stri
   }
 };
 
-/** The card for a miss, with a way back to the street that was showing, if any. */
-export const coverageCard = (miss: CoverageMiss, backTo: string | null) => {
+/** The place a waitlist sign-up names at first: the place Subsola didn't know, else the search. */
+export const waitlistPlace = (miss: Exclude<CoverageMiss, { kind: 'no-records' }>) =>
+  miss.kind === 'unknown-place' ? miss.place : miss.typed;
+
+/**
+ * The card for a miss, with a way back to the street that was showing, if any. With `waitlist`
+ * (the hosted service is there, VITE_BIZ) a miss outside coverage offers the waitlist form;
+ * without it, the feedback form.
+ */
+export const coverageCard = (
+  miss: CoverageMiss,
+  backTo: string | null,
+  { waitlist = false }: { waitlist?: boolean } = {},
+) => {
   const { title, text } = coverageMessage(miss);
   const covered = REGIONS.map((region) => region.name);
   return `
@@ -61,6 +74,12 @@ export const coverageCard = (miss: CoverageMiss, backTo: string | null) => {
       <h2>Subsola maps</h2>
       <ul class="coverage-cities">${covered.map((name) => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
     </section>
-    ${miss.kind === 'no-records' ? '' : '<p class="fine">Subsola adds the cities people ask for. <button class="link" data-action="feedback">Ask for your city</button></p>'}
+    ${
+      miss.kind === 'no-records'
+        ? ''
+        : waitlist
+          ? waitlistSection(waitlistPlace(miss))
+          : '<p class="fine">Subsola adds the cities people ask for. <button class="link" data-action="feedback">Ask for your city</button></p>'
+    }
     <p class="fine">Planning to dig anywhere? Call 811 first: it's free, and it's the law.</p>`;
 };

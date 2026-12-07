@@ -24,6 +24,10 @@ jobs:
       # Both public by design: they end up in the page. Unset, analytics and feedback stay off.
       VITE_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
       VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      # Shows the forms that reach the hosted service (docs/biz-api.md). Off unless the repo
+      # variable BIZ is set to 1, which waits until the subsola-business Worker and the BIZ
+      # binding in wrangler.toml are live.
+      VITE_BIZ: ${{ vars.BIZ || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
