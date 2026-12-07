@@ -124,8 +124,15 @@ const sitePages = (): Plugin => {
   };
 };
 
+// Where `pnpm dev` sends /api/biz: the hosted service's own `wrangler dev`, when it runs beside
+// this one (docs/biz-api.md). Unset, those paths 404 and the page treats the forms as unavailable.
+const bizDevUrl = process.env.BIZ_DEV_URL?.trim();
+
 export default defineConfig({
   plugins: [localCells(), sitePages()],
+  server: bizDevUrl
+    ? { proxy: { '/api/biz': { target: bizDevUrl, changeOrigin: false } } }
+    : undefined,
   build: {
     rollupOptions: {
       // A second page: Pages serves dist/insights.html at /insights.

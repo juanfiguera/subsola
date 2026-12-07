@@ -70,6 +70,7 @@ import { isRecycled, type SurveyedMain } from './sources/mains';
 import {
   fetchConnectionPermits,
   houseSewerStatus,
+  splitBbl,
   type ConnectionPermit,
 } from './sources/connections';
 import type {
@@ -107,6 +108,8 @@ import { serviceBasis, serviceLabel, waterServicesRow } from './serviceText';
 import { layersPanel, type LayerKey, type LayerRow } from './ui/layers';
 import { explainerHtml } from './ui/explainer';
 import { coverageCard, type CoverageMiss } from './ui/coverage';
+import { mountLeadForm, pdfBox, streetPictureUrl } from './ui/leadForms';
+import { createLeadSender } from './leads';
 import { aboutCard, aboutSources } from './ui/about';
 import { keyDismissed, phoneKeyHtml, rememberKeyDismissed } from './ui/phoneKey';
 import { hiddenLayers, readLayerChoices, saveLayerChoices, withChoice } from './ui/layerPrefs';
@@ -175,6 +178,17 @@ if (!canDraw) {
   document.body.classList.add('no-3d');
   trackEvent('map_unavailable');
 }
+
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+// subsola.com's hosted forms (the block PDF, the waitlist; docs/biz-api.md) show only in a build
+// that sets VITE_BIZ. Cleared for the rest of the visit if the service answers that it isn't there.
+let bizOn = ['1', 'true'].includes(String(import.meta.env.VITE_BIZ ?? '').toLowerCase());
+const bizOff = () => {
+  bizOn = false;
+  renderNoMapAction();
+};
+// Through a wrapper: fetch called off `window` throws "Illegal invocation" in some browsers.
+const sendLead = createLeadSender((input, init) => fetch(input, init));
 
 const DEFAULT_ADDRESS = '1 Times Square, New York, NY 10036';
 // About 500 ft: the block plus both intersections.
@@ -687,7 +701,43 @@ const renderCard = ({ missed = false } = {}) => {
   // The visual tests wait on this before taking their pictures.
   document.body.dataset.records = state.permitsLoaded ? 'loaded' : 'loading';
   renderLayers();
+  if (!canDraw) renderNoMapPicture();
 };
+
+/* Without WebGL 2: a still of the block where the map would be (index.html, .no-3d-note). */
+
+const noMapPicture = byId<HTMLImageElement>('no-3d-picture');
+const noMapPdf = byId<HTMLButtonElement>('no-3d-pdf');
+const FALLBACK_PICTURE = '/og.png';
+noMapPicture.addEventListener('error', () => {
+  if (!noMapPicture.src.endsWith(FALLBACK_PICTURE)) noMapPicture.src = FALLBACK_PICTURE;
+});
+
+function renderNoMapPicture() {
+  const address = state.place;
+  const wanted = address
+    ? streetPictureUrl(address.lngLat, address.label.split(',')[0]!)
+    : FALLBACK_PICTURE;
+  renderNoMapAction();
+  if (noMapPicture.dataset.wanted === wanted) return;
+  noMapPicture.dataset.wanted = wanted;
+  noMapPicture.src = wanted;
+}
+
+/** The note's button leads to the block PDF form, where there is one to offer. */
+function renderNoMapAction() {
+  noMapPdf.hidden = canDraw || !bizOn || state.region.id !== 'nyc' || !state.place;
+}
+
+if (!canDraw) {
+  // In-app browsers are most of these visits (map_unavailable), and the way out is their menu.
+  if (isInAppBrowser(navigator.userAgent)) {
+    byId('no-3d-title').textContent = 'Open in your browser to see the map';
+    byId('no-3d-hint').textContent =
+      "This app's built-in browser can't draw the map. Tap the menu (••• or the share icon) and pick Open in browser.";
+  }
+  noMapPdf.addEventListener('click', () => void openReport({ toPdf: true }));
+}
 
 /** The feedback form, whose code loads the first time someone opens it. */
 const showFeedback = async () => {
@@ -697,7 +747,7 @@ const showFeedback = async () => {
   ui.card.innerHTML = feedbackCard(backButton);
   mountFeedback(
     ui.card,
-    import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined,
+    TURNSTILE_SITE_KEY,
     () => `${location.pathname}${sharedSearch()}`,
     () => trackEvent('feedback_sent', { city: state.region.id }),
   );
@@ -1208,9 +1258,45 @@ const renderReport = async () => {
     link: sharedUrl(),
     region: state.region,
   });
+  renderPdfBox(address);
 };
 
-const openReport = async () => {
+/** "Queens tax block 653", for a New York City lot the geocoder gave a BBL. */
+const taxBlockName = (address: GeocodedAddress) => {
+  if (!address.bbl || !/^\d{10}$/.test(address.bbl)) return null;
+  return `${address.borough} tax block ${Number(splitBbl(address.bbl).block)}`;
+};
+
+/**
+ * "Email me the block PDF" at the foot of a New York City report. The report redraws as records
+ * arrive, so a box already there for the same address is moved into the new report rather than
+ * redrawn, keeping what was typed and a sent confirmation.
+ */
+let pdfBoxKept: HTMLElement | null = null;
+function renderPdfBox(address: GeocodedAddress) {
+  if (!bizOn || state.region.id !== 'nyc') return;
+  const article = ui.report.querySelector('article') ?? ui.report;
+  if (pdfBoxKept?.dataset.place === address.label) {
+    article.append(pdfBoxKept);
+    return;
+  }
+  article.insertAdjacentHTML('beforeend', pdfBox(address.label, taxBlockName(address)));
+  const box = article.querySelector<HTMLElement>('#pdf-box')!;
+  pdfBoxKept = box;
+  mountLeadForm(box, {
+    siteKey: TURNSTILE_SITE_KEY,
+    send: sendLead,
+    context: () => ({
+      place: address.label,
+      city: 'nyc',
+      page: `${location.pathname}${sharedSearch()}`,
+    }),
+    onSent: (lead) => trackEvent('pdf_requested', { role: lead.role, map_drawn: canDraw }),
+    onUnavailable: bizOff,
+  });
+}
+
+const openReport = async ({ toPdf = false }: { toPdf?: boolean } = {}) => {
   trackEvent('report_opened', { city: state.region.id });
   // The printed link should be this view, not one from half a second ago.
   clearTimeout(urlTimer);
@@ -1224,6 +1310,11 @@ const openReport = async () => {
   ui.report.hidden = false;
   ui.report.scrollTop = 0;
   ui.report.focus();
+  const box = toPdf ? ui.report.querySelector<HTMLElement>('#pdf-box') : null;
+  if (box) {
+    box.scrollIntoView({ block: 'start' });
+    box.querySelector<HTMLInputElement>('input[name="email"]')?.focus({ preventScroll: true });
+  }
   // Browsers name a saved PDF after the page title, so it says which address the report is for.
   const address = ui.report.querySelector('h1')?.textContent?.trim();
   if (address) document.title = `Subsola: ${address}`;
@@ -1730,7 +1821,15 @@ function showCoverageMiss(miss: CoverageMiss, backTo: string | null, from: Searc
     from,
     city: miss.kind === 'no-records' ? miss.region.id : null,
   });
-  ui.card.innerHTML = coverageCard(miss, backTo);
+  ui.card.innerHTML = coverageCard(miss, backTo, { waitlist: bizOn });
+  if (bizOn && miss.kind !== 'no-records')
+    mountLeadForm(ui.card, {
+      siteKey: TURNSTILE_SITE_KEY,
+      send: sendLead,
+      context: () => ({ reason: miss.kind }),
+      onSent: () => trackEvent('waitlist_joined', { reason: miss.kind }),
+      onUnavailable: bizOff,
+    });
   ui.card.scrollTop = 0;
   // On a phone the message needs more than the sheet's peek.
   sheet.set('half');
