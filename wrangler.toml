@@ -1,5 +1,5 @@
-# Cloudflare Pages settings for subsola.com. Secrets (TURNSTILE_SECRET, FEEDBACK_SALT) are set
-# with `wrangler pages secret put` and never live here.
+# Cloudflare Pages settings for subsola.com. Secrets (TURNSTILE_SECRET, FEEDBACK_SALT,
+# REPORT_BYPASS_SECRET) are set with `wrangler pages secret put` and never live here.
 name = "subsola"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
@@ -9,3 +9,14 @@ binding = "FEEDBACK_DB"
 database_name = "subsola-feedback"
 database_id = "82940006-3be9-40f3-81ad-d6b49b5794df"
 migrations_dir = "migrations"
+
+# ---------------------------------------------------------------------------------------------
+# Hosted-only services (docs/biz-api.md): /api/biz/* forwards to the private subsola-business
+# Worker through this binding (functions/api/biz/[[path]].ts). DEPLOY THE WORKER FIRST: whether
+# Pages accepts a deploy bound to a Worker that doesn't exist yet is unverified, so this block
+# must not reach main before `subsola-business` is live. Forks and self-hosted copies can delete
+# it; without the binding /api/biz answers 503 biz_unavailable and the page hides those forms.
+# ---------------------------------------------------------------------------------------------
+[[services]]
+binding = "BIZ"
+service = "subsola-business"
