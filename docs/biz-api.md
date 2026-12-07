@@ -123,7 +123,15 @@ doesn't list is left out. At most 30 lots are reported (`lotCap`); the address's
 comes first, and `lotsOnBlock` says how many there were. Ask again with `lots` for the rest.
 
 Block-level permits are those within the block's reach (its middle out to its farthest reported
-lot, plus 20 m, capped at 220 m), newest first, at most 50.
+lot, plus 20 m, capped at 220 m), newest first, at most 50. `permits.summary` counts all of them,
+over the whole published history: total, first and last day, the last 12 months, open today, by
+utility, and the top 8 holders (names that may be a person counted together, as on the insights
+page; spellings that differ only in punctuation merged).
+
+`lines[].permitsOnBlock` and `permitYears` are the permits that placed that line in front of one
+lot, from the lot whose frontage has the most, both from the same frontage. They are not every
+permit for that utility around the block; a block faces several streets and DOT files the same
+street under more than one name, so use `permits.summary.byUtility` for that.
 
 **Response** (`blockReportV1`, add-only like `/api/biz/v1`; `version` is `1`):
 
@@ -136,7 +144,7 @@ lot, plus 20 m, capped at 220 m), newest first, at most 50.
 | `lotsOnBlock`, `lotsShown`, `lotCap`                 | Counts and the cap                                                                                                                                 |
 | `lots[]`                                             | `bbl`, `lot` ("Tax block 653, lot 1"), `address`, `report` (the `whats_under` shape)                                                               |
 | `lines[]`                                            | Each line along the block once: utility, label, placement, confidence, depth summary, `lotsFronting`, `nearestFt`, `permitsOnBlock`, `permitYears` |
-| `permits`                                            | `radiusM`, `total`, `shown`, `digs[]` (the `recent_digs` shape)                                                                                    |
+| `permits`                                            | `radiusM`, `total`, `shown`, `digs[]` (the `recent_digs` shape), `summary` (totals over every permit in the radius, above)                         |
 | `notice`, `call811`, `mapUrl`, `credits`             | The public-records notice, the 811 center, the block on subsola.com, data credits                                                                  |
 
 `server/report/fixtures/block-v1.json` is a real response from the builder; the test fails when

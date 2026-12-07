@@ -27,9 +27,32 @@ export const blockLineSchema = z.object({
   depthSummary: z.string(),
   lotsFronting: z.number().describe('Lots on the block whose report lists this line out front'),
   nearestFt: z.number().describe('The shortest distance from any of those lot lines'),
-  permitsOnBlock: z.number().nullable(),
-  permitYears: z.string().nullable(),
+  permitsOnBlock: z
+    .number()
+    .nullable()
+    .describe(
+      "The permits that placed this line in front of one lot: the lot's frontage with the most. Not every permit for this utility around the block; see permits.summary.byUtility",
+    ),
+  permitYears: z.string().nullable().describe('The years of those same permits, "1991 to 2026"'),
 });
+
+export const blockPermitSummarySchema = z
+  .object({
+    total: z.number().describe('Permits within radiusM over the whole published history'),
+    firstDay: z.string().nullable().describe('The oldest permit day, YYYY-MM-DD'),
+    lastDay: z.string().nullable().describe('The newest permit day, YYYY-MM-DD'),
+    lastTwelveMonths: z.number().describe('Permits dated in the year up to today'),
+    permittedToday: z.number().describe("Permits whose work window includes today's date"),
+    byUtility: z
+      .array(z.object({ utility: utilityEnum, count: z.number() }))
+      .describe('Every utility with a permit, most first'),
+    topHolders: z
+      .array(z.object({ name: z.string(), count: z.number() }))
+      .describe(
+        'The 8 holders with the most permits, most first. Names that may be a person are counted together under one label, as on the insights page',
+      ),
+  })
+  .describe('Counted over every permit within radiusM, not only the newest listed in digs');
 
 export const blockReportV1 = z.object({
   version: z.literal(BLOCK_REPORT_VERSION),
@@ -57,6 +80,7 @@ export const blockReportV1 = z.object({
     total: z.number(),
     shown: z.number(),
     digs: recentDigsOutput.shape.digs,
+    summary: blockPermitSummarySchema,
   }),
   notice: z.string(),
   call811: whatsUnderOutput.shape.call811,
@@ -66,3 +90,4 @@ export const blockReportV1 = z.object({
 
 export type BlockReportV1 = z.infer<typeof blockReportV1>;
 export type BlockLine = z.infer<typeof blockLineSchema>;
+export type BlockPermitSummary = z.infer<typeof blockPermitSummarySchema>;

@@ -596,7 +596,34 @@
         "distanceM": 20,
         "job": null
       }
-    ]
+    ],
+    "summary": {
+      "total": 3,
+      "firstDay": "2024-03-02",
+      "lastDay": "2026-10-01",
+      "lastTwelveMonths": 1,
+      "permittedToday": 0,
+      "byUtility": [
+        {
+          "utility": "gas",
+          "count": 2
+        },
+        {
+          "utility": "water",
+          "count": 1
+        }
+      ],
+      "topHolders": [
+        {
+          "name": "Consolidated Edison Co. Of New York, Inc.",
+          "count": 2
+        },
+        {
+          "name": "NYC DEP",
+          "count": 1
+        }
+      ]
+    }
   },
   "notice": "This is public-records evidence, not a survey, and not a substitute for calling 811. Utilities do not publish exact positions or depths, and lines with no permit on record may not appear.",
   "call811": {

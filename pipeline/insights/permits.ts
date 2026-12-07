@@ -11,6 +11,7 @@ import {
   type City,
   type Figure,
 } from './common';
+import { NAME_HIDDEN, readsAsCompany } from '../../src/sources/holders';
 
 /**
  * Who digs, when, and how often the same block is opened again. A "dig" is one utility permit on
@@ -22,13 +23,9 @@ import {
 const VISIT_MERGE_DAYS = 30;
 const QUICK_RETURN_DAYS = 90;
 
-// NYC lists the raw permittee, which can be a person (a plumber or a homeowner). Only names that
-// read as a company or agency are shown; the rest are counted under one label.
-const COMPANY =
-  /\b(INC|CORP|CORPORATION|CO|COMPANY|LLC|L\.?L\.?C|LTD|LP|EDISON|GRID|KEYSPAN|VERIZON|SPECTRUM|CHARTER|ALTICE|CABLEVISION|LIGHTOWER|ZAYO|CROWN CASTLE|EMPIRE CITY SUBWAY|DEPARTMENT|DEPT|AUTHORITY|DEP|DDC|NYC|CITY|SERVICES?|CONSTRUCTION|CONTRACTING|CONTRACTORS?|ENTERPRISES|INDUSTRIES|GROUP|ASSOCIATES|PLUMBING|SEWER|UTILITIES|UTILITY|ELECTRIC|GAS|TECHNOLOGIES|COMMUNICATIONS|NETWORKS?|ENERGY|TRANSIT|MTA|TELEPORT|FIBER|PSEG|NATIONAL)\b/;
-export const NAME_HIDDEN = 'Holder not shown (may be a person)';
+export { NAME_HIDDEN };
 export const holderLabel = (city: City, holder: string) =>
-  city !== 'nyc' || COMPANY.test(holder.toUpperCase()) ? holder : NAME_HIDDEN;
+  city !== 'nyc' || readsAsCompany(holder) ? holder : NAME_HIDDEN;
 
 const yearOf = (day: number) => new Date(day * 86_400_000).getUTCFullYear();
 const monthOf = (day: number) => new Date(day * 86_400_000).getUTCMonth();

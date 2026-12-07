@@ -9,7 +9,7 @@ import { permitGroupFeature, type PermitRecord } from '../../src/sources/permits
 import type { StreetSegment } from '../../src/sources/streets';
 import { createFrame } from '../../src/scene/local';
 import type { Place } from '../mcp/lookup';
-import { buildBlockReport, linesAlong, MAX_LOTS } from './block';
+import { buildBlockReport, linesAlong, MAX_LOTS, permitSummary, TOP_HOLDERS } from './block';
 import { blockReportV1 } from './blockSchema';
 
 /*
@@ -179,6 +179,21 @@ describe('buildBlockReport', () => {
     expect(report.lots[0]!.report.leadServiceLine.status).toBeTruthy();
     expect(report.permits.total).toBe(3);
     expect(report.permits.digs[0]!.permitNumber).toBe('Q01');
+    expect(report.permits.summary).toEqual({
+      total: 3,
+      firstDay: '2024-03-02',
+      lastDay: '2026-10-01',
+      lastTwelveMonths: 1,
+      permittedToday: 0,
+      byUtility: [
+        { utility: 'gas', count: 2 },
+        { utility: 'water', count: 1 },
+      ],
+      topHolders: [
+        { name: 'Consolidated Edison Co. Of New York, Inc.', count: 2 },
+        { name: 'NYC DEP', count: 1 },
+      ],
+    });
     expect(report.recordsAsOf).toBe('2026-12-05T06:00:00.000Z');
     expect(report.generatedAt).toBe(now.toISOString());
     expect(report.mapUrl).toContain('https://subsola.com/');
@@ -275,5 +290,84 @@ describe('linesAlong', () => {
       { utility: 'gas', lotsFronting: 2, nearestFt: 14, permitsOnBlock: 6 },
       { utility: 'water', lotsFronting: 1, nearestFt: 20 },
     ]);
+  });
+
+  it('keeps the permit count and its years from the same frontage', () => {
+    const lines = linesAlong([
+      { utilities: [{ ...utility, permitsOnBlock: 3, permitYears: '1993 to 2002' }] },
+      { utilities: [{ ...utility, permitsOnBlock: 157, permitYears: '1991 to 2026' }] },
+      { utilities: [{ ...utility, permitsOnBlock: 40, permitYears: '2010 to 2020' }] },
+    ]);
+    expect(lines[0]).toMatchObject({ permitsOnBlock: 157, permitYears: '1991 to 2026' });
+  });
+});
+
+describe('permitSummary', () => {
+  const origin: [number, number] = [STREET_LNG, LAT0];
+  const group = (key: string, records: PermitRecord[]) =>
+    permitGroupFeature(key, blockLine, records);
+
+  it('counts every permit in the radius once, with people grouped and spellings merged', () => {
+    const open = permit({
+      permitNumber: 'A1',
+      issued: '2026-11-20',
+      workStart: '2026-11-20',
+      workEnd: '2026-12-10',
+    });
+    const summary = permitSummary(
+      origin,
+      [
+        group('gas|37', [
+          open,
+          permit({ permitNumber: 'A2', issued: '2003-05-01', permittee: 'JOHN SMITH' }),
+          permit({
+            permitNumber: 'A3',
+            issued: '2025-12-10',
+            permittee: 'Tully Construction Co Inc',
+          }),
+          permit({
+            permitNumber: 'A4',
+            issued: '2025-11-01',
+            permittee: 'Tully Construction Co. Inc.',
+          }),
+          permit({
+            permitNumber: 'A5',
+            issued: '2025-11-02',
+            permittee: 'Tully Construction Co. Inc.',
+          }),
+          permit({ permitNumber: 'A6', type: 'MANHOLE EMBARGO', noOpening: true }),
+        ]),
+        // The same permit filed for a second block counts once.
+        group('gas|38', [open]),
+        // About 840 m east: outside the radius.
+        permitGroupFeature('water|far', { type: 'Point', coordinates: [STREET_LNG + 0.01, LAT0] }, [
+          permit({ permitNumber: 'F1', utility: 'water' }),
+        ]),
+      ],
+      100,
+      '2026-12-06',
+    );
+    expect(summary).toEqual({
+      total: 5,
+      firstDay: '2003-05-01',
+      lastDay: '2026-11-20',
+      lastTwelveMonths: 2,
+      permittedToday: 1,
+      byUtility: [{ utility: 'gas', count: 5 }],
+      topHolders: [
+        { name: 'Tully Construction Co. Inc.', count: 3 },
+        { name: 'Consolidated Edison Co. Of New York, Inc.', count: 1 },
+        { name: 'Holder not shown (may be a person)', count: 1 },
+      ],
+    });
+  });
+
+  it(`lists at most ${TOP_HOLDERS} holders`, () => {
+    const records = Array.from({ length: TOP_HOLDERS + 3 }, (_, i) =>
+      permit({ permitNumber: `H${i}`, permittee: `Holder ${i} LLC` }),
+    );
+    expect(
+      permitSummary(origin, [group('gas|37', records)], 100, '2026-12-06').topHolders,
+    ).toHaveLength(TOP_HOLDERS);
   });
 });
