@@ -82,7 +82,7 @@ const groups = (): Group[] => [
       {
         id: 'tracking',
         q: 'Do you keep the addresses I search?',
-        a: `No. ${SITE_NAME} has no accounts and never stores the addresses you look up, on the map or through AI assistants, unless you send feedback, which includes the page you were on. Suggestions for a street address are matched in your browser, so what you type stays there until you pick one. The <a href="/privacy">privacy page</a> lists everything that is kept.`,
+        a: `No. ${SITE_NAME} has no accounts and never stores the addresses you look up, on the map or through AI assistants, unless you send feedback, which includes the page you were on, or ask for a block PDF, which Subsola's hosted service keeps with your email and the address of the report. Suggestions for a street address are matched in your browser, so what you type stays there until you pick one. The <a href="/privacy">privacy page</a> lists everything that is kept.`,
       },
     ],
   },
@@ -119,7 +119,7 @@ const groups = (): Group[] => [
       {
         id: 'my-city',
         q: "Why isn't my city here?",
-        a: `At the least, a city needs to publish where its streets have been dug up, and most don't yet. We check new cities' open data regularly. To ask for yours, use the <a href="/?sel=feedback">feedback form</a> or email ${CONTACT_LINK}.`,
+        a: `At the least, a city needs to publish where its streets have been dug up, and most don't yet. We check new cities' open data regularly. Search an address there and the map may offer to email you when your city is added, or ask through the <a href="/?sel=feedback">feedback form</a> or by email to ${CONTACT_LINK}.`,
       },
       {
         id: 'ai',

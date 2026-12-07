@@ -8,7 +8,9 @@ preview.
 Cloudflare Pages decides each request in this order:
 
 1. **Functions**, for the paths in the `_routes.json` that `wrangler pages functions build`
-   writes from `functions/`: `/` (`functions/index.ts`), `/og/street`, `/og/layers`, `/mcp`, `/api/feedback`.
+   writes from `functions/`: `/` (`functions/index.ts`), `/og/street`, `/og/layers`, `/mcp`, `/api/feedback`,
+   `/api/report/v1/block` (the block report, `server/report/`), and `/api/biz/*` (forwarded to the
+   hosted service, `functions/api/biz/[[path]].ts`; see `docs/biz-api.md`).
 2. **Static files** in `dist/`. Pages drops `.html`, so `dist/seattle.html` answers `/seattle`
    (and `/seattle.html` redirects there), `dist/insights.html` answers `/insights`.
 3. **`dist/404.html`**, with status 404, for everything else. Its presence is what turns off
