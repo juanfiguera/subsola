@@ -6,6 +6,13 @@ import { useDepthStandards } from '../../src/depth';
 import { placeStreet, lotReportAt } from '../../src/street';
 import { activeWork, todayIn } from '../../src/work';
 import { distanceMeters } from '../../src/geo';
+import type { Feature, Geometry, Position } from 'geojson';
+import type { PermitGroupProperties, PermitRecord } from '../../src/sources/permits';
+import { permitDay } from '../../src/sources/permitDay';
+import { isOpenOn } from '../../src/work';
+import { NAME_HIDDEN, readsAsCompany } from '../../src/sources/holders';
+import { ownerName } from '../../src/ui/dom';
+import type { UtilityKind } from '../../src/utilities';
 import { fartherLines } from '../mcp/farther';
 import type { Place } from '../mcp/lookup';
 import {
@@ -15,7 +22,12 @@ import {
   whatsUnderAnswer,
   type WhatsUnder,
 } from '../mcp/answers';
-import { BLOCK_REPORT_VERSION, type BlockLine, type BlockReportV1 } from './blockSchema';
+import {
+  BLOCK_REPORT_VERSION,
+  type BlockLine,
+  type BlockPermitSummary,
+  type BlockReportV1,
+} from './blockSchema';
 
 /**
  * Every lot on one New York City tax block, each with the same lot report the MCP server's
@@ -33,6 +45,7 @@ const STREET_HALF_M = 20;
 // Cells reach CONTEXT_RADIUS_M (260 m) from the address; a radius past this would read past them.
 const MAX_PERMIT_RADIUS_M = 220;
 export const MAX_BLOCK_PERMITS = 50;
+export const TOP_HOLDERS = 8;
 
 const BOROUGHS: Record<string, string> = {
   '1': 'Manhattan',
@@ -92,9 +105,15 @@ export const linesAlong = (reports: Pick<WhatsUnder, 'utilities'>[]): BlockLine[
       if (seen) {
         seen.lotsFronting += 1;
         seen.nearestFt = Math.min(seen.nearestFt, utility.distanceFromLotLineFt);
-        if (utility.permitsOnBlock !== null)
-          seen.permitsOnBlock = Math.max(seen.permitsOnBlock ?? 0, utility.permitsOnBlock);
-        seen.permitYears ??= utility.permitYears;
+        // The count and its years come from the same lot's frontage. Taking the largest count from
+        // one lot and the years from another printed "157 permits, 1993 to 2002" beside 2026 permits.
+        if (
+          utility.permitsOnBlock !== null &&
+          utility.permitsOnBlock > (seen.permitsOnBlock ?? -1)
+        ) {
+          seen.permitsOnBlock = utility.permitsOnBlock;
+          seen.permitYears = utility.permitYears;
+        }
         continue;
       }
       lines.set(key, {
@@ -113,6 +132,73 @@ export const linesAlong = (reports: Pick<WhatsUnder, 'utilities'>[]): BlockLine[
   return [...lines.values()].sort(
     (a, b) => b.lotsFronting - a.lotsFronting || a.nearestFt - b.nearestFt,
   );
+};
+
+const yearBefore = (day: string) => `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`;
+
+const countBy = <T>(items: T[]) => {
+  const counts = new Map<T, number>();
+  for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
+  return [...counts.entries()].sort(
+    (a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])),
+  );
+};
+
+// "Tully Construction Co. Inc." and "Tully Construction Co Inc" are one holder.
+const holderKey = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '');
+
+/** The holders with the most permits, each under its most used spelling. */
+const topHolders = (records: PermitRecord[]) => {
+  const spellings = new Map<string, Map<string, number>>();
+  for (const record of records) {
+    const raw = record.permittee.trim();
+    const name = !raw ? 'Not listed' : readsAsCompany(raw) ? ownerName(raw) : NAME_HIDDEN;
+    const forKey = spellings.get(holderKey(name)) ?? new Map<string, number>();
+    forKey.set(name, (forKey.get(name) ?? 0) + 1);
+    spellings.set(holderKey(name), forKey);
+  }
+  return [...spellings.values()]
+    .map((names) => {
+      const ranked = [...names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      return { name: ranked[0]![0], count: ranked.reduce((sum, [, n]) => sum + n, 0) };
+    })
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, TOP_HOLDERS);
+};
+
+/**
+ * Totals over every street-opening permit within the radius, each permit once however many blocks
+ * it names: the same set `recentDigsAnswer` counts in `total`, so the two always agree.
+ */
+export const permitSummary = (
+  origin: Position,
+  groups: Feature<Geometry, PermitGroupProperties>[],
+  radiusM: number,
+  today: string,
+): BlockPermitSummary => {
+  const permits = new Map<string, PermitRecord>();
+  for (const group of groups) {
+    if (!(distanceMeters(origin, group.geometry) <= radiusM)) continue;
+    for (const record of group.properties.permits)
+      if (!record.noOpening) permits.set(record.permitNumber, record);
+  }
+  const records = [...permits.values()];
+  const days = records
+    .map(permitDay)
+    .filter((day): day is string => Boolean(day))
+    .sort();
+  const yearAgo = yearBefore(today);
+  return {
+    total: records.length,
+    firstDay: days[0] ?? null,
+    lastDay: days.at(-1) ?? null,
+    lastTwelveMonths: days.filter((day) => day > yearAgo && day <= today).length,
+    permittedToday: records.filter((record) => isOpenOn(record, today)).length,
+    byUtility: countBy<UtilityKind>(records.map((record) => record.utility)).map(
+      ([utility, count]) => ({ utility, count }),
+    ),
+    topHolders: topHolders(records),
+  };
 };
 
 export const buildBlockReport = ({
@@ -214,6 +300,8 @@ export const buildBlockReport = ({
     limit: MAX_BLOCK_PERMITS,
   }).structured;
 
+  const summary = permitSummary(middle, records.permitGroups, radiusM, today);
+
   const shown = displayAddress(address);
   const borough = BOROUGHS[boroughCode] ?? address.borough;
   return {
@@ -244,7 +332,7 @@ export const buildBlockReport = ({
         report,
       })),
       lines: linesAlong(lotAnswers.map((answer) => answer.report)),
-      permits: { radiusM, total: digs.total, shown: digs.shown, digs: digs.digs },
+      permits: { radiusM, total: digs.total, shown: digs.shown, digs: digs.digs, summary },
       notice: digs.notice,
       call811: digs.call811,
       mapUrl: mapUrl(shown),
