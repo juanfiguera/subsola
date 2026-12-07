@@ -2,3 +2,4 @@ dist
 pnpm-lock.yaml
 data
 pipeline/static
+server/report/fixtures/

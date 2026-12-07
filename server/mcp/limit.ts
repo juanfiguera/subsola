@@ -13,6 +13,13 @@ export const LIMITS = [
   { name: 'all-minute', seconds: 60, max: 300, perVisitor: false },
 ] as const;
 
+export interface LimitRule {
+  name: string;
+  seconds: number;
+  max: number;
+  perVisitor: boolean;
+}
+
 /** Adds one to each counter and returns the new totals, in order. */
 export type CountHits = (counters: { key: string; bucket: number }[]) => Promise<number[]>;
 
@@ -21,6 +28,8 @@ export interface LimitDeps {
   /** Mixed into the visitor hash, so stored keys can't be matched back to an IP. */
   salt: string;
   now: () => Date;
+  /** Another endpoint's rules, under their own counter names; unset, the MCP server's. */
+  limits?: readonly LimitRule[];
 }
 
 /** Seconds until the caller may ask again, or null when the question can be answered. */
@@ -29,7 +38,8 @@ export const checkLimit = async (request: Request, deps: LimitDeps): Promise<num
     `${deps.salt}|${request.headers.get('CF-Connecting-IP') ?? 'unknown'}`,
   );
   const nowSeconds = Math.floor(deps.now().getTime() / 1000);
-  const counters = LIMITS.map((limit) => ({
+  const limits = deps.limits ?? LIMITS;
+  const counters = limits.map((limit) => ({
     key: limit.perVisitor ? `${limit.name}:${visitor}` : limit.name,
     bucket: nowSeconds - (nowSeconds % limit.seconds),
   }));
@@ -38,10 +48,10 @@ export const checkLimit = async (request: Request, deps: LimitDeps): Promise<num
     totals = await deps.count(counters);
   } catch (error) {
     // A counting outage shouldn't take the server down with it; the cap is a guard, not a gate.
-    console.error('mcp limit: counting failed', error instanceof Error ? error.message : error);
+    console.error('rate limit: counting failed', error instanceof Error ? error.message : error);
     return null;
   }
-  const over = LIMITS.map((limit, i) =>
+  const over = limits.map((limit, i) =>
     (totals[i] ?? 0) > limit.max ? counters[i]!.bucket + limit.seconds - nowSeconds : 0,
   );
   const wait = Math.max(...over);

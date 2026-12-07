@@ -1,0 +1,68 @@
+import { z } from 'zod';
+import { recentDigsOutput, whatsUnderOutput } from '../mcp/answers';
+
+/**
+ * The block report's response, version 1. Add-only: a field may be added, never renamed, retyped
+ * or removed, so a consumer written against v1 (the hosted PDF service) keeps working. A change
+ * that can't be made that way goes to /api/report/v2/block. Documented in docs/biz-api.md.
+ */
+
+export const BLOCK_REPORT_VERSION = 1;
+
+const utilityEnum = whatsUnderOutput.shape.utilities.element.shape.utility;
+
+export const blockLotSchema = z.object({
+  bbl: z.string().describe('Borough, block and lot, 10 digits'),
+  lot: z.string().nullable().describe('"Tax block 628, lot 12"'),
+  address: z.string().describe("The lot's address as DEP's service line inventory files it"),
+  report: whatsUnderOutput.describe('The same lot report the MCP whats_under tool answers'),
+});
+
+export const blockLineSchema = z.object({
+  utility: utilityEnum,
+  label: z.string(),
+  placement: z.enum(['surveyed', 'permits', 'inferred']),
+  placedBy: z.string(),
+  confidence: z.string(),
+  depthSummary: z.string(),
+  lotsFronting: z.number().describe('Lots on the block whose report lists this line out front'),
+  nearestFt: z.number().describe('The shortest distance from any of those lot lines'),
+  permitsOnBlock: z.number().nullable(),
+  permitYears: z.string().nullable(),
+});
+
+export const blockReportV1 = z.object({
+  version: z.literal(BLOCK_REPORT_VERSION),
+  requestedAddress: z.string(),
+  matchedAddress: z.string(),
+  matchDiffers: z.boolean(),
+  city: z.string(),
+  cityId: z.string(),
+  recordsAsOf: z.string().describe('When the records were last built, ISO 8601'),
+  generatedAt: z.string().describe('When this response was made, ISO 8601'),
+  incomplete: z.boolean().describe('Some map data failed to load; the answer may miss records'),
+  block: z.object({
+    name: z.string().describe('"Queens tax block 628"'),
+    borough: z.string(),
+    boroughCode: z.string().describe('1 Manhattan, 2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island'),
+    taxBlock: z.string().describe('Five digits, zero-padded'),
+  }),
+  lotsOnBlock: z.number().describe("Lots on the block in DEP's inventory within reach"),
+  lotsShown: z.number(),
+  lotCap: z.number(),
+  lots: z.array(blockLotSchema),
+  lines: z.array(blockLineSchema),
+  permits: z.object({
+    radiusM: z.number(),
+    total: z.number(),
+    shown: z.number(),
+    digs: recentDigsOutput.shape.digs,
+  }),
+  notice: z.string(),
+  call811: whatsUnderOutput.shape.call811,
+  mapUrl: z.string().describe('The block on subsola.com'),
+  credits: z.string(),
+});
+
+export type BlockReportV1 = z.infer<typeof blockReportV1>;
+export type BlockLine = z.infer<typeof blockLineSchema>;
