@@ -139,6 +139,22 @@ describe('blockPlace', () => {
     ).toBe(true);
   });
 
+  it('keeps the street when the address is deeper in its lot than a block spans', () => {
+    // 120 m in from the street: halfway would leave the street 60 m off center, past the edge.
+    const lot: [number, number][][] = [
+      [
+        [-200, 0],
+        [200, 0],
+      ],
+    ];
+    const { center, leastHalf } = blockPlace([0, 100], [0, 120], lot);
+    expect(center[0]).toBeCloseTo(0);
+    expect(center[1]).toBeCloseTo(35);
+    expect(inBlock({ center, halfAcross: leastHalf, halfUp: leastHalf, bearing: 0 }, [0, 0])).toBe(
+      true,
+    );
+  });
+
   it('takes the street nearest the view when the address is far', () => {
     expect(blockPlace([0, 30], [ADDRESS_NEAR_M + 10, 30], streets).center).toEqual([0, 0]);
     expect(blockPlace([0, 30], undefined, streets).center).toEqual([0, 0]);

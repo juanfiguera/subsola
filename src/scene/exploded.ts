@@ -99,33 +99,39 @@ export const nearestOnPaths = (paths: Vec2[][], [x, y]: Vec2): Vec2 | null => {
 
 // An address this near the view's center is what the view is about, so the block takes it in.
 export const ADDRESS_NEAR_M = 150;
-// A street's lines run within about this far of its centerline, an avenue's roadbed and a bit.
+// A street's lines run within about this far of the nearest one, an avenue's roadbed and a bit.
 const STREET_REACH_M = 15;
 
 /**
  * Where the exploded block centers, and the least half size that holds what it's for: halfway
- * between the address and the street in front of it, big enough for both, so the top layer
+ * between the address and the nearest line in front of it, big enough for both, so the top layer
  * holds the address and the layers under it that street's whole run; with no address near, on
- * the street nearest the view's center. Centered on the view itself, a block on the middle of a
- * lot caught one street of the two around it, or none, and often missed the address. `streets`
- * are centerlines.
+ * the line nearest the view's center. Centered on the view itself, a block on the middle of a
+ * lot caught one street of the two around it, or none, and often missed the address. `lines` are
+ * the drawn pipe runs, not street centerlines: the nearest centerline was sometimes a walkway
+ * through a campus with nothing under it, and the block came up empty. An address deeper in its
+ * lot than one block can span keeps the street, and its tag fades off the block.
  */
 export const blockPlace = (
   view: Vec2,
   address: Vec2 | undefined,
-  streets: Vec2[][],
+  lines: Vec2[][],
 ): { center: Vec2; leastHalf: number } => {
   const near = address && Math.hypot(address[0] - view[0], address[1] - view[1]) <= ADDRESS_NEAR_M;
   if (near) {
-    const street = nearestOnPaths(streets, address);
-    if (!street) return { center: address, leastHalf: BLOCK_HALF_MIN_M };
-    const apart = Math.hypot(address[0] - street[0], address[1] - street[1]);
+    const line = nearestOnPaths(lines, address);
+    if (!line) return { center: address, leastHalf: BLOCK_HALF_MIN_M };
+    const apart = Math.hypot(address[0] - line[0], address[1] - line[1]);
+    const toward = Math.min(apart / 2, BLOCK_HALF_MAX_M - STREET_REACH_M) / (apart || 1);
     return {
-      center: [(address[0] + street[0]) / 2, (address[1] + street[1]) / 2],
+      center: [
+        line[0] + (address[0] - line[0]) * toward,
+        line[1] + (address[1] - line[1]) * toward,
+      ],
       leastHalf: Math.min(BLOCK_HALF_MAX_M, Math.max(BLOCK_HALF_MIN_M, apart / 2 + STREET_REACH_M)),
     };
   }
-  return { center: nearestOnPaths(streets, view) ?? view, leastHalf: BLOCK_HALF_MIN_M };
+  return { center: nearestOnPaths(lines, view) ?? view, leastHalf: BLOCK_HALF_MIN_M };
 };
 
 /** The block's corners, going around. */
