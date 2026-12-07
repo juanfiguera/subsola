@@ -2159,7 +2159,11 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     const place =
       explode.to === 1 && explodedBlock
         ? { center: explodedBlock.center, leastHalf: BLOCK_HALF_MIN_M }
-        : blockPlace(viewCenter, state.address?.position, paths);
+        : blockPlace(
+            viewCenter,
+            state.address?.position,
+            base.runs.map((run) => run.path),
+          );
     const center = place.center;
     const bearing = gridBearing(paths, center);
     // Turned to a corner (CORNER_TURN): the quarter turn nearest the current view.
