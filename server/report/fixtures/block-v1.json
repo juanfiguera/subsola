@@ -1,0 +1,609 @@
+{
+  "version": 1,
+  "requestedAddress": "25-87 37th St, Queens",
+  "matchedAddress": "25-87 37th St, Astoria",
+  "matchDiffers": false,
+  "city": "New York City",
+  "cityId": "nyc",
+  "recordsAsOf": "2026-12-05T06:00:00.000Z",
+  "generatedAt": "2026-12-06T15:00:00.000Z",
+  "incomplete": false,
+  "block": {
+    "name": "Queens tax block 653",
+    "borough": "Queens",
+    "boroughCode": "4",
+    "taxBlock": "00653"
+  },
+  "lotsOnBlock": 4,
+  "lotsShown": 4,
+  "lotCap": 30,
+  "lots": [
+    {
+      "bbl": "4006530001",
+      "lot": "Tax block 653, lot 1",
+      "address": "25-95 37 STREET",
+      "report": {
+        "address": "25-95 37th St, Queens",
+        "requestedAddress": "25-95 37th St, Queens",
+        "matchedAddress": "25-95 37th St, Queens",
+        "matchDiffers": false,
+        "city": "New York City",
+        "recordsAsOf": "2026-12-05T06:00:00.000Z",
+        "incomplete": false,
+        "lot": "Tax block 653, lot 1",
+        "leadServiceLine": {
+          "published": true,
+          "material": "non-lead",
+          "status": "Not lead",
+          "detail": "DEP lists the water service line to this lot as not lead. How DEP knows: Records review."
+        },
+        "houseSewer": {
+          "status": "Inferred",
+          "detail": "DEP's published sewer permits begin in 2018, and none is on record for this lot. Nearly every NYC building drains to the city sewer."
+        },
+        "utilities": [
+          {
+            "utility": "water",
+            "label": "Water",
+            "distanceFromLotLineFt": 23,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 3.4,
+              "deepestFt": 5,
+              "measuredFt": null,
+              "basis": "City standard",
+              "summary": "NYC installs water mains with 3 ft 5 in to 4 ft of cover, depending on pipe size. Older mains may differ.",
+              "standard": {
+                "name": "NYC DDC Water Main Standard Specifications, p. 89",
+                "url": "https://www.nyc.gov/assets/ddc/downloads/publications/infrastructure/watermain_std_specs_090801.pdf"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 1,
+            "permitYears": "2025",
+            "permittees": [
+              "NYC DEP"
+            ]
+          },
+          {
+            "utility": "gas",
+            "label": "Gas",
+            "distanceFromLotLineFt": 37,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 1.5,
+              "deepestFt": 4,
+              "measuredFt": null,
+              "basis": "Federal minimum",
+              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+              "standard": {
+                "name": "49 CFR 192.327(b) and 192.361(a)",
+                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 2,
+            "permitYears": "2024 to 2026",
+            "permittees": [
+              "Consolidated Edison Co. Of New York, Inc."
+            ]
+          }
+        ],
+        "permittedToday": [],
+        "recentPermits": [
+          {
+            "issued": "2026-10-01",
+            "workStart": "2026-10-01",
+            "scheduled": false,
+            "utility": "gas",
+            "work": "GAS SERVICE",
+            "permittee": "Consolidated Edison Co. Of New York, Inc.",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          },
+          {
+            "issued": "2025-06-01",
+            "workStart": "2025-06-02",
+            "scheduled": false,
+            "utility": "water",
+            "work": "WATER MAIN REPAIR",
+            "permittee": "NYC DEP",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          },
+          {
+            "issued": "2024-03-02",
+            "workStart": "2024-03-04",
+            "scheduled": false,
+            "utility": "gas",
+            "work": "GAS SERVICE",
+            "permittee": "Consolidated Edison Co. Of New York, Inc.",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          }
+        ],
+        "latestDigNote": null,
+        "fartherLines": [],
+        "nearestFixtures": [],
+        "notice": "This is public-records evidence, not a survey, and not a substitute for calling 811. Utilities do not publish exact positions or depths, and lines with no permit on record may not appear.",
+        "call811": {
+          "center": "New York 811",
+          "url": "https://www.newyork-811.com/",
+          "notice": "two full working days"
+        },
+        "mapUrl": "https://subsola.com/?q=25-95%2037th%20St%2C%20Queens",
+        "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
+      }
+    },
+    {
+      "bbl": "4006530003",
+      "lot": "Tax block 653, lot 3",
+      "address": "25-93 37 STREET",
+      "report": {
+        "address": "25-93 37th St, Queens",
+        "requestedAddress": "25-93 37th St, Queens",
+        "matchedAddress": "25-93 37th St, Queens",
+        "matchDiffers": false,
+        "city": "New York City",
+        "recordsAsOf": "2026-12-05T06:00:00.000Z",
+        "incomplete": false,
+        "lot": "Tax block 653, lot 3",
+        "leadServiceLine": {
+          "published": true,
+          "material": "unknown",
+          "status": "Unknown",
+          "detail": "DEP has not yet determined the material of the water service line to this lot. How DEP knows: Records review."
+        },
+        "houseSewer": {
+          "status": "Inferred",
+          "detail": "DEP's published sewer permits begin in 2018, and none is on record for this lot. Nearly every NYC building drains to the city sewer."
+        },
+        "utilities": [
+          {
+            "utility": "water",
+            "label": "Water",
+            "distanceFromLotLineFt": 23,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 3.4,
+              "deepestFt": 5,
+              "measuredFt": null,
+              "basis": "City standard",
+              "summary": "NYC installs water mains with 3 ft 5 in to 4 ft of cover, depending on pipe size. Older mains may differ.",
+              "standard": {
+                "name": "NYC DDC Water Main Standard Specifications, p. 89",
+                "url": "https://www.nyc.gov/assets/ddc/downloads/publications/infrastructure/watermain_std_specs_090801.pdf"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 1,
+            "permitYears": "2025",
+            "permittees": [
+              "NYC DEP"
+            ]
+          },
+          {
+            "utility": "gas",
+            "label": "Gas",
+            "distanceFromLotLineFt": 37,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 1.5,
+              "deepestFt": 4,
+              "measuredFt": null,
+              "basis": "Federal minimum",
+              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+              "standard": {
+                "name": "49 CFR 192.327(b) and 192.361(a)",
+                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 2,
+            "permitYears": "2024 to 2026",
+            "permittees": [
+              "Consolidated Edison Co. Of New York, Inc."
+            ]
+          }
+        ],
+        "permittedToday": [],
+        "recentPermits": [
+          {
+            "issued": "2026-10-01",
+            "workStart": "2026-10-01",
+            "scheduled": false,
+            "utility": "gas",
+            "work": "GAS SERVICE",
+            "permittee": "Consolidated Edison Co. Of New York, Inc.",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          },
+          {
+            "issued": "2025-06-01",
+            "workStart": "2025-06-02",
+            "scheduled": false,
+            "utility": "water",
+            "work": "WATER MAIN REPAIR",
+            "permittee": "NYC DEP",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          },
+          {
+            "issued": "2024-03-02",
+            "workStart": "2024-03-04",
+            "scheduled": false,
+            "utility": "gas",
+            "work": "GAS SERVICE",
+            "permittee": "Consolidated Edison Co. Of New York, Inc.",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          }
+        ],
+        "latestDigNote": null,
+        "fartherLines": [],
+        "nearestFixtures": [],
+        "notice": "This is public-records evidence, not a survey, and not a substitute for calling 811. Utilities do not publish exact positions or depths, and lines with no permit on record may not appear.",
+        "call811": {
+          "center": "New York 811",
+          "url": "https://www.newyork-811.com/",
+          "notice": "two full working days"
+        },
+        "mapUrl": "https://subsola.com/?q=25-93%2037th%20St%2C%20Queens",
+        "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
+      }
+    },
+    {
+      "bbl": "4006530005",
+      "lot": "Tax block 653, lot 5",
+      "address": "25-91 37 STREET",
+      "report": {
+        "address": "25-91 37th St, Queens",
+        "requestedAddress": "25-91 37th St, Queens",
+        "matchedAddress": "25-91 37th St, Queens",
+        "matchDiffers": false,
+        "city": "New York City",
+        "recordsAsOf": "2026-12-05T06:00:00.000Z",
+        "incomplete": false,
+        "lot": "Tax block 653, lot 5",
+        "leadServiceLine": {
+          "published": true,
+          "material": "non-lead",
+          "status": "Not lead",
+          "detail": "DEP lists the water service line to this lot as not lead. How DEP knows: Records review."
+        },
+        "houseSewer": {
+          "status": "Inferred",
+          "detail": "DEP's published sewer permits begin in 2018, and none is on record for this lot. Nearly every NYC building drains to the city sewer."
+        },
+        "utilities": [
+          {
+            "utility": "water",
+            "label": "Water",
+            "distanceFromLotLineFt": 23,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 3.4,
+              "deepestFt": 5,
+              "measuredFt": null,
+              "basis": "City standard",
+              "summary": "NYC installs water mains with 3 ft 5 in to 4 ft of cover, depending on pipe size. Older mains may differ.",
+              "standard": {
+                "name": "NYC DDC Water Main Standard Specifications, p. 89",
+                "url": "https://www.nyc.gov/assets/ddc/downloads/publications/infrastructure/watermain_std_specs_090801.pdf"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 1,
+            "permitYears": "2025",
+            "permittees": [
+              "NYC DEP"
+            ]
+          },
+          {
+            "utility": "gas",
+            "label": "Gas",
+            "distanceFromLotLineFt": 37,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 1.5,
+              "deepestFt": 4,
+              "measuredFt": null,
+              "basis": "Federal minimum",
+              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+              "standard": {
+                "name": "49 CFR 192.327(b) and 192.361(a)",
+                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 2,
+            "permitYears": "2024 to 2026",
+            "permittees": [
+              "Consolidated Edison Co. Of New York, Inc."
+            ]
+          }
+        ],
+        "permittedToday": [],
+        "recentPermits": [
+          {
+            "issued": "2026-10-01",
+            "workStart": "2026-10-01",
+            "scheduled": false,
+            "utility": "gas",
+            "work": "GAS SERVICE",
+            "permittee": "Consolidated Edison Co. Of New York, Inc.",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          },
+          {
+            "issued": "2025-06-01",
+            "workStart": "2025-06-02",
+            "scheduled": false,
+            "utility": "water",
+            "work": "WATER MAIN REPAIR",
+            "permittee": "NYC DEP",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          },
+          {
+            "issued": "2024-03-02",
+            "workStart": "2024-03-04",
+            "scheduled": false,
+            "utility": "gas",
+            "work": "GAS SERVICE",
+            "permittee": "Consolidated Edison Co. Of New York, Inc.",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          }
+        ],
+        "latestDigNote": null,
+        "fartherLines": [],
+        "nearestFixtures": [],
+        "notice": "This is public-records evidence, not a survey, and not a substitute for calling 811. Utilities do not publish exact positions or depths, and lines with no permit on record may not appear.",
+        "call811": {
+          "center": "New York 811",
+          "url": "https://www.newyork-811.com/",
+          "notice": "two full working days"
+        },
+        "mapUrl": "https://subsola.com/?q=25-91%2037th%20St%2C%20Queens",
+        "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
+      }
+    },
+    {
+      "bbl": "4006530007",
+      "lot": "Tax block 653, lot 7",
+      "address": "25-89 37 STREET",
+      "report": {
+        "address": "25-89 37th St, Queens",
+        "requestedAddress": "25-89 37th St, Queens",
+        "matchedAddress": "25-89 37th St, Queens",
+        "matchDiffers": false,
+        "city": "New York City",
+        "recordsAsOf": "2026-12-05T06:00:00.000Z",
+        "incomplete": false,
+        "lot": "Tax block 653, lot 7",
+        "leadServiceLine": {
+          "published": true,
+          "material": "unknown",
+          "status": "Unknown",
+          "detail": "DEP has not yet determined the material of the water service line to this lot. How DEP knows: Records review."
+        },
+        "houseSewer": {
+          "status": "Inferred",
+          "detail": "DEP's published sewer permits begin in 2018, and none is on record for this lot. Nearly every NYC building drains to the city sewer."
+        },
+        "utilities": [
+          {
+            "utility": "water",
+            "label": "Water",
+            "distanceFromLotLineFt": 23,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 3.4,
+              "deepestFt": 5,
+              "measuredFt": null,
+              "basis": "City standard",
+              "summary": "NYC installs water mains with 3 ft 5 in to 4 ft of cover, depending on pipe size. Older mains may differ.",
+              "standard": {
+                "name": "NYC DDC Water Main Standard Specifications, p. 89",
+                "url": "https://www.nyc.gov/assets/ddc/downloads/publications/infrastructure/watermain_std_specs_090801.pdf"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 1,
+            "permitYears": "2025",
+            "permittees": [
+              "NYC DEP"
+            ]
+          },
+          {
+            "utility": "gas",
+            "label": "Gas",
+            "distanceFromLotLineFt": 37,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 1.5,
+              "deepestFt": 4,
+              "measuredFt": null,
+              "basis": "Federal minimum",
+              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+              "standard": {
+                "name": "49 CFR 192.327(b) and 192.361(a)",
+                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 2,
+            "permitYears": "2024 to 2026",
+            "permittees": [
+              "Consolidated Edison Co. Of New York, Inc."
+            ]
+          }
+        ],
+        "permittedToday": [],
+        "recentPermits": [
+          {
+            "issued": "2026-10-01",
+            "workStart": "2026-10-01",
+            "scheduled": false,
+            "utility": "gas",
+            "work": "GAS SERVICE",
+            "permittee": "Consolidated Edison Co. Of New York, Inc.",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          },
+          {
+            "issued": "2025-06-01",
+            "workStart": "2025-06-02",
+            "scheduled": false,
+            "utility": "water",
+            "work": "WATER MAIN REPAIR",
+            "permittee": "NYC DEP",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          },
+          {
+            "issued": "2024-03-02",
+            "workStart": "2024-03-04",
+            "scheduled": false,
+            "utility": "gas",
+            "work": "GAS SERVICE",
+            "permittee": "Consolidated Edison Co. Of New York, Inc.",
+            "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+            "distanceM": 20,
+            "job": null
+          }
+        ],
+        "latestDigNote": null,
+        "fartherLines": [],
+        "nearestFixtures": [],
+        "notice": "This is public-records evidence, not a survey, and not a substitute for calling 811. Utilities do not publish exact positions or depths, and lines with no permit on record may not appear.",
+        "call811": {
+          "center": "New York 811",
+          "url": "https://www.newyork-811.com/",
+          "notice": "two full working days"
+        },
+        "mapUrl": "https://subsola.com/?q=25-89%2037th%20St%2C%20Queens",
+        "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
+      }
+    }
+  ],
+  "lines": [
+    {
+      "utility": "water",
+      "label": "Water",
+      "placement": "permits",
+      "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+      "confidence": "From permits",
+      "depthSummary": "NYC installs water mains with 3 ft 5 in to 4 ft of cover, depending on pipe size. Older mains may differ.",
+      "lotsFronting": 4,
+      "nearestFt": 23,
+      "permitsOnBlock": 1,
+      "permitYears": "2025"
+    },
+    {
+      "utility": "gas",
+      "label": "Gas",
+      "placement": "permits",
+      "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+      "confidence": "From permits",
+      "depthSummary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+      "lotsFronting": 4,
+      "nearestFt": 37,
+      "permitsOnBlock": 2,
+      "permitYears": "2024 to 2026"
+    }
+  ],
+  "permits": {
+    "radiusM": 30,
+    "total": 3,
+    "shown": 3,
+    "digs": [
+      {
+        "permitNumber": "Q01",
+        "utility": "gas",
+        "permittee": "Consolidated Edison Co. Of New York, Inc.",
+        "work": "GAS SERVICE",
+        "issued": "2026-10-01",
+        "workStart": "2026-10-01",
+        "workEnd": "2026-12-01",
+        "permittedToday": false,
+        "scheduled": false,
+        "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+        "distanceM": 20,
+        "job": null
+      },
+      {
+        "permitNumber": "Q03",
+        "utility": "water",
+        "permittee": "NYC DEP",
+        "work": "WATER MAIN REPAIR",
+        "issued": "2025-06-01",
+        "workStart": "2025-06-02",
+        "workEnd": "2025-07-01",
+        "permittedToday": false,
+        "scheduled": false,
+        "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+        "distanceM": 20,
+        "job": null
+      },
+      {
+        "permitNumber": "Q02",
+        "utility": "gas",
+        "permittee": "Consolidated Edison Co. Of New York, Inc.",
+        "work": "GAS SERVICE",
+        "issued": "2024-03-02",
+        "workStart": "2024-03-04",
+        "workEnd": "2026-12-01",
+        "permittedToday": false,
+        "scheduled": false,
+        "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+        "distanceM": 20,
+        "job": null
+      }
+    ]
+  },
+  "notice": "This is public-records evidence, not a survey, and not a substitute for calling 811. Utilities do not publish exact positions or depths, and lines with no permit on record may not appear.",
+  "call811": {
+    "center": "New York 811",
+    "url": "https://www.newyork-811.com/",
+    "notice": "two full working days"
+  },
+  "mapUrl": "https://subsola.com/?q=25-87%2037th%20St%2C%20Astoria",
+  "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
+}
