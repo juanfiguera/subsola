@@ -12,7 +12,7 @@ describe('privacy page', () => {
   });
 
   it('covers each part of the site and points questions to the shared inbox and the feedback form', () => {
-    for (const id of ['map', 'analytics', 'feedback', 'mcp', 'hosting', 'contact'])
+    for (const id of ['map', 'analytics', 'feedback', 'leads', 'mcp', 'hosting', 'contact'])
       expect(html).toContain(`id="${id}"`);
     expect(html).toContain('href="/?sel=feedback"');
     expect(html).toContain('kept for 2 days, then deleted');
@@ -20,6 +20,8 @@ describe('privacy page', () => {
     expect(html).toContain('never the address');
     expect(html).toContain('anonymous requester ID');
     expect(html).toContain('the IP itself is never stored');
+    expect(html).toContain('handled by Subsola’s hosted service');
+    expect(html).toContain('never your email or the address');
     expect(html).toContain('the name of the network the call came from');
     expect(html).toContain(`mailto:${CONTACT_EMAIL}`);
     // The shared inbox only: no one's own address.

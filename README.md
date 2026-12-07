@@ -174,6 +174,10 @@ pnpm dev                    # http://localhost:5173
 A copy you run carries the same credits and the same paused sources as subsola.com; see
 [Cities and where the data comes from](#cities-and-where-the-data-comes-from).
 
+subsola.com runs a few additional hosted-only services (block PDFs by email, a waitlist for new
+cities) that are not in this repo. A copy you run leaves them out and never shows their forms; the
+contract between the two is in [docs/biz-api.md](docs/biz-api.md).
+
 ## What you'll see
 
 Every line wears the color utilities use to mark the street:

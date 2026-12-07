@@ -6,8 +6,9 @@ import { page } from './shell';
 /**
  * subsola.com/privacy: what the site, the feedback form, analytics and the MCP server keep, in
  * plain words. Every claim here is something the code does: src/analytics.ts, src/errors.ts,
- * src/ui/feedback.ts with server/feedback.ts and migrations/0001_feedback.sql, and server/mcp
- * (calls.ts and migrations/0003_mcp_calls.sql for its stats).
+ * src/ui/feedback.ts with server/feedback.ts and migrations/0001_feedback.sql, the block PDF and
+ * waitlist forms (src/ui/leadForms.ts, handled by the hosted service docs/biz-api.md describes),
+ * and server/mcp (calls.ts and migrations/0003_mcp_calls.sql for its stats).
  * Change this page when any of those change.
  */
 
@@ -26,7 +27,7 @@ export const privacyPage = (stylesheet: string) =>
   page({
     head: {
       title: `Privacy | ${SITE_NAME}`,
-      description: `What ${SITE_NAME} keeps about you, and what it never stores: the map, the feedback form, analytics and the MCP server.`,
+      description: `What ${SITE_NAME} keeps about you, and what it never stores: the map, the feedback, block PDF and waitlist forms, analytics and the MCP server.`,
       path: '/privacy',
       stylesheet,
     },
@@ -56,6 +57,14 @@ export const privacyPage = (stylesheet: string) =>
         'To limit how much one sender can post, your IP address is combined with a secret and hashed. Only the hash is kept, never the IP itself.',
         'Cloudflare Turnstile checks that a person is sending the note. It runs only when you open the form.',
         `Notes go to ${OPERATOR}, which runs ${SITE_NAME}, and nowhere else. They are kept until deleted by hand; to have yours removed, say so in a note.`,
+      ])}
+      ${section('leads', 'The block PDF and waitlist forms', [
+        `These two forms are handled by ${SITE_NAME}’s hosted service, a separate part of subsola.com run by ${OPERATOR}. Copies of ${SITE_NAME} that others run don’t have it.`,
+        'When you ask for a block PDF, the service stores your work email, your role, the company if you give it, the address of the report with the map link you were on, the city, whether the email is from a free mail provider, your country as Cloudflare reports it, the time, and whether the PDF was sent. It makes the PDF from the same public records the map shows, keeps a copy with the request, and emails it to you.',
+        'When you ask to hear when Subsola reaches your city, the service stores your work email, your role, the company if you give it, the place you name, why the search missed (not found, another state, or a place Subsola doesn’t cover), your country and the time.',
+        'As with feedback, your IP address is combined with a secret and hashed to limit how many requests one sender can make. Only the hash is kept. Cloudflare Turnstile checks that a person is sending the form.',
+        `Your email is used only for that request: the PDF, or one note when your city is added. ${OPERATOR} gets a copy of each request so a person can follow up if something fails. It is never sold or shared. Analytics hear only that a form was sent, with the role or kind of miss, never your email or the address.`,
+        'Requests and PDFs are kept until deleted by hand; to have yours removed, say so in a note or by email.',
       ])}
       ${section('mcp', 'The MCP server for AI assistants', [
         'Addresses asked about through <a href="/mcp">subsola.com/mcp</a> are never stored or logged. As on the map, the address goes to the city’s address lookup to be found.',
