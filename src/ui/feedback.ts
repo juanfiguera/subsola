@@ -97,6 +97,12 @@ export const mountFeedback = (
           token = '';
           ready();
         },
+        'error-callback': (code) => {
+          console.warn('[subsola] feedback check failed', code);
+          token = '';
+          ready();
+          return true;
+        },
       });
     })
     .catch((error: unknown) => {

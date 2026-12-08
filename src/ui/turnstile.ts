@@ -12,6 +12,11 @@ export interface Turnstile {
       sitekey: string;
       callback: (token: string) => void;
       'expired-callback': () => void;
+      /**
+       * Without one, a failed challenge is thrown as an uncaught error. Returning true tells
+       * Turnstile it was handled; it still retries on its own.
+       */
+      'error-callback': (code: string) => boolean;
       size?: 'flexible';
     },
   ) => string;

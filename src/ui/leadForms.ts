@@ -149,6 +149,11 @@ export const mountLeadForm = (root: HTMLElement, options: LeadFormOptions) => {
         'expired-callback': () => {
           token = '';
         },
+        'error-callback': (code) => {
+          console.warn('[subsola] lead form check failed', code);
+          token = '';
+          return true;
+        },
       });
     })
     .catch((error: unknown) => {
