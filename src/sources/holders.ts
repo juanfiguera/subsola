@@ -1,3 +1,5 @@
+import { ownerName } from '../ui/dom';
+
 /**
  * NYC lists the raw permittee, which can be a person (a plumber or a homeowner). Only names that
  * read as a company or agency are shown; the rest are counted under one label. The insights page
@@ -10,3 +12,10 @@ const COMPANY =
 export const NAME_HIDDEN = 'Holder not shown (may be a person)';
 
 export const readsAsCompany = (holder: string) => COMPANY.test(holder.toUpperCase());
+
+/** A permit holder as shown to readers: a company by name, a possible person never. */
+export const shownHolder = (permittee: string) => {
+  const raw = permittee.trim();
+  if (!raw) return 'Not listed';
+  return readsAsCompany(raw) ? ownerName(raw) : NAME_HIDDEN;
+};

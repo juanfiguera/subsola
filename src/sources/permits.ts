@@ -25,6 +25,8 @@ export const permitSchema = z.object({
   permitstatusshortdesc: z.string().optional(),
   /** New, Renew, Extend or Emergency: NYC files a renewal as its own permit and says so. */
   applicationtypeshortdesc: z.string().optional(),
+  /** "STREET OPENING PERMIT" for work that cuts the street or sidewalk; see work.ts. */
+  permitseriesshortdesc: z.string().optional(),
   wkt: z.string().optional(),
 });
 
@@ -59,7 +61,8 @@ export const classifyPermit = (type: string, permittee: string): UtilityKind | n
   if (/GAS/.test(t)) return 'gas';
   if (/SEWER|CATCH BASIN/.test(t)) return 'sewer';
   if (/WATER|HYDRANT/.test(t)) return 'water';
-  if (/D\.D\.C\./.test(t)) return 'capital';
+  // DOT files the city's reconstruction contracts both as "D.D.C. CONTRACTOR" and "DDC CONTRACTOR".
+  if (/D\.D\.C\.|\bDDC CONTRACTOR/.test(t)) return 'capital';
   const isTelecomType = /TELEPHONE|COMMUNICATION|CONDUIT|FIBER/.test(t);
   if (TELECOM_COMPANIES.test(who) && (isTelecomType || /MANHOLE|MAJOR INSTALL/.test(t)))
     return 'telecom';
@@ -84,6 +87,7 @@ export const UTILITY_TYPE_FILTER = [
   'MANHOLE',
   'STEAM',
   'D.D.C.',
+  'DDC CONTRACTOR',
   'COMMUNICATION',
   'FIBER',
   'HYDRANT',
@@ -187,13 +191,13 @@ const isTrackingCode = (text: string) => /\d{15,}/.test(text) && !/[a-z]{4,}/i.t
 
 const RENEWS: Record<string, 'renewal' | 'extension'> = { renew: 'renewal', extend: 'extension' };
 
-const toRecord = (row: PermitRow, utility: UtilityKind, dataset: PermitDataset): PermitRecord => {
+/** The fields every NYC permit record carries, utility work or not (see work.ts for the rest). */
+export const commonRecordFields = (row: PermitRow, dataset: PermitDataset) => {
   const purpose = cleanText(row.permitpurposecomments);
   const locationNote = cleanText(row.permitlocationcomments);
   const renews = RENEWS[row.applicationtypeshortdesc?.trim().toLowerCase() ?? ''];
   return {
     permitNumber: row.permitnumber,
-    utility,
     type: row.permittypedesc,
     permittee: row.permitteename,
     issued: row.permitissuedate?.slice(0, 10),
@@ -204,12 +208,17 @@ const toRecord = (row: PermitRow, utility: UtilityKind, dataset: PermitDataset):
     purpose: purpose && !isTrackingCode(purpose) ? purpose : undefined,
     // "SUBMITTED AS: 37 ST 28 AVE" only restates the street names, so it is not a location clue.
     locationNote: locationNote && !/^SUBMITTED AS:/.test(locationNote) ? locationNote : undefined,
-    mentionsMain: /\bMAIN\b/i.test(`${row.permitpurposecomments} ${row.permittypedesc}`),
     dataset,
-    ...(NOT_OPENING.test(row.permittypedesc) && { noOpening: true }),
+    ...(NOT_OPENING.test(row.permittypedesc) && { noOpening: true as const }),
     ...(renews && { renews }),
   };
 };
+
+const toRecord = (row: PermitRow, utility: UtilityKind, dataset: PermitDataset): PermitRecord => ({
+  ...commonRecordFields(row, dataset),
+  utility,
+  mentionsMain: /\bMAIN\b/i.test(`${row.permitpurposecomments} ${row.permittypedesc}`),
+});
 
 const yearOf = (record: PermitRecord) => {
   const day = permitDay(record);
@@ -220,12 +229,26 @@ const yearOf = (record: PermitRecord) => {
  * Same block whichever way round the permit lists its cross streets. The borough is part of it
  * because the same names meet in more than one borough.
  */
-const blockKey = (row: PermitRow) => {
+export const blockKey = (row: PermitRow) => {
   if (!row.onstreetname || (!row.fromstreetname && !row.tostreetname)) return null;
   const ends = [row.fromstreetname, row.tostreetname]
     .map((name) => (name ? normalizeStreetName(name) : ''))
     .sort();
   return [row.boroughname ?? '', normalizeStreetName(row.onstreetname), ...ends].join('|');
+};
+
+/**
+ * Where a permit goes on the map: DOT's own geometry when the row has it, else the block rebuilt
+ * from its street names (every row since mid-2025 comes without geometry).
+ */
+export const placePermitRow = (row: PermitRow, locateBlock: BlockLocator) => {
+  const surveyed = parseStateplaneWkt(row.wkt);
+  const geometry =
+    surveyed ??
+    (row.onstreetname && (row.fromstreetname || row.tostreetname)
+      ? locateBlock(row.boroughname ?? '', row.onstreetname, row.fromstreetname, row.tostreetname)
+      : null);
+  return { surveyed, geometry };
 };
 
 export interface DatasetRow {
@@ -250,12 +273,7 @@ export const groupPermits = (
   for (const { row, dataset } of rows) {
     const utility = classifyPermit(row.permittypedesc, row.permitteename);
     if (!utility) continue;
-    const surveyed = parseStateplaneWkt(row.wkt);
-    const geometry =
-      surveyed ??
-      (row.onstreetname && (row.fromstreetname || row.tostreetname)
-        ? locateBlock(row.boroughname ?? '', row.onstreetname, row.fromstreetname, row.tostreetname)
-        : null);
+    const { surveyed, geometry } = placePermitRow(row, locateBlock);
     if (!geometry || !keep(geometry)) continue;
     // A surveyed permit without street names is its own group; a shared fallback key would pile
     // every one of them into a single block.

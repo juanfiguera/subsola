@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { SOURCES, type SourceKey } from '../src/sources/catalog';
 import { columnsOf } from '../src/sources/socrata';
 import { permitSchema, UTILITY_TYPE_FILTER } from '../src/sources/permits';
+import { STREET_OPENING_FILTER } from '../src/sources/work';
 import { streetRowSchema } from '../src/sources/streets';
 import { serviceLotRowSchema } from '../src/sources/services';
 import { currentConnectionSchema, historicConnectionSchema } from '../src/sources/connections';
@@ -85,6 +86,9 @@ const spec = (
   pageRows,
 });
 
+// Utility permits, plus the rest of the street openings: borings, tree pits, poles (work.ts).
+const PERMIT_FILTER = `(${UTILITY_TYPE_FILTER}) OR ${STREET_OPENING_FILTER}`;
+
 /** New York's datasets, with the same columns and filters the app asks for. */
 const NYC_DATASETS: DatasetSpec[] = [
   spec('hydrants', hydrantSchema),
@@ -103,8 +107,8 @@ const NYC_DATASETS: DatasetSpec[] = [
   spec('roadbed', polygonSchema, { pageRows: 10_000 }),
   spec('sidewalks', polygonSchema, { pageRows: 10_000 }),
   spec('buildings', buildingSchema),
-  spec('permitsCurrent', permitSchema, { where: `(${UTILITY_TYPE_FILTER})` }),
-  spec('permitsHistoric', permitSchema, { where: `(${UTILITY_TYPE_FILTER})` }),
+  spec('permitsCurrent', permitSchema, { where: PERMIT_FILTER }),
+  spec('permitsHistoric', permitSchema, { where: PERMIT_FILTER }),
   {
     name: 'conEdStructures',
     id: SOURCES.conEdStructures.id,

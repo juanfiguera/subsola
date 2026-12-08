@@ -3,6 +3,7 @@ import type { Region, RegionId } from '../../src/regions';
 import type { GeocodedAddress } from '../../src/sources/geocode';
 import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from '../../src/sources/cells';
 import type { PermitGroupProperties } from '../../src/sources/permits';
+import type { WorkGroupProperties } from '../../src/sources/work';
 import type { ConnectionPermit } from '../../src/sources/connections';
 import type { AssetFeature } from '../../src/sources/assets';
 import { mergeAssets, streetKey } from '../../src/sources/merge';
@@ -57,6 +58,8 @@ export const createIndexCache = (cellsUrl: string, now: () => number = Date.now)
 };
 
 export interface PlaceRecords extends StreetRecords {
+  /** NYC's non-utility street openings by block (work.ts); empty elsewhere. */
+  workGroups: Feature<Geometry, WorkGroupProperties>[];
   connectionPermits: Map<string, ConnectionPermit[]>;
   assets: AssetFeature[];
   /** Outer rings of the buildings around the address, in lng/lat (see `forStreetAt`). */
@@ -95,6 +98,7 @@ export interface LookupDeps {
 
 const emptyRecords = (): PlaceRecords => ({
   permitGroups: [],
+  workGroups: [],
   streets: [],
   mains: [],
   serviceLots: [],
@@ -111,6 +115,11 @@ const mergeCell = (records: PlaceRecords, cell: CellData): PlaceRecords => ({
   permitGroups: mergeBy<Feature<Geometry, PermitGroupProperties>>(
     records.permitGroups,
     cell.permitGroups,
+    (group) => group.properties.key,
+  ),
+  workGroups: mergeBy<Feature<Geometry, WorkGroupProperties>>(
+    records.workGroups,
+    cell.workGroups,
     (group) => group.properties.key,
   ),
   streets: mergeBy(records.streets, cell.streets, streetKey),
@@ -196,6 +205,7 @@ export const permitsOnly =
       buildings: { type: 'FeatureCollection', features: [] },
     },
     permitGroups: cell.permitGroups.filter(keep),
+    workGroups: [],
     serviceLots: [],
     mains: [],
     connectionPermits: new Map(),

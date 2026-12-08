@@ -39,7 +39,9 @@ import { gridBearing } from './scene/orientation';
 import { summarize, type UtilitySummary } from './brief';
 import { depthStandards, describeDepth, formatFeet, useDepthStandards } from './depth';
 import { assessDig } from './dig';
-import { activeWork, todayIn, type ActiveWork } from './work';
+import { activeWork, isOpenOn, todayIn, type ActiveWork } from './work';
+import { WORK_LABELS, type WorkGroupProperties, type WorkRecord } from './sources/work';
+import { shownHolder } from './sources/holders';
 import { RECYCLED_WATER, UTILITY_KINDS, UTILITY_STYLES, type UtilityKind } from './utilities';
 import {
   createFrame,
@@ -99,6 +101,7 @@ import {
   runCard,
   backButton,
   utilityCard,
+  workCard,
   type LiveWork,
 } from './ui/cards';
 import type { SourceStatus } from './ui/sources';
@@ -330,6 +333,10 @@ interface AppState {
   place: GeocodedAddress | null;
   frame: LocalFrame | null;
   permitGroups: Feature<Geometry, PermitGroupProperties>[];
+  /** NYC's non-utility street openings by block (work.ts): borings, tree pits, poles. */
+  workGroups: Feature<Geometry, WorkGroupProperties>[];
+  /** Street work permitted today, by index into `workGroups`, the soonest-ending first. */
+  openWork: { groupIndex: number; record: WorkRecord }[];
   assets: AssetFeature[];
   /** Street spot elevations from the citywide build, for which way sewers drain. */
   spots: Spot[];
@@ -378,6 +385,8 @@ const state: AppState = {
   place: null,
   frame: null,
   permitGroups: [],
+  workGroups: [],
+  openWork: [],
   assets: [],
   spots: [],
   serviceLots: [],
@@ -685,9 +694,14 @@ const renderCard = ({ missed = false } = {}) => {
           ? null
           : state.assets.filter((a) => a.properties.kind === 'catch-basin' && nearPlace(a.geometry))
               .length,
-      active: state.active
-        .filter(({ groupIndex }) => nearPlace(state.permitGroups[groupIndex]!.geometry))
-        .map(liveWork),
+      active: [
+        ...state.active
+          .filter(({ groupIndex }) => nearPlace(state.permitGroups[groupIndex]!.geometry))
+          .map(liveWork),
+        ...state.openWork
+          .filter(({ groupIndex }) => nearPlace(state.workGroups[groupIndex]!.geometry))
+          .map(liveStreetWork),
+      ],
       records: state.recordsBuiltAt ? recordsFreshness(state.recordsBuiltAt, new Date()) : null,
       // The tip says to tap a line, and none are drawn without the map.
       guide: !guideSeen && canDraw,
@@ -782,6 +796,12 @@ const liveWork = ({ groupIndex, record }: ActiveWork): LiveWork => ({
   detail: `${prettyAddress(record.street.split(' between ')[0] ?? record.street)}, until ${shortDate(record.workEnd)}`,
 });
 
+const liveStreetWork = ({ groupIndex, record }: AppState['openWork'][number]): LiveWork => ({
+  ref: `work-${groupIndex}`,
+  title: `${WORK_LABELS[record.work]}, ${shownHolder(record.permittee)}`,
+  detail: `${prettyAddress(record.street.split(' between ')[0] ?? record.street)}, until ${shortDate(record.workEnd)}`,
+});
+
 /** A utility with permits here, or a mapped main of its own (LA's sewers file no permits). */
 const presentUtilities = (): UtilityKind[] => {
   const present = new Set([
@@ -860,13 +880,14 @@ function renderLayers() {
         },
       ]
     : [];
-  const work: LayerRow[] = state.active.length
+  const activeCount = state.active.length + state.openWork.length;
+  const work: LayerRow[] = activeCount
     ? [
         {
           key: 'work',
           label: 'Active work',
           color: 'var(--ink)',
-          detail: String(state.active.length),
+          detail: String(activeCount),
         },
       ]
     : [];
@@ -1397,6 +1418,22 @@ const indexPermits = (frame: LocalFrame) => {
   });
 };
 
+const indexWork = (frame: LocalFrame) => {
+  for (const { groupIndex, record } of state.openWork) {
+    const group = state.workGroups[groupIndex]!;
+    state.inspectables.set(`work-${groupIndex}`, {
+      card: () => workCard(group.properties, shortDate(record.workEnd), recordsAsOf()),
+      callout: {
+        title: liveStreetWork({ groupIndex, record }).title,
+        detail: `Permitted until ${shortDate(record.workEnd)}. Select for permit details.`,
+      },
+      confidence: 'block-level',
+      center: centerOf(frame, group.geometry),
+      utility: null,
+    });
+  }
+};
+
 const indexMains = (frame: LocalFrame) => {
   state.mains.forEach((main, index) => {
     state.inspectables.set(`main-${index}`, {
@@ -1559,6 +1596,7 @@ const rebuild = async (number: number): Promise<void> => {
     digSpots,
   };
   indexPermits(frame);
+  indexWork(frame);
   indexContinuations(continuations);
   indexJunctions(junctions);
   indexAssets(frame);
@@ -1940,6 +1978,8 @@ const loadStreet = async (
     place: address,
     frame,
     permitGroups: [],
+    workGroups: [],
+    openWork: [],
     assets: [],
     spots: [],
     serviceLots: [],
@@ -2228,9 +2268,34 @@ const nearPlace = (geometry: Geometry) =>
 const addPermitGroups = (frame: LocalFrame, groups: Feature<Geometry, PermitGroupProperties>[]) => {
   state.permitGroups = mergeBy(state.permitGroups, groups, (group) => group.properties.key);
   state.active = activeWork(state.permitGroups, todayIn(state.region.timeZone));
-  state.workZones = state.active.map(({ groupIndex }) =>
-    workZoneOf(frame, state.permitGroups[groupIndex]!.geometry, `permit-${groupIndex}`),
-  );
+  placeWorkZones(frame);
+};
+
+/** New street work blocks join the end of the list, so earlier blocks keep their `work-N` refs. */
+const addWorkGroups = (frame: LocalFrame, groups: Feature<Geometry, WorkGroupProperties>[]) => {
+  if (!groups.length) return;
+  state.workGroups = mergeBy(state.workGroups, groups, (group) => group.properties.key);
+  const today = todayIn(state.region.timeZone);
+  state.openWork = state.workGroups
+    .flatMap((group, groupIndex) => {
+      const record = group.properties.permits.find((permit) => isOpenOn(permit, today));
+      return record ? [{ groupIndex, record }] : [];
+    })
+    .sort((a, b) => (a.record.workEnd ?? '').localeCompare(b.record.workEnd ?? ''));
+  placeWorkZones(frame);
+};
+
+// Utility work and other street work share the white zones: APWA white is proposed excavation,
+// whoever is digging.
+const placeWorkZones = (frame: LocalFrame) => {
+  state.workZones = [
+    ...state.active.map(({ groupIndex }) =>
+      workZoneOf(frame, state.permitGroups[groupIndex]!.geometry, `permit-${groupIndex}`),
+    ),
+    ...state.openWork.map(({ groupIndex }) =>
+      workZoneOf(frame, state.workGroups[groupIndex]!.geometry, `work-${groupIndex}`),
+    ),
+  ];
 };
 
 /** One run of a loader for a cell; a failure is logged and leaves the rest of the cell going. */
@@ -2390,6 +2455,7 @@ const loadGridCell = async (
   state.groundData = mergeGround(state.groundData, data.ground);
   state.scene = { ...state.scene, ...buildGround(frame, state.groundData, state.streets) };
   addPermitGroups(frame, data.permitGroups);
+  addWorkGroups(frame, data.workGroups);
   state.serviceLots = mergeBy(state.serviceLots, data.serviceLots, (lot) => lot.bbl);
   // A main crossing several cells comes in each of them.
   state.mains = mergeBy(state.mains, data.mains, (main) => main.id);

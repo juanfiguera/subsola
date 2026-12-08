@@ -4,6 +4,8 @@ import { sinceChoices, splitAtYear, type UtilitySummary } from '../brief';
 import type { RecordsFreshness } from './freshness';
 import type { AssetProperties } from '../sources/assets';
 import type { PermitGroupProperties, PermitRecord } from '../sources/permits';
+import { WORK_LABELS, type WorkGroupProperties } from '../sources/work';
+import { shownHolder } from '../sources/holders';
 import { permitDateText, permitDay } from '../sources/permitDay';
 import { jobNote, permitJobs, type PermitJob } from '../sources/jobs';
 import { CONFIDENCE_LABELS, SOURCES, type Confidence, type SourceKey } from '../sources/catalog';
@@ -971,6 +973,50 @@ export const runCard = (
     ],
     recordsAsOf,
   })}`;
+};
+
+/**
+ * A block's street work that isn't a utility: borings, tree pits, poles, curbs, paving. It places
+ * no line, so the card says what the work was and who holds it, never a depth.
+ */
+export const workCard = (
+  props: WorkGroupProperties,
+  liveUntil?: string,
+  recordsAsOf: string | null = null,
+) => {
+  const street = props.permits[0]?.street ?? '';
+  const latest = props.permits.map(permitDay).filter(Boolean).sort().at(-1);
+  const span = yearSpan(props.firstYear, props.lastYear);
+  const kinds = [...new Set(props.permits.map((permit) => WORK_LABELS[permit.work]))];
+  return `
+    ${backButton}
+    <span class="hood" style="--hood:var(--feature)">Street work</span>
+    <h1 class="card-title">${escapeHtml(prettyAddress(street.split(' between ')[0] ?? street))}</h1>
+    ${confidenceTag('block-level')}
+    <p class="hero-line">${escapeHtml(`${plural(props.count, 'permit')} on this block for work that isn't a utility line: ${kinds.join(', ').toLowerCase()}.`)}</p>
+    ${liveUntil ? `<p class="live-banner"><span class="live-dot" aria-hidden="true"></span>Street opening permitted until ${escapeHtml(liveUntil)}</p>` : ''}
+    <section class="card-section"><h2>Permits on this block</h2><ul class="records">${props.permits
+      .slice(0, 12)
+      .map(
+        (permit) => `
+  <li class="record">
+    <span class="record-date">${escapeHtml(permitDateText(permit))}</span>
+    <span class="record-what">${escapeHtml(permit.purpose ?? titleCase(permit.type))}</span>
+    <span class="record-who">${escapeHtml(shownHolder(permit.permittee))}</span>
+  </li>`,
+      )
+      .join('')}</ul></section>
+    <p class="fine">Borings, tree pits, poles, curbs and paving cut the street too, but they aren't evidence of a utility line, so none is drawn from them. The permit names the block, not the spot on it.</p>
+    ${provenanceBlock({
+      certainty: 'estimated',
+      placed: 'The permit puts the work on this block; where on the block is not recorded.',
+      sources: props.permits.map((permit) => permit.dataset),
+      dates: [
+        ...(span && span !== latest?.slice(0, 4) ? [['Permits', span] as [string, string]] : []),
+        ...(latest ? [['Latest permit', latest] as [string, string]] : []),
+      ],
+      recordsAsOf,
+    })}`;
 };
 
 export const mainCard = (main: SurveyedMain, recordsAsOf: string | null = null) => {

@@ -133,6 +133,13 @@ lot, from the lot whose frontage has the most, both from the same frontage. They
 permit for that utility around the block; a block faces several streets and DOT files the same
 street under more than one name, so use `permits.summary.byUtility` for that.
 
+`otherWork` is the rest of DOT's street opening permits over the same radius: borings and test
+pits, tree pits, signals and poles, curbs and sidewalks, paving, city contracts
+(`src/sources/work.ts`). They cut the street but are not evidence of a line, so they place none
+and are not counted in `permits`. Holders that may be a person are shown under one label.
+`lots[].otherWorkToday` is that work permitted today within 30 m of the lot's middle. Cells built
+before this field existed give empty lists and zero counts.
+
 **Response** (`blockReportV1`, add-only like `/api/biz/v1`; `version` is `1`):
 
 | Field                                                | What                                                                                                                                               |
@@ -142,9 +149,10 @@ street under more than one name, so use `permits.summary.byUtility` for that.
 | `recordsAsOf`, `generatedAt`, `incomplete`           | Build time of the records, time of this answer, whether some cells failed to load                                                                  |
 | `block`                                              | `name` ("Queens tax block 653"), `borough`, `boroughCode`, `taxBlock` (5 digits)                                                                   |
 | `lotsOnBlock`, `lotsShown`, `lotCap`                 | Counts and the cap                                                                                                                                 |
-| `lots[]`                                             | `bbl`, `lot` ("Tax block 653, lot 1"), `address`, `report` (the `whats_under` shape)                                                               |
+| `lots[]`                                             | `bbl`, `lot` ("Tax block 653, lot 1"), `address`, `report` (the `whats_under` shape), `otherWorkToday[]`                                           |
 | `lines[]`                                            | Each line along the block once: utility, label, placement, confidence, depth summary, `lotsFronting`, `nearestFt`, `permitsOnBlock`, `permitYears` |
 | `permits`                                            | `radiusM`, `total`, `shown`, `digs[]` (the `recent_digs` shape), `summary` (totals over every permit in the radius, above)                         |
+| `otherWork`                                          | `radiusM`, `total`, `firstDay`, `lastDay`, `lastTwelveMonths`, `permittedToday`, `byKind[]`, `open[]` (today, up to 20), `recent[]` (up to 15)     |
 | `notice`, `call811`, `mapUrl`, `credits`             | The public-records notice, the 811 center, the block on subsola.com, data credits                                                                  |
 
 `server/report/fixtures/block-v1.json` is a real response from the builder; the test fails when

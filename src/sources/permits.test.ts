@@ -31,6 +31,8 @@ describe('classifyPermit', () => {
     ['REPAIR WATER - SEWER - PROTECTED', 'JOSEPH L. BALKAN, INC.', 'sewer'],
     ['REPAIR WATER', 'JOSEPH L. BALKAN, INC.', 'water'],
     ['D.D.C. CONTRACTOR MAJOR RECONSTRUCTION', 'TULLY CONSTRUCTION CO. INC.', 'capital'],
+    // DOT also files the same contracts without the periods.
+    ['DDC CONTRACTOR MAJOR RECONSTRUCTION-PROT', 'TULLY CONSTRUCTION CO. INC.', 'capital'],
     ['COMMERCIAL REFUSE CONTAINER', 'AVID WASTE SYSTEMS, INC.', null],
     ['REPLACE SIDEWALK', 'HOMEOWNER', null],
   ])('%s by %s -> %s', (type, permittee, expected) => {
