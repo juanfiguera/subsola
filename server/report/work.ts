@@ -1,7 +1,6 @@
 import type { Feature, Geometry, Position } from 'geojson';
-import { distanceMeters } from '../../src/geo';
 import { shownHolder } from '../../src/sources/holders';
-import { byPermitDayDesc, permitDay } from '../../src/sources/permitDay';
+import { permitDay } from '../../src/sources/permitDay';
 import {
   WORK_KINDS,
   WORK_LABELS,
@@ -10,6 +9,7 @@ import {
   type WorkRecord,
 } from '../../src/sources/work';
 import { isOpenOn } from '../../src/work';
+import { LOT_WORK_REACH_M, openWork, workRecordsWithin } from '../../src/streetWork';
 import type { BlockOtherWork, BlockWorkItem } from './blockSchema';
 
 /**
@@ -19,8 +19,6 @@ import type { BlockOtherWork, BlockWorkItem } from './blockSchema';
 
 export const RECENT_WORK = 15;
 export const OPEN_WORK = 20;
-// A lot's own street: its middle is about half a lot deep, the street's middle about as far again.
-export const LOT_WORK_REACH_M = 30;
 
 const yearBefore = (day: string) => `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`;
 
@@ -38,34 +36,19 @@ const workItem = (record: WorkRecord, today: string): BlockWorkItem => ({
   openToday: isOpenOn(record, today),
 });
 
-const recordsWithin = (
-  origin: Position,
-  groups: Feature<Geometry, WorkGroupProperties>[],
-  radiusM: number,
-) => {
-  const permits = new Map<string, WorkRecord>();
-  for (const group of groups) {
-    if (!(distanceMeters(origin, group.geometry) <= radiusM)) continue;
-    for (const record of group.properties.permits) permits.set(record.permitNumber, record);
-  }
-  return [...permits.values()];
-};
-
 export const otherWorkSummary = (
   origin: Position,
   groups: Feature<Geometry, WorkGroupProperties>[],
   radiusM: number,
   today: string,
 ): BlockOtherWork => {
-  const records = recordsWithin(origin, groups, radiusM).sort(byPermitDayDesc);
+  const records = workRecordsWithin(origin, groups, radiusM);
   const days = records
     .map(permitDay)
     .filter((day): day is string => Boolean(day))
     .sort();
   const yearAgo = yearBefore(today);
-  const open = records
-    .filter((record) => isOpenOn(record, today))
-    .sort((a, b) => (a.workEnd ?? '').localeCompare(b.workEnd ?? ''));
+  const open = openWork(records, today);
   const counts = new Map<WorkKind, number>();
   for (const record of records) counts.set(record.work, (counts.get(record.work) ?? 0) + 1);
   return {
@@ -89,7 +72,6 @@ export const lotWorkToday = (
   groups: Feature<Geometry, WorkGroupProperties>[],
   today: string,
 ): BlockWorkItem[] =>
-  recordsWithin(center, groups, LOT_WORK_REACH_M)
-    .filter((record) => isOpenOn(record, today))
-    .sort((a, b) => (a.workEnd ?? '').localeCompare(b.workEnd ?? ''))
-    .map((record) => workItem(record, today));
+  openWork(workRecordsWithin(center, groups, LOT_WORK_REACH_M), today).map((record) =>
+    workItem(record, today),
+  );

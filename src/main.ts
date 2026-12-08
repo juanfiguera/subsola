@@ -42,6 +42,7 @@ import { assessDig } from './dig';
 import { activeWork, isOpenOn, todayIn, type ActiveWork } from './work';
 import { WORK_LABELS, type WorkGroupProperties, type WorkRecord } from './sources/work';
 import { shownHolder } from './sources/holders';
+import { lotStreetWork } from './streetWork';
 import { RECYCLED_WATER, UTILITY_KINDS, UTILITY_STYLES, type UtilityKind } from './utilities';
 import {
   createFrame,
@@ -1270,19 +1271,23 @@ const renderReport = async () => {
     state.scene,
     state.active,
   );
-  ui.report.innerHTML = lotReportHtml(report, {
-    address: prettyAddress(line!),
-    // DC files every address under one "borough", the city itself, which the label already names.
-    neighborhood: [hood, address.borough]
-      .filter(
-        (part, index, parts) =>
-          part && parts.findIndex((p) => p?.toLowerCase() === part.toLowerCase()) === index,
-      )
-      .join(', '),
-    readOn: recordsFreshness(state.recordsBuiltAt ?? new Date().toISOString(), new Date())!.date,
-    link: sharedUrl(),
-    region: state.region,
-  });
+  ui.report.innerHTML = lotReportHtml(
+    report,
+    {
+      address: prettyAddress(line!),
+      // DC files every address under one "borough", the city itself, which the label already names.
+      neighborhood: [hood, address.borough]
+        .filter(
+          (part, index, parts) =>
+            part && parts.findIndex((p) => p?.toLowerCase() === part.toLowerCase()) === index,
+        )
+        .join(', '),
+      readOn: recordsFreshness(state.recordsBuiltAt ?? new Date().toISOString(), new Date())!.date,
+      link: sharedUrl(),
+      region: state.region,
+    },
+    lotStreetWork(address.lngLat, state.workGroups, todayIn(state.region.timeZone)),
+  );
   renderPdfBox(address);
 };
 
