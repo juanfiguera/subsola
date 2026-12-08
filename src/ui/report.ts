@@ -3,6 +3,9 @@ import { lotLineNote } from '../frontage';
 import { CITY_CREDITS, linkCredit, NOT_ENDORSED, OSM_CREDIT } from '../attribution';
 import { lotName, type Region } from '../regions';
 import type { PermitRecord } from '../sources/permits';
+import { WORK_LABELS, type WorkRecord } from '../sources/work';
+import { shownHolder } from '../sources/holders';
+import type { LotStreetWork } from '../streetWork';
 import { permitDateText } from '../sources/permitDay';
 import { houseSewerStatus } from '../sources/connections';
 import { laHouseSewerText } from '../houseSewerText';
@@ -661,6 +664,43 @@ const workSection = (report: LotReport) => {
     </section>`;
 };
 
+const streetWorkRow = (record: WorkRecord) =>
+  `<tr><td>${escapeHtml(permitDateText(record))}</td><td>${escapeHtml(WORK_LABELS[record.work])}</td><td>${escapeHtml(record.purpose ?? titleCase(record.type))}</td><td>${escapeHtml(shownHolder(record.permittee))}</td></tr>`;
+
+/**
+ * Borings, tree pits, poles, curbs and paving on the lot's street: they cut it too, but place no
+ * line, so they're listed apart from the excavation permits above. New York only.
+ */
+const streetWorkSection = (work: LotStreetWork | undefined) => {
+  if (!work?.recent.length && !work?.open.length) return '';
+  // One holder's crew often holds a permit per block for the same job: said once.
+  const jobs = new Map<string, WorkRecord>();
+  for (const record of work.open)
+    jobs.set(`${shownHolder(record.permittee)}|${record.work}|${record.workEnd}`, record);
+  const open = jobs.size
+    ? `<p class="report-live">Open now: ${[...jobs.values()]
+        .map(
+          (record) =>
+            `${escapeHtml(shownHolder(record.permittee))}, ${escapeHtml(WORK_LABELS[record.work].toLowerCase())} permitted until ${escapeHtml(record.workEnd ?? 'an unlisted date')}`,
+        )
+        .join('; ')}.</p>`
+    : '';
+  return `
+    <section class="report-section">
+      <h2>Other street work</h2>
+      <p class="report-note">Street openings on this lot's street that aren't utility work. They cut the street or sidewalk but are not evidence of a line, so none is drawn from them.</p>
+      ${open}
+      ${
+        work.recent.length
+          ? `<table class="report-table">
+        <thead><tr><th>Date</th><th>Kind</th><th>Work</th><th>By</th></tr></thead>
+        <tbody>${work.recent.map(streetWorkRow).join('')}</tbody>
+      </table>`
+          : ''
+      }
+    </section>`;
+};
+
 const FIXTURE_LABELS: Record<string, string> = {
   hydrant: 'Nearest fire hydrant',
   'catch-basin': 'Nearest catch basin',
@@ -705,7 +745,11 @@ const dalSources = () =>
 const sjSources = () =>
   `utility permits from ${sourceLink(SOURCES.sjPermits.name, SOURCES.sjPermits.url)}, City of San Jose Public Works, with the utility read from the permit number's letter and the permit's description. Sanitary sewers and storm drains from ${sourceLink(SOURCES.sjSewers.name, SOURCES.sjSewers.url)} and ${sourceLink(SOURCES.sjStormDrains.name, SOURCES.sjStormDrains.url)}, City of San Jose open data, Creative Commons Attribution. San Jose Water and Great Oaks Water publish no map of their mains, so water, gas, electric and telecom lines here come from permits. Streets and street assets from the city's open data; buildings from the ${sourceLink(SOURCES.sjBuildings.name, SOURCES.sjBuildings.url)}, County of Santa Clara.`;
 
-export const lotReportHtml = (report: LotReport, heading: ReportHeading) => {
+export const lotReportHtml = (
+  report: LotReport,
+  heading: ReportHeading,
+  streetWork?: LotStreetWork,
+) => {
   const lot = lotName(report.bbl, heading.region);
   const city = heading.region.id;
   return `
@@ -759,6 +803,7 @@ export const lotReportHtml = (report: LotReport, heading: ReportHeading) => {
       </section>
 
       ${workSection(report)}
+      ${streetWorkSection(streetWork)}
       ${nearbySection(report)}
 
       <section class="report-section">
