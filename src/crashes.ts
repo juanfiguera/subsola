@@ -3,6 +3,10 @@
  * out of memory and reloads it, which reads to the user as the site loading twice, and nothing
  * reaches Sentry from a killed page. The next load reports it instead, with how far the dead one
  * got, so the cause shows up without needing a screen recording.
+ *
+ * Only a page that died on screen is reported. A hidden one going away is the browser's call, not
+ * a fault the reader saw: desktop Safari can quit without pagehide and then restore the tab's
+ * sessionStorage, which read as a death hours after opening.
  */
 const KEY = 'subsola:open';
 // The last few deaths, kept across visits so ?debug can show them on the phone that had them.
@@ -16,12 +20,16 @@ export interface Crash {
   stage: string;
   /** Every stage it reached, oldest first, with seconds since opening. */
   path: string[];
+  /** Went away while hidden: kept for ?debug, not reported. */
+  hidden?: boolean;
 }
 
 interface OpenPage {
   openedAt: number;
   stage: string;
   path: string[];
+  /** Hidden when last written: in a background tab, a minimized window or a quitting browser. */
+  hidden?: boolean;
 }
 
 const write = (page: OpenPage) => {
@@ -56,7 +64,7 @@ export const pastCrashes = (): Crash[] => {
 /** How far this load has got, for ?debug. */
 export const stagesSoFar = () => current.path;
 
-/** Starts watching this load, and returns how the last one died if it did. */
+/** Starts watching this load, and returns how the last one died if it died on screen. */
 export const watchForCrashes = (): Crash | null => {
   let crash: Crash | null = null;
   try {
@@ -64,19 +72,23 @@ export const watchForCrashes = (): Crash | null => {
     // Chrome unloads idle background tabs to save memory (Memory Saver), with no pagehide, and
     // reloads them when they're next shown. That's a tab left open for hours, not a load dying.
     const discarded = (document as Document & { wasDiscarded?: boolean }).wasDiscarded === true;
-    if (previous && !discarded) {
-      const dead = JSON.parse(previous) as OpenPage;
+    const dead = previous ? (JSON.parse(previous) as OpenPage) : null;
+    if (dead && !discarded) {
       const seconds = Math.round((Date.now() - dead.openedAt) / 1000);
-      crash = {
+      const death: Crash = {
         at: new Date(dead.openedAt).toISOString(),
         seconds,
         stage: dead.stage,
         path: dead.path ?? [],
+        ...(dead.hidden ? { hidden: true } : {}),
       };
-      remember(crash);
+      remember(death);
+      if (!dead.hidden) crash = death;
+    }
+    if (crash) {
       // No quotes around the stage: error reports blank out quoted text, where addresses go.
       console.error(
-        `[subsola] the last page load ended without closing, likely killed for memory: ${seconds} s after opening, at stage: ${dead.stage}`,
+        `[subsola] the last page load ended without closing, likely killed for memory: ${crash.seconds} s after opening, at stage: ${crash.stage}`,
       );
     }
   } catch (error) {
@@ -94,6 +106,11 @@ export const watchForCrashes = (): Crash | null => {
   // Back from the back-forward cache: open again.
   addEventListener('pageshow', (event) => {
     if (event.persisted) write(current);
+  });
+  // The last event a browser reliably fires before it quits or drops a tab is this one going hidden.
+  addEventListener('visibilitychange', () => {
+    current = { ...current, hidden: document.visibilityState === 'hidden' };
+    write(current);
   });
   return crash;
 };

@@ -24,7 +24,7 @@ export const showDebugPanel = (facts: () => Record<string, string | number>) => 
         '',
         crashes.length ? 'earlier loads that died:' : 'no earlier load died',
         ...crashes.flatMap((crash) => [
-          `${crash.at.slice(0, 19).replace('T', ' ')} UTC, ${crash.seconds} s in, at ${crash.stage}`,
+          `${crash.at.slice(0, 19).replace('T', ' ')} UTC, ${crash.seconds} s in, at ${crash.stage}${crash.hidden ? ' (while hidden)' : ''}`,
           ...crash.path.map((step) => `  ${step}`),
         ]),
       ].join('\n'),
