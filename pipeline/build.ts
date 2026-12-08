@@ -30,6 +30,8 @@ import {
   streetsFromRows,
   type StreetRow,
 } from '../src/sources/streets';
+import { classifyWork } from '../src/sources/work';
+import { groupWork } from '../src/sources/workGroups';
 import { currentConnectionBbl, historicConnectionBbl } from '../src/sources/connections';
 import { DATASETS, type DatasetSpec } from './datasets';
 import { readRows, type RowCounts } from './raw';
@@ -73,6 +75,8 @@ const hashOf = (text: string) => {
 interface Stats {
   datasets: Record<string, RowCounts & { cells: number; placed: number }>;
   permits: Record<string, { utilityRows: number; withGeometry: number; placed: number }>;
+  /** Non-utility street openings (work.ts), by borough. */
+  work: Record<string, { rows: number; placed: number }>;
   cells: number;
   bytes: number;
 }
@@ -87,7 +91,7 @@ const main = async () => {
     [shardDir, bucketDir, cellDir].map((dir) => rm(dir, { recursive: true, force: true })),
   );
   const shards = await createShardWriter(shardDir);
-  const stats: Stats = { datasets: {}, permits: {}, cells: 0, bytes: 0 };
+  const stats: Stats = { datasets: {}, permits: {}, work: {}, cells: 0, bytes: 0 };
 
   /**
    * Streams a dataset into cells: each row, or the piece of it inside, goes to the cells `place`
@@ -207,11 +211,14 @@ const main = async () => {
       const counts = { read: 0, rejected: 0 };
       for await (const row of readRows({ ...specOf(dataset), schema: permitSchema }, counts)) {
         const utility = classifyPermit(row.permittypedesc, row.permitteename);
-        if (!utility) continue;
         const borough = row.boroughname ?? '';
-        const tally = (stats.permits[borough] ??= { utilityRows: 0, withGeometry: 0, placed: 0 });
-        tally.utilityRows += 1;
-        if (row.wkt) tally.withGeometry += 1;
+        if (utility) {
+          const tally = (stats.permits[borough] ??= { utilityRows: 0, withGeometry: 0, placed: 0 });
+          tally.utilityRows += 1;
+          if (row.wkt) tally.withGeometry += 1;
+        } else if (classifyWork(row.permittypedesc, row.permitseriesshortdesc)) {
+          (stats.work[borough] ??= { rows: 0, placed: 0 }).rows += 1;
+        } else continue;
         const street = row.onstreetname
           ? `${borough}|${normalizeStreetName(row.onstreetname)}`
           : (row.wkt ?? row.permitnumber);
@@ -244,9 +251,22 @@ const main = async () => {
         for (const [cell] of middleCell(group, geometry.coordinates))
           await shards.add(cell.key, 'permitGroups', group);
       }
+      // Street work goes in the same cells by the same rule, filed apart so it never draws a line.
+      for (const group of groupWork(rows, locate)) {
+        const geometry = group.geometry;
+        if (!('coordinates' in geometry)) continue;
+        for (const permit of group.properties.permits)
+          placed.add(`${permit.dataset}|${permit.permitNumber}`);
+        for (const [cell] of middleCell(group, geometry.coordinates))
+          await shards.add(cell.key, 'workGroups', group);
+      }
       for (const { row, dataset } of rows) {
-        const tally = stats.permits[row.boroughname ?? ''];
-        if (tally && placed.has(`${dataset}|${row.permitnumber}`)) tally.placed += 1;
+        if (!placed.has(`${dataset}|${row.permitnumber}`)) continue;
+        const borough = row.boroughname ?? '';
+        const tally = classifyPermit(row.permittypedesc, row.permitteename)
+          ? stats.permits[borough]
+          : stats.work[borough];
+        if (tally) tally.placed += 1;
       }
     }
   };

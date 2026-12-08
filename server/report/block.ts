@@ -10,8 +10,7 @@ import type { Feature, Geometry, Position } from 'geojson';
 import type { PermitGroupProperties, PermitRecord } from '../../src/sources/permits';
 import { permitDay } from '../../src/sources/permitDay';
 import { isOpenOn } from '../../src/work';
-import { NAME_HIDDEN, readsAsCompany } from '../../src/sources/holders';
-import { ownerName } from '../../src/ui/dom';
+import { shownHolder } from '../../src/sources/holders';
 import type { UtilityKind } from '../../src/utilities';
 import { fartherLines } from '../mcp/farther';
 import type { Place } from '../mcp/lookup';
@@ -28,6 +27,7 @@ import {
   type BlockPermitSummary,
   type BlockReportV1,
 } from './blockSchema';
+import { lotWorkToday, otherWorkSummary } from './work';
 
 /**
  * Every lot on one New York City tax block, each with the same lot report the MCP server's
@@ -151,8 +151,7 @@ const holderKey = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, ''
 const topHolders = (records: PermitRecord[]) => {
   const spellings = new Map<string, Map<string, number>>();
   for (const record of records) {
-    const raw = record.permittee.trim();
-    const name = !raw ? 'Not listed' : readsAsCompany(raw) ? ownerName(raw) : NAME_HIDDEN;
+    const name = shownHolder(record.permittee);
     const forKey = spellings.get(holderKey(name)) ?? new Map<string, number>();
     forKey.set(name, (forKey.get(name) ?? 0) + 1);
     spellings.set(holderKey(name), forKey);
@@ -276,6 +275,7 @@ export const buildBlockReport = ({
       address: lot.address,
       center: lotAddress.lngLat,
       report: structured,
+      otherWorkToday: lotWorkToday(lotAddress.lngLat, records.workGroups, today),
     };
   });
 
@@ -325,14 +325,16 @@ export const buildBlockReport = ({
       lotsOnBlock: onBlock.length,
       lotsShown: lotAnswers.length,
       lotCap: MAX_LOTS,
-      lots: lotAnswers.map(({ bbl, lot, address: lotAddress, report }) => ({
+      lots: lotAnswers.map(({ bbl, lot, address: lotAddress, report, otherWorkToday }) => ({
         bbl,
         lot,
         address: lotAddress,
         report,
+        otherWorkToday,
       })),
       lines: linesAlong(lotAnswers.map((answer) => answer.report)),
       permits: { radiusM, total: digs.total, shown: digs.shown, digs: digs.digs, summary },
+      otherWork: otherWorkSummary(middle, records.workGroups, radiusM, today),
       notice: digs.notice,
       call811: digs.call811,
       mapUrl: mapUrl(shown),

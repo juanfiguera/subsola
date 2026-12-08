@@ -142,7 +142,22 @@
         },
         "mapUrl": "https://subsola.com/?q=25-95%2037th%20St%2C%20Queens",
         "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
-      }
+      },
+      "otherWorkToday": [
+        {
+          "permit": "Q012026335B22",
+          "kind": "borings",
+          "label": "Borings and test pits",
+          "type": "CORES OR BORINGS",
+          "holder": "Aarco Environmental Services Corp.",
+          "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+          "issued": "2026-12-01",
+          "workStart": "2026-12-01",
+          "workEnd": "2026-12-31",
+          "purpose": "subsurface soil investigation",
+          "openToday": true
+        }
+      ]
     },
     {
       "bbl": "4006530003",
@@ -268,7 +283,22 @@
         },
         "mapUrl": "https://subsola.com/?q=25-93%2037th%20St%2C%20Queens",
         "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
-      }
+      },
+      "otherWorkToday": [
+        {
+          "permit": "Q012026335B22",
+          "kind": "borings",
+          "label": "Borings and test pits",
+          "type": "CORES OR BORINGS",
+          "holder": "Aarco Environmental Services Corp.",
+          "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+          "issued": "2026-12-01",
+          "workStart": "2026-12-01",
+          "workEnd": "2026-12-31",
+          "purpose": "subsurface soil investigation",
+          "openToday": true
+        }
+      ]
     },
     {
       "bbl": "4006530005",
@@ -394,7 +424,22 @@
         },
         "mapUrl": "https://subsola.com/?q=25-91%2037th%20St%2C%20Queens",
         "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
-      }
+      },
+      "otherWorkToday": [
+        {
+          "permit": "Q012026335B22",
+          "kind": "borings",
+          "label": "Borings and test pits",
+          "type": "CORES OR BORINGS",
+          "holder": "Aarco Environmental Services Corp.",
+          "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+          "issued": "2026-12-01",
+          "workStart": "2026-12-01",
+          "workEnd": "2026-12-31",
+          "purpose": "subsurface soil investigation",
+          "openToday": true
+        }
+      ]
     },
     {
       "bbl": "4006530007",
@@ -520,7 +565,22 @@
         },
         "mapUrl": "https://subsola.com/?q=25-89%2037th%20St%2C%20Queens",
         "credits": "Records from NYC Open Data (NYC DOT, NYC DEP and NYC OTI), modified by Subsola. Street features and map data © OpenStreetMap contributors, under the Open Database License (openstreetmap.org/copyright)."
-      }
+      },
+      "otherWorkToday": [
+        {
+          "permit": "Q012026335B22",
+          "kind": "borings",
+          "label": "Borings and test pits",
+          "type": "CORES OR BORINGS",
+          "holder": "Aarco Environmental Services Corp.",
+          "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+          "issued": "2026-12-01",
+          "workStart": "2026-12-01",
+          "workEnd": "2026-12-31",
+          "purpose": "subsurface soil investigation",
+          "openToday": true
+        }
+      ]
     }
   ],
   "lines": [
@@ -624,6 +684,69 @@
         }
       ]
     }
+  },
+  "otherWork": {
+    "radiusM": 30,
+    "total": 2,
+    "firstDay": "2019-05-02",
+    "lastDay": "2026-12-01",
+    "lastTwelveMonths": 1,
+    "permittedToday": 1,
+    "byKind": [
+      {
+        "kind": "borings",
+        "label": "Borings and test pits",
+        "count": 1
+      },
+      {
+        "kind": "trees",
+        "label": "Tree pits",
+        "count": 1
+      }
+    ],
+    "open": [
+      {
+        "permit": "Q012026335B22",
+        "kind": "borings",
+        "label": "Borings and test pits",
+        "type": "CORES OR BORINGS",
+        "holder": "Aarco Environmental Services Corp.",
+        "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+        "issued": "2026-12-01",
+        "workStart": "2026-12-01",
+        "workEnd": "2026-12-31",
+        "purpose": "subsurface soil investigation",
+        "openToday": true
+      }
+    ],
+    "recent": [
+      {
+        "permit": "Q012026335B22",
+        "kind": "borings",
+        "label": "Borings and test pits",
+        "type": "CORES OR BORINGS",
+        "holder": "Aarco Environmental Services Corp.",
+        "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+        "issued": "2026-12-01",
+        "workStart": "2026-12-01",
+        "workEnd": "2026-12-31",
+        "purpose": "subsurface soil investigation",
+        "openToday": true
+      },
+      {
+        "permit": "Q012019001A01",
+        "kind": "trees",
+        "label": "Tree pits",
+        "type": "TREE PITS",
+        "holder": "Holder not shown (may be a person)",
+        "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+        "issued": "2019-05-02",
+        "workStart": "2019-05-02",
+        "workEnd": "2019-06-01",
+        "purpose": null,
+        "openToday": false
+      }
+    ]
   },
   "notice": "This is public-records evidence, not a survey, and not a substitute for calling 811. Utilities do not publish exact positions or depths, and lines with no permit on record may not appear.",
   "call811": {

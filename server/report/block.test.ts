@@ -7,6 +7,8 @@ import type { GeocodedAddress } from '../../src/sources/geocode';
 import type { ServiceLot } from '../../src/sources/services';
 import { permitGroupFeature, type PermitRecord } from '../../src/sources/permits';
 import type { StreetSegment } from '../../src/sources/streets';
+import type { WorkGroupProperties, WorkRecord } from '../../src/sources/work';
+import type { Feature, Geometry } from 'geojson';
 import { createFrame } from '../../src/scene/local';
 import type { Place } from '../mcp/lookup';
 import { buildBlockReport, linesAlong, MAX_LOTS, permitSummary, TOP_HOLDERS } from './block';
@@ -93,6 +95,39 @@ const permit = (overrides: Partial<PermitRecord>): PermitRecord => ({
   ...overrides,
 });
 
+const work = (overrides: Partial<WorkRecord>): WorkRecord => ({
+  permitNumber: 'Q012026335B22',
+  work: 'borings',
+  type: 'CORES OR BORINGS',
+  permittee: 'AARCO ENVIRONMENTAL SERVICES CORP.',
+  issued: '2026-12-01',
+  workStart: '2026-12-01',
+  workEnd: '2026-12-31',
+  status: 'ISSUED & PRINTED',
+  street: '37 STREET between 25 AVENUE and 30 AVENUE',
+  purpose: 'subsurface soil investigation',
+  locationNote: undefined,
+  dataset: 'permitsCurrent',
+  ...overrides,
+});
+
+const workGroup = (
+  key: string,
+  geometry: Geometry,
+  permits: WorkRecord[],
+): Feature<Geometry, WorkGroupProperties> => ({
+  type: 'Feature',
+  geometry,
+  properties: {
+    key,
+    count: permits.length,
+    firstYear: null,
+    lastYear: null,
+    permits,
+    geometryKind: 'segment',
+  },
+});
+
 const blockLine = {
   type: 'LineString' as const,
   coordinates: [
@@ -125,6 +160,33 @@ const place = (lots: ServiceLot[], overrides: Partial<Place> = {}): Place => ({
           workEnd: '2025-07-01',
         }),
       ]),
+    ],
+    workGroups: [
+      workGroup('work|37', blockLine, [
+        work({}),
+        work({
+          permitNumber: 'Q012019001A01',
+          work: 'trees',
+          type: 'TREE PITS',
+          permittee: 'JANE DOE',
+          issued: '2019-05-02',
+          workStart: '2019-05-02',
+          workEnd: '2019-06-01',
+          purpose: undefined,
+        }),
+      ]),
+      // A block well away from this one.
+      workGroup(
+        'work|far',
+        {
+          type: 'LineString',
+          coordinates: [
+            [STREET_LNG + 0.01, LAT0],
+            [STREET_LNG + 0.01, LAT0 + 0.001],
+          ],
+        },
+        [work({ permitNumber: 'Q-FAR' })],
+      ),
     ],
     streets: [street],
     mains: [],
@@ -194,6 +256,27 @@ describe('buildBlockReport', () => {
         { name: 'NYC DEP', count: 1 },
       ],
     });
+    // Street work that isn't a utility: counted apart, never a line, holders that may be a person hidden.
+    expect(report.otherWork).toMatchObject({
+      total: 2,
+      firstDay: '2019-05-02',
+      lastDay: '2026-12-01',
+      lastTwelveMonths: 1,
+      permittedToday: 1,
+      byKind: [
+        { kind: 'borings', label: 'Borings and test pits', count: 1 },
+        { kind: 'trees', label: 'Tree pits', count: 1 },
+      ],
+    });
+    expect(report.otherWork.open.map((item) => item.permit)).toEqual(['Q012026335B22']);
+    expect(report.otherWork.recent.map((item) => item.holder)).toEqual([
+      'Aarco Environmental Services Corp.',
+      'Holder not shown (may be a person)',
+    ]);
+    expect(report.lots[0]!.otherWorkToday).toMatchObject([
+      { permit: 'Q012026335B22', kind: 'borings', workEnd: '2026-12-31', openToday: true },
+    ]);
+    expect(report.lines.map((line) => line.utility)).not.toContain('borings');
     expect(report.recordsAsOf).toBe('2026-12-05T06:00:00.000Z');
     expect(report.generatedAt).toBe(now.toISOString());
     expect(report.mapUrl).toContain('https://subsola.com/');

@@ -12,7 +12,10 @@ export const todayIn = (timeZone: string, now = new Date()) =>
   now.toLocaleDateString('en-CA', { timeZone });
 
 /** A permit that opens the street with a work window that includes `today`. */
-export const isOpenOn = (record: PermitRecord, today: string) =>
+export const isOpenOn = (
+  record: Pick<PermitRecord, 'noOpening' | 'workStart' | 'workEnd'>,
+  today: string,
+) =>
   Boolean(
     !record.noOpening &&
     record.workStart &&

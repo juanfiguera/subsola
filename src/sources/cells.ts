@@ -3,6 +3,7 @@ import { readGzipJson } from './gzipJson';
 import type { Feature, Geometry } from 'geojson';
 import type { GridCell } from '../grid';
 import type { PermitGroupProperties } from './permits';
+import type { WorkGroupProperties } from './work';
 import { builtStreetRowSchema, streetsFromRows, type StreetSegment } from './streets';
 import { builtMainRowSchema, mainsFromRows, type SurveyedMain } from './mains';
 import { builtServiceLotRowSchema, serviceLotsFromRows, type ServiceLot } from './services';
@@ -44,6 +45,12 @@ import {
  * One cell of the citywide build: the rows the app would have fetched live for that ground, with
  * permits already grouped by block. Written by pipeline/build.ts.
  */
+const groupOutline = z.object({
+  type: z.literal('Feature'),
+  geometry: z.object({ type: z.string() }).loose(),
+  properties: z.object({ key: z.string(), permits: z.array(z.unknown()) }).loose(),
+});
+
 const bundleSchema = z.object({
   v: z.literal(1),
   key: z.string(),
@@ -68,21 +75,16 @@ const bundleSchema = z.object({
   conEdStructures: z.array(conEdStructureSchema).default([]),
   assets: z.array(builtAssetSchema).default([]),
   // Built by the same groupPermits the live path uses; only the outline is checked here.
-  permitGroups: z
-    .array(
-      z.object({
-        type: z.literal('Feature'),
-        geometry: z.object({ type: z.string() }).loose(),
-        properties: z.object({ key: z.string(), permits: z.array(z.unknown()) }).loose(),
-      }),
-    )
-    .default([]),
+  permitGroups: z.array(groupOutline).default([]),
+  // NYC's non-utility street openings, by block (workGroups.ts). Absent from older cells.
+  workGroups: z.array(groupOutline).default([]),
 });
 
 export interface CellData {
   streets: StreetSegment[];
   ground: ReturnType<typeof groundFromRows>;
   permitGroups: Feature<Geometry, PermitGroupProperties>[];
+  workGroups: Feature<Geometry, WorkGroupProperties>[];
   serviceLots: ServiceLot[];
   mains: SurveyedMain[];
   connectionPermits: Map<string, ConnectionPermit[]>;
@@ -122,6 +124,7 @@ export const fetchCell = async (
     streets: streetsFromRows(bundle.centerline),
     ground: groundFromRows(bundle),
     permitGroups: bundle.permitGroups as unknown as Feature<Geometry, PermitGroupProperties>[],
+    workGroups: bundle.workGroups as unknown as Feature<Geometry, WorkGroupProperties>[],
     serviceLots: serviceLotsFromRows(bundle.serviceLines).filter((lot) => !isPaused(lot.source)),
     mains: mainsFromRows(bundle.mains).filter((main) => !isPaused(main.source)),
     connectionPermits: connectionPermitsFromRows(
