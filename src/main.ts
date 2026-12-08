@@ -147,7 +147,10 @@ import {
   type SharedPick,
 } from './share';
 
-startErrorReporting(import.meta.env.VITE_SENTRY_DSN as string | undefined);
+startErrorReporting({
+  dsn: import.meta.env.VITE_SENTRY_DSN as string | undefined,
+  release: import.meta.env.VITE_SENTRY_RELEASE as string | undefined,
+});
 startAnalytics(import.meta.env.VITE_POSTHOG_KEY as string | undefined, { page: 'map' });
 
 const byId = <T extends HTMLElement>(id: string): T => {

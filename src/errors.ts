@@ -15,7 +15,13 @@ export const withoutQuoted = (text: string) => text.replace(/"[^"]*"/g, '"…"')
 export const isNetworkFailure = (error: unknown) =>
   error instanceof TypeError && /Failed to fetch|Load failed|NetworkError/.test(error.message);
 
-export const startErrorReporting = (dsn: string | undefined) => {
+export interface Reporting {
+  dsn: string | undefined;
+  /** The deployed commit, which ties events to the source maps uploaded for it. */
+  release: string | undefined;
+}
+
+export const startErrorReporting = ({ dsn, release }: Reporting) => {
   if (!dsn) return;
   // The SDK downloads beside the app instead of ahead of it, which keeps about 30 KB (compressed)
   // off a phone's first load. Uncaught errors and console.error logs from the moment between are
@@ -38,7 +44,7 @@ export const startErrorReporting = (dsn: string | undefined) => {
       window.removeEventListener('unhandledrejection', holdRejection);
       // Back to the original before the SDK wraps it, so later logs aren't held as well as sent.
       console.error = consoleError;
-      startSentry(dsn, early, earlyLogs);
+      startSentry({ dsn, release }, early, earlyLogs);
     })
     .catch((error: unknown) => console.info('[subsola] error reporting did not load', error));
 };

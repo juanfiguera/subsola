@@ -134,6 +134,9 @@ export default defineConfig({
     ? { proxy: { '/api/biz': { target: bizDevUrl, changeOrigin: false } } }
     : undefined,
   build: {
+    // Maps for Sentry, without the comment that points browsers at them. The deploy uploads them
+    // and deletes them before publishing (.github/workflows/deploy.yml).
+    sourcemap: 'hidden',
     rollupOptions: {
       // A second page: Pages serves dist/insights.html at /insights.
       input: { main: resolve('index.html'), insights: resolve('insights.html') },

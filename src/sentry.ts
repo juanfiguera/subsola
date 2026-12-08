@@ -28,9 +28,14 @@ export const scrubEvent = (event: ErrorEvent) => {
  * bundler still drops the parts of the SDK it doesn't use. `early` is what went wrong before it
  * arrived.
  */
-export const startSentry = (dsn: string, early: unknown[], earlyLogs: string[]) => {
+export const startSentry = (
+  { dsn, release }: { dsn: string; release: string | undefined },
+  early: unknown[],
+  earlyLogs: string[],
+) => {
   init({
     dsn,
+    release,
     // Errors only: no performance tracing or session replay. The SDK leaves out IPs and cookies
     // by default.
     tracesSampleRate: 0,

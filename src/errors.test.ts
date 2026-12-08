@@ -26,11 +26,11 @@ describe('startErrorReporting', () => {
     vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
     const logged = vi.fn();
     console.error = logged;
-    startErrorReporting('https://key@o1.ingest.sentry.io/1');
+    startErrorReporting({ dsn: 'https://key@o1.ingest.sentry.io/1', release: 'abc123' });
     console.error('[subsola] the last page load ended without closing', 'at stage: diving');
     await vi.waitFor(() => expect(startSentry).toHaveBeenCalled());
     expect(startSentry).toHaveBeenCalledWith(
-      'https://key@o1.ingest.sentry.io/1',
+      { dsn: 'https://key@o1.ingest.sentry.io/1', release: 'abc123' },
       [],
       ['[subsola] the last page load ended without closing at stage: diving'],
     );
