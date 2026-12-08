@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isNetworkFailure, startErrorReporting, withoutQuery, withoutQuoted } from './errors';
+import {
+  isNetworkFailure,
+  reloadOnStaleChunks,
+  startErrorReporting,
+  withoutQuery,
+  withoutQuoted,
+} from './errors';
 
 const { startSentry } = vi.hoisted(() => ({ startSentry: vi.fn() }));
 vi.mock('./sentry', () => ({ startSentry }));
@@ -50,5 +56,48 @@ describe('isNetworkFailure', () => {
       isNetworkFailure(new TypeError("Cannot read properties of undefined (reading 'x')")),
     ).toBe(false);
     expect(isNetworkFailure(new Error('Failed to fetch'))).toBe(false);
+  });
+});
+
+describe('reloadOnStaleChunks', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('reloads once for a chunk a deploy removed, then lets a repeat failure through', () => {
+    vi.useFakeTimers({ now: 1_000_000, toFake: ['Date'] });
+    const store = new Map<string, string>();
+    let listener: ((event: Event) => void) | null = null;
+    const reload = vi.fn();
+    vi.stubGlobal('window', {
+      addEventListener: (type: string, handler: (event: Event) => void) => {
+        if (type === 'vite:preloadError') listener = handler;
+      },
+    });
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    });
+    vi.stubGlobal('location', { reload });
+    reloadOnStaleChunks();
+
+    const fail = () => {
+      const event = { preventDefault: vi.fn() };
+      listener?.(event as unknown as Event);
+      return event.preventDefault;
+    };
+    expect(fail()).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    // The reloaded page fails the same way: the chunk is really gone, so it's reported.
+    vi.setSystemTime(1_005_000);
+    expect(fail()).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    // A later deploy, much later in the same tab, gets its own reload.
+    vi.setSystemTime(1_100_000);
+    fail();
+    expect(reload).toHaveBeenCalledTimes(2);
   });
 });

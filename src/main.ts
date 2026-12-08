@@ -4,7 +4,7 @@ import { z } from 'zod';
 // Zod otherwise tries new Function once to check for it, which the page's security policy
 // blocks and reports.
 z.config({ jitless: true });
-import { isNetworkFailure, startErrorReporting } from './errors';
+import { isNetworkFailure, reloadOnStaleChunks, startErrorReporting } from './errors';
 import { markStage, watchForCrashes } from './crashes';
 import { markUrlWritten, watchForReloads } from './reloads';
 import {
@@ -151,6 +151,7 @@ startErrorReporting({
   dsn: import.meta.env.VITE_SENTRY_DSN as string | undefined,
   release: import.meta.env.VITE_SENTRY_RELEASE as string | undefined,
 });
+reloadOnStaleChunks();
 startAnalytics(import.meta.env.VITE_POSTHOG_KEY as string | undefined, { page: 'map' });
 
 const byId = <T extends HTMLElement>(id: string): T => {

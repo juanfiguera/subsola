@@ -48,3 +48,28 @@ export const startErrorReporting = ({ dsn, release }: Reporting) => {
     })
     .catch((error: unknown) => console.info('[subsola] error reporting did not load', error));
 };
+
+const STALE_RELOAD_KEY = 'subsola:stale-reload';
+// Long enough to cover a reload's own startup, so a chunk that's truly gone fails once, not forever.
+const STALE_RELOAD_WINDOW_MS = 30_000;
+
+/**
+ * A page opened before a deploy asks for chunk names the deploy removed, and the import fails.
+ * Reloading picks up the new names; the URL keeps the reader's place. Only once in a while, so a
+ * chunk that is really missing still fails and gets reported instead of reloading in a loop.
+ */
+export const reloadOnStaleChunks = () => {
+  window.addEventListener('vite:preloadError', (event) => {
+    try {
+      const last = Number(sessionStorage.getItem(STALE_RELOAD_KEY) ?? 0);
+      if (Date.now() - last < STALE_RELOAD_WINDOW_MS) return;
+      sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now()));
+    } catch (error) {
+      // Without storage there's no guard against a loop, so the failure goes through as it is.
+      console.info('[subsola] stale chunk reload unavailable', error);
+      return;
+    }
+    event.preventDefault();
+    location.reload();
+  });
+};
