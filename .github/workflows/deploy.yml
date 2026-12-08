@@ -21,6 +21,8 @@ jobs:
       # The bucket's custom domain; its r2.dev address is rate-limited and meant for testing.
       VITE_CELLS_URL: https://data.subsola.com
       VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      # Tags events with the commit, matching the source maps uploaded for it below.
+      VITE_SENTRY_RELEASE: ${{ github.sha }}
       # Both public by design: they end up in the page. Unset, analytics and feedback stay off.
       VITE_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
       VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
@@ -61,10 +63,51 @@ jobs:
           include-hidden-files: true
           retention-days: 3
 
+  # Gives Sentry the source maps, so reports name real functions and lines, then deletes them so
+  # they aren't published. Apart from the build for the same reason as publish below: the Sentry
+  # token never shares a job with the project's dependencies. Only a pinned sentry-cli runs here.
+  sourcemaps:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: site
+          path: dist
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - name: Upload source maps to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: central-park-labs-llc
+          SENTRY_PROJECT: subsola
+          RELEASE: ${{ github.sha }}
+        run: |
+          if [[ -z "$SENTRY_AUTH_TOKEN" ]]; then
+            echo "::warning::SENTRY_AUTH_TOKEN is not set; Sentry reports will show minified code"
+            exit 0
+          fi
+          # Writes a debug ID into each script and its map, which is how Sentry pairs them.
+          npx --yes @sentry/cli@3.8.2 sourcemaps inject dist/assets
+          npx --yes @sentry/cli@3.8.2 releases new "$RELEASE"
+          npx --yes @sentry/cli@3.8.2 sourcemaps upload --release "$RELEASE" dist/assets
+          npx --yes @sentry/cli@3.8.2 releases finalize "$RELEASE"
+      - name: Remove the source maps
+        run: find dist -name '*.map' -delete
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: site-ready
+          path: dist
+          include-hidden-files: true
+          retention-days: 3
+
   # Apart from the build, so the Cloudflare token never shares a job with the project's
   # dependencies and their install scripts. Only a pinned wrangler runs here.
   publish:
-    needs: build
+    needs: sourcemaps
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -76,7 +119,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: site
+          name: site-ready
           path: dist
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
