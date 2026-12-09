@@ -57,7 +57,12 @@ Answers what the lot report says for that address:
   are held back for their terms, see `PAUSED_SOURCES`), and what is known about the house sewer;
 - digging permitted today on the block, the newest permits out front (each with its street and
   its distance from the address, measured as `recent_digs` does), the latest crew location note
-  nearby (as scrubbed for the site) and the nearest hydrant, catch basin and manhole.
+  nearby (as scrubbed for the site) and the nearest hydrant, catch basin and manhole;
+- in New York, `otherWork`: street work on the street out front (within 30 m) that isn't a
+  utility, from the rest of DOT's street opening permits (borings and test pits, tree pits,
+  poles and signals, curbs, paving, city contracts; `src/sources/work.ts`). Open today and the
+  newest 8. It places no line. Holders that may be a person are shown under one label. `null`
+  outside New York.
 
 ### `recent_digs`
 
@@ -71,6 +76,11 @@ When the list is cut short the text says how many more there are and to narrow w
 `since_year`, `radius_m`, `utility` or `permitted_today`. Each gives the utility, the permit holder, the issue date, the work window,
 whether digging is permitted today, the street and the distance. Permits that don't cut the street
 (opening a manhole, storing material) are left out. Crew location notes are not included.
+
+In New York `otherWork` counts the non-utility street work in the same radius, after
+`since_year` and `permitted_today`: `total`, `permittedToday`, `open` (today, soonest ending
+first) and `recent` (newest), up to 10 each. It is `null` outside New York and when a `utility` is
+asked for.
 
 ### Repeated jobs
 

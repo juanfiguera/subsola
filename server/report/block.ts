@@ -267,6 +267,7 @@ export const buildBlockReport = ({
       incomplete: cellsMissing > 0,
       serviceLots: records.serviceLots,
       groups: records.permitGroups,
+      workGroups: records.workGroups,
       today,
     });
     return {
