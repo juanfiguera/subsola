@@ -12,10 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.1',
+    date: '2026-12-09',
+    changes: [
+      "Street work that isn't a utility is now in the text answers only, and structuredContent is back to its 1.6 shape. 1.7.0 added an otherWork field, and clients that had cached the earlier output schema rejected every answer. The output schemas now allow fields to be added, so a later addition can't do that again.",
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-12-09',
     changes: [
-      "New York answers now include street work that isn't a utility: borings and test pits, tree pits, poles and signals, curbs and sidewalks, paving and city contracts. whats_under gives the work on the street out front in otherWork (open today and the newest); recent_digs counts it in the same radius, since_year and permitted_today in otherWork (total, open today, newest), and leaves it out when a utility is asked for. None of it places a line. otherWork is null outside New York.",
+      "New York answers now include street work that isn't a utility: borings and test pits, tree pits, poles and signals, curbs and sidewalks, paving and city contracts. whats_under gives the work on the street out front (open today and the newest); recent_digs counts it in the same radius, since_year and permitted_today, and leaves it out when a utility is asked for. None of it places a line.",
       'City reconstruction permits New York files as "DDC CONTRACTOR" (without periods) now count as city rebuild work, like those filed as "D.D.C. CONTRACTOR".',
     ],
   },
