@@ -14,13 +14,7 @@ import { laHouseSewerText } from '../../src/houseSewerText';
 import { isStormDrain } from '../../src/sources/mains';
 import { CONFIDENCE_LABELS, pausedNote, SOURCES, type Confidence } from '../../src/sources/catalog';
 import { COVERAGE } from './coverage';
-import {
-  lotOtherWork,
-  lotOtherWorkSchema,
-  nearbyOtherWork,
-  nearbyOtherWorkSchema,
-  otherWorkText,
-} from './otherWork';
+import { lotOtherWork, nearbyOtherWork, otherWorkText } from './otherWork';
 import type { WorkGroupProperties } from '../../src/sources/work';
 import { creditLine } from '../../src/attribution';
 import type { FartherLine } from './farther';
@@ -155,7 +149,12 @@ const jobField = z
     `Set when this permit is one of ${REPEATED_JOB_MIN} or more for the same job, re-permitted as the work dragged on (same holder and work order, or same holder, work and street, each following closely)`,
   );
 
-export const whatsUnderOutput = z.object({
+/*
+ * Output schemas are open at the top level: clients cache tools/list (the server can't tell them
+ * it changed) and check every answer against what they cached, so a closed schema turns any added
+ * field into an error for them. 1.7.0 added a field and broke every call from such clients.
+ */
+export const whatsUnderOutput = z.looseObject({
   ...headerShape,
   lot: z.string().nullable(),
   leadServiceLine: z.object({
@@ -180,7 +179,6 @@ export const whatsUnderOutput = z.object({
       job: jobField,
     }),
   ),
-  otherWork: lotOtherWorkSchema,
   latestDigNote: z
     .object({ note: z.string(), issued: z.string().nullable(), notesNearby: z.number() })
     .nullable(),
@@ -203,7 +201,7 @@ export const whatsUnderOutput = z.object({
 
 export type WhatsUnder = z.infer<typeof whatsUnderOutput>;
 
-export const recentDigsOutput = z.object({
+export const recentDigsOutput = z.looseObject({
   ...headerShape,
   radiusM: z.number(),
   sinceYear: z.number().nullable(),
@@ -228,7 +226,6 @@ export const recentDigsOutput = z.object({
       job: jobField,
     }),
   ),
-  otherWork: nearbyOtherWorkSchema,
   ...footerShape,
 });
 
@@ -683,8 +680,6 @@ export const whatsUnderAnswer = ({
         : null,
       job: calledOut(jobs.get(record.permitNumber)),
     })),
-    // Only New York publishes the rest of its street openings; elsewhere there is nothing to say.
-    otherWork: lotOtherWork(address.lngLat, region.id === 'nyc' ? workGroups : null, today),
     latestDigNote: report.digSpots[0]
       ? {
           note: scrubContacts(report.digSpots[0].note),
@@ -700,7 +695,10 @@ export const whatsUnderAnswer = ({
     })),
     ...footer(region, mapUrl(shown)),
   };
-  return { structured, text: whatsUnderText(structured, lotLineNote(report.lotLine)) };
+  // Only New York publishes the rest of its street openings. Text only: clients that cached the
+  // 1.6 output schema reject a new structured field.
+  const otherWork = lotOtherWork(address.lngLat, region.id === 'nyc' ? workGroups : null, today);
+  return { structured, text: whatsUnderText(structured, lotLineNote(report.lotLine), otherWork) };
 };
 
 const depthText = (depth: WhatsUnder['utilities'][number]['depth']) => {
@@ -711,7 +709,11 @@ const depthText = (depth: WhatsUnder['utilities'][number]['depth']) => {
   return `expected ${range} (${depth.basis.toLowerCase()}${depth.standard ? `: ${depth.standard.name}` : ''})`;
 };
 
-export const whatsUnderText = (answer: WhatsUnder, lotLine: string | null = null) => {
+export const whatsUnderText = (
+  answer: WhatsUnder,
+  lotLine: string | null = null,
+  otherWork: ReturnType<typeof lotOtherWork> = null,
+) => {
   const lines = [
     ...matchedLine(answer),
     `What public records show under the street at ${answer.address} (${answer.city})${answer.lot ? `, ${answer.lot}` : ''}. Records as of ${answer.recordsAsOf.slice(0, 10)}.`,
@@ -776,9 +778,9 @@ export const whatsUnderText = (answer: WhatsUnder, lotLine: string | null = null
         ].join(' | ')}`,
       );
   }
-  if (answer.otherWork)
+  if (otherWork)
     lines.push(
-      ...otherWorkText(answer.otherWork.permittedToday, answer.otherWork.recent, {
+      ...otherWorkText(otherWork.permittedToday, otherWork.recent, {
         where: 'on the street out front',
       }),
     );
@@ -880,18 +882,22 @@ export const recentDigsAnswer = ({
       distanceM: round(distanceM),
       job: calledOut(jobs.get(record.permitNumber)),
     })),
-    // Asked for one utility, the caller wants that utility's digs and nothing else.
-    otherWork: nearbyOtherWork(
-      origin,
-      region.id === 'nyc' && utility === null ? workGroups : null,
-      { radiusM, sinceYear, permittedToday, today },
-    ),
     ...footer(region, mapUrl(shown, sinceYear)),
   };
-  return { structured, text: recentDigsText(structured) };
+  // Asked for one utility, the caller wants that utility's digs and nothing else. Text only, as
+  // in whats_under.
+  const otherWork = nearbyOtherWork(
+    origin,
+    region.id === 'nyc' && utility === null ? workGroups : null,
+    { radiusM, sinceYear, permittedToday, today },
+  );
+  return { structured, text: recentDigsText(structured, otherWork) };
 };
 
-export const recentDigsText = (answer: RecentDigs) => {
+export const recentDigsText = (
+  answer: RecentDigs,
+  otherWork: ReturnType<typeof nearbyOtherWork> = null,
+) => {
   const kind = `${answer.utility ? utilityLabel(answer.utility).toLowerCase() : 'utility'} `;
   const filters = [
     answer.sinceYear !== null ? ` since ${answer.sinceYear}` : '',
@@ -925,12 +931,12 @@ export const recentDigsText = (answer: RecentDigs) => {
     lines.push(
       `${answer.total - answer.shown} more not listed. Narrow with since_year, radius_m, utility or permitted_today.`,
     );
-  if (answer.otherWork)
+  if (otherWork)
     lines.push(
       '',
-      ...otherWorkText(answer.otherWork.open, answer.otherWork.recent, {
+      ...otherWorkText(otherWork.open, otherWork.recent, {
         where: `within ${answer.radiusM} m`,
-        total: answer.otherWork.total,
+        total: otherWork.total,
       }),
     );
   lines.push('', footerText(answer));

@@ -58,11 +58,10 @@ Answers what the lot report says for that address:
 - digging permitted today on the block, the newest permits out front (each with its street and
   its distance from the address, measured as `recent_digs` does), the latest crew location note
   nearby (as scrubbed for the site) and the nearest hydrant, catch basin and manhole;
-- in New York, `otherWork`: street work on the street out front (within 30 m) that isn't a
-  utility, from the rest of DOT's street opening permits (borings and test pits, tree pits,
-  poles and signals, curbs, paving, city contracts; `src/sources/work.ts`). Open today and the
-  newest 8. It places no line. Holders that may be a person are shown under one label. `null`
-  outside New York.
+- in New York, in the text answer, street work on the street out front (within 30 m) that
+  isn't a utility, from the rest of DOT's street opening permits (borings and test pits, tree
+  pits, poles and signals, curbs, paving, city contracts; `src/sources/work.ts`): open today and
+  the newest 8. It places no line. Holders that may be a person are shown under one label.
 
 ### `recent_digs`
 
@@ -77,10 +76,16 @@ When the list is cut short the text says how many more there are and to narrow w
 whether digging is permitted today, the street and the distance. Permits that don't cut the street
 (opening a manhole, storing material) are left out. Crew location notes are not included.
 
-In New York `otherWork` counts the non-utility street work in the same radius, after
-`since_year` and `permitted_today`: `total`, `permittedToday`, `open` (today, soonest ending
-first) and `recent` (newest), up to 10 each. It is `null` outside New York and when a `utility` is
-asked for.
+In New York the text answer also counts the non-utility street work in the same radius, after
+`since_year` and `permitted_today`: open today (soonest ending first) and the newest, up to 10
+each. It is left out when a `utility` is asked for.
+
+Street work is in the text only, not in `structuredContent`. Clients cache `tools/list` (the
+server can't announce a change) and check each answer against the output schema they cached;
+1.7.0 put it in a new structured field and those clients rejected every answer. The output
+schemas are open at the top level since 1.7.1, so a field added later won't break a client that
+cached them, but a client still holding a 1.6 or 1.7.0 copy has a closed schema: add a
+structured field only once those have had time to refresh.
 
 ### Repeated jobs
 

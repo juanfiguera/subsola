@@ -7,6 +7,8 @@ import {
   whatsUnderOutput,
   type RecentDigsInput,
 } from './answers';
+import { lotOtherWork, nearbyOtherWork } from './otherWork';
+import { toolList } from './tools';
 import { NYC, SF } from '../../src/regions';
 import type { LotReport } from '../../src/report';
 import type { GeocodedAddress } from '../../src/sources/geocode';
@@ -102,30 +104,16 @@ const common = {
 };
 
 describe('whats_under street work', () => {
-  it("lists the street out front's other work, open jobs once, people unnamed", () => {
+  it("tells the street out front's other work in the text, open jobs once, people unnamed", () => {
     const { structured, text } = whatsUnderAnswer({
       ...common,
       report,
       region: NYC,
       serviceLots: [],
     });
+    // Text only: a client holding the 1.6 schema rejects a new structured field.
+    expect(structured).not.toHaveProperty('otherWork');
     expect(whatsUnderOutput.parse(structured)).toEqual(structured);
-    expect(structured.otherWork!.permittedToday.map((item) => item.permitNumber)).toEqual([
-      'Q012026335B22',
-      'Q012026335A66',
-    ]);
-    expect(structured.otherWork!.recent.map((item) => item.permitNumber)).toEqual([
-      'Q012026335B22',
-      'Q012026335A66',
-      'Q2019',
-    ]);
-    expect(structured.otherWork!.recent[0]).toMatchObject({
-      label: 'Borings and test pits',
-      permittee: 'Aarco Environmental Services Corp.',
-      street: '37 STREET between 34 AVENUE and BROADWAY',
-      distanceM: 12,
-      permittedToday: true,
-    });
     expect(
       text.match(/Aarco Environmental Services Corp\., borings and test pits until 2026-12-31/g),
     ).toHaveLength(1);
@@ -133,14 +121,28 @@ describe('whats_under street work', () => {
     expect(text).not.toContain('JANE DOE');
   });
 
-  it('is null outside New York, where cities publish no such permits', () => {
-    const { structured, text } = whatsUnderAnswer({
-      ...common,
-      report,
-      region: SF,
-      serviceLots: [],
+  it("finds the lot's own street: open today and the newest", () => {
+    const work = lotOtherWork(address.lngLat, workGroups, '2026-12-08')!;
+    expect(work.permittedToday.map((item) => item.permitNumber)).toEqual([
+      'Q012026335B22',
+      'Q012026335A66',
+    ]);
+    expect(work.recent.map((item) => item.permitNumber)).toEqual([
+      'Q012026335B22',
+      'Q012026335A66',
+      'Q2019',
+    ]);
+    expect(work.recent[0]).toMatchObject({
+      label: 'Borings and test pits',
+      permittee: 'Aarco Environmental Services Corp.',
+      street: '37 STREET between 34 AVENUE and BROADWAY',
+      distanceM: 12,
+      permittedToday: true,
     });
-    expect(structured.otherWork).toBeNull();
+  });
+
+  it('says nothing outside New York, where cities publish no such permits', () => {
+    const { text } = whatsUnderAnswer({ ...common, report, region: SF, serviceLots: [] });
     expect(text).not.toContain('Other street work');
   });
 });
@@ -157,24 +159,44 @@ describe('recent_digs street work', () => {
       limit: 25,
       ...base,
     });
+  const nearby = (overrides: Partial<Parameters<typeof nearbyOtherWork>[2]> = {}) =>
+    nearbyOtherWork(address.lngLat, workGroups, {
+      radiusM: 150,
+      sinceYear: null,
+      permittedToday: false,
+      today: '2026-12-08',
+      ...overrides,
+    })!;
 
-  it('counts other work in the radius apart from utility digs', () => {
+  it('tells other work in the radius in the text, apart from utility digs', () => {
     const { structured, text } = digs();
+    expect(structured).not.toHaveProperty('otherWork');
     expect(recentDigsOutput.parse(structured)).toEqual(structured);
     expect(structured.total).toBe(0);
-    expect(structured.otherWork).toMatchObject({ total: 4, permittedToday: 3 });
-    expect(structured.otherWork!.open.map((item) => item.permitNumber)).toEqual([
+    expect(text).toContain('Other street work permitted today within 150 m');
+    expect(text).toContain('Recent other street work permits');
+  });
+
+  it('counts it after since_year and permitted_today', () => {
+    expect(nearby()).toMatchObject({ total: 4, permittedToday: 3 });
+    expect(nearby().open.map((item) => item.permitNumber)).toEqual([
       'Q012026335B22',
       'Q012026335A66',
       'Q-NEXT-STREET',
     ]);
-    expect(text).toContain('Other street work permitted today within 150 m');
+    expect(nearby({ sinceYear: 2020 }).total).toBe(3);
+    expect(nearby({ permittedToday: true }).recent).toHaveLength(3);
+    expect(nearby({ radiusM: 50 }).total).toBe(3);
   });
 
-  it('follows since_year and permitted_today, and steps aside when a utility is asked for', () => {
-    expect(digs({ sinceYear: 2020 }).structured.otherWork!.total).toBe(3);
-    expect(digs({ permittedToday: true }).structured.otherWork!.recent).toHaveLength(3);
-    expect(digs({ radiusM: 50 }).structured.otherWork!.total).toBe(3);
-    expect(digs({ utility: 'gas' }).structured.otherWork).toBeNull();
+  it('steps aside when a utility is asked for', () => {
+    expect(digs({ utility: 'gas' }).text).not.toContain('Other street work');
+  });
+});
+
+describe('output schemas', () => {
+  it('stay open, so a field added later never breaks a client holding an older copy', () => {
+    for (const tool of toolList())
+      expect(tool.outputSchema.additionalProperties, tool.name).not.toBe(false);
   });
 });
