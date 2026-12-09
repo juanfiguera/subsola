@@ -14,6 +14,14 @@ import { laHouseSewerText } from '../../src/houseSewerText';
 import { isStormDrain } from '../../src/sources/mains';
 import { CONFIDENCE_LABELS, pausedNote, SOURCES, type Confidence } from '../../src/sources/catalog';
 import { COVERAGE } from './coverage';
+import {
+  lotOtherWork,
+  lotOtherWorkSchema,
+  nearbyOtherWork,
+  nearbyOtherWorkSchema,
+  otherWorkText,
+} from './otherWork';
+import type { WorkGroupProperties } from '../../src/sources/work';
 import { creditLine } from '../../src/attribution';
 import type { FartherLine } from './farther';
 import { DEPTH_BASIS_LABELS, FEET_TO_METERS, formatFeet } from '../../src/depth';
@@ -172,6 +180,7 @@ export const whatsUnderOutput = z.object({
       job: jobField,
     }),
   ),
+  otherWork: lotOtherWorkSchema,
   latestDigNote: z
     .object({ note: z.string(), issued: z.string().nullable(), notesNearby: z.number() })
     .nullable(),
@@ -219,6 +228,7 @@ export const recentDigsOutput = z.object({
       job: jobField,
     }),
   ),
+  otherWork: nearbyOtherWorkSchema,
   ...footerShape,
 });
 
@@ -586,6 +596,8 @@ export interface WhatsUnderInput {
   serviceLots: ServiceLot[];
   /** The permit blocks loaded around the address, to measure each recent permit's distance. */
   groups: Feature<Geometry, PermitGroupProperties>[];
+  /** Non-utility street work blocks around the address (New York); see otherWork.ts. */
+  workGroups?: Feature<Geometry, WorkGroupProperties>[];
   /** YYYY-MM-DD, the day the site counts as today. */
   today: string;
 }
@@ -638,6 +650,7 @@ export const whatsUnderAnswer = ({
   incomplete,
   serviceLots,
   groups,
+  workGroups = [],
   today,
 }: WhatsUnderInput): Answer<WhatsUnder> => {
   const shown = displayAddress(address);
@@ -670,6 +683,8 @@ export const whatsUnderAnswer = ({
         : null,
       job: calledOut(jobs.get(record.permitNumber)),
     })),
+    // Only New York publishes the rest of its street openings; elsewhere there is nothing to say.
+    otherWork: lotOtherWork(address.lngLat, region.id === 'nyc' ? workGroups : null, today),
     latestDigNote: report.digSpots[0]
       ? {
           note: scrubContacts(report.digSpots[0].note),
@@ -761,6 +776,12 @@ export const whatsUnderText = (answer: WhatsUnder, lotLine: string | null = null
         ].join(' | ')}`,
       );
   }
+  if (answer.otherWork)
+    lines.push(
+      ...otherWorkText(answer.otherWork.permittedToday, answer.otherWork.recent, {
+        where: 'on the street out front',
+      }),
+    );
   if (answer.latestDigNote)
     lines.push(
       `${answer.latestDigNote.notesNearby} crew location ${answer.latestDigNote.notesNearby === 1 ? 'note places' : 'notes place'} an excavation within 130 ft. Most recent: "${answer.latestDigNote.note}" (${answer.latestDigNote.issued ?? 'undated'}).`,
@@ -788,6 +809,8 @@ export interface RecentDigsInput {
   sinceYear: number | null;
   utility: UtilityKind | null;
   permittedToday: boolean;
+  /** Non-utility street work blocks around the address (New York); see otherWork.ts. */
+  workGroups?: Feature<Geometry, WorkGroupProperties>[];
   /** YYYY-MM-DD, the day the site counts as today. */
   today: string;
   limit: number;
@@ -805,6 +828,7 @@ export const recentDigsAnswer = ({
   sinceYear,
   utility,
   permittedToday,
+  workGroups = [],
   today,
   limit,
 }: RecentDigsInput): Answer<RecentDigs> => {
@@ -856,6 +880,12 @@ export const recentDigsAnswer = ({
       distanceM: round(distanceM),
       job: calledOut(jobs.get(record.permitNumber)),
     })),
+    // Asked for one utility, the caller wants that utility's digs and nothing else.
+    otherWork: nearbyOtherWork(
+      origin,
+      region.id === 'nyc' && utility === null ? workGroups : null,
+      { radiusM, sinceYear, permittedToday, today },
+    ),
     ...footer(region, mapUrl(shown, sinceYear)),
   };
   return { structured, text: recentDigsText(structured) };
@@ -894,6 +924,14 @@ export const recentDigsText = (answer: RecentDigs) => {
   if (capped)
     lines.push(
       `${answer.total - answer.shown} more not listed. Narrow with since_year, radius_m, utility or permitted_today.`,
+    );
+  if (answer.otherWork)
+    lines.push(
+      '',
+      ...otherWorkText(answer.otherWork.open, answer.otherWork.recent, {
+        where: `within ${answer.radiusM} m`,
+        total: answer.otherWork.total,
+      }),
     );
   lines.push('', footerText(answer));
   return lines.join('\n');

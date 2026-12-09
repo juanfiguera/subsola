@@ -166,7 +166,7 @@ const answered = <T extends Record<string, unknown>>({
 const whatsUnder: Tool<typeof whatsUnderInput> = {
   name: 'whats_under',
   title: "What's under the street at an address",
-  description: `Looks up what public records say is under the street in front of one street address in ${cityNames('and')}. Returns each utility likely in the street (water, sewer, storm drain, gas, electric, telecom, steam) with its distance from the lot line, its expected depth and the code or standard behind it, and how the line was placed (the owner's published map, excavation permits on the block, or inferred) with a confidence label; the water service line's lead status where the city publishes it by address; the house sewer; digging permitted there today; the newest permits out front, each with its street, its distance from the address and its issue date (or its start date, marked scheduled when the work hasn't begun), and whether it is one of several permits for the same long-running job; and the nearest hydrant, catch basin and manhole. Use it for site research, scoping an excavation, or due diligence on a property: what is under the street or sidewalk at an address, whether planned digging might meet a line, and whether the service line is lead. Answers are public-records evidence with a records-as-of date, not a survey or a utility locate, and end with the city's 811 notice. An address outside these cities, or with no exact match, returns an error saying what was found instead.`,
+  description: `Looks up what public records say is under the street in front of one street address in ${cityNames('and')}. Returns each utility likely in the street (water, sewer, storm drain, gas, electric, telecom, steam) with its distance from the lot line, its expected depth and the code or standard behind it, and how the line was placed (the owner's published map, excavation permits on the block, or inferred) with a confidence label; the water service line's lead status where the city publishes it by address; the house sewer; digging permitted there today; the newest permits out front, each with its street, its distance from the address and its issue date (or its start date, marked scheduled when the work hasn't begun), and whether it is one of several permits for the same long-running job; in New York, other street work on the street out front that isn't a utility (borings and test pits, tree pits, poles and signals, curbs, paving), open today and recent; and the nearest hydrant, catch basin and manhole. Use it for site research, scoping an excavation, or due diligence on a property: what is under the street or sidewalk at an address, whether planned digging might meet a line, and whether the service line is lead. Answers are public-records evidence with a records-as-of date, not a survey or a utility locate, and end with the city's 811 notice. An address outside these cities, or with no exact match, returns an error saying what was found instead.`,
   input: whatsUnderInput,
   output: whatsUnderOutput,
   run: async (args, deps) => {
@@ -207,6 +207,7 @@ const whatsUnder: Tool<typeof whatsUnderInput> = {
           incomplete: cellsMissing > 0,
           serviceLots: records.serviceLots,
           groups: records.permitGroups,
+          workGroups: records.workGroups,
           today,
         }),
       ),
@@ -217,7 +218,7 @@ const whatsUnder: Tool<typeof whatsUnderInput> = {
 const recentDigs: Tool<typeof recentDigsInput> = {
   name: 'recent_digs',
   title: 'Recent utility digs near an address',
-  description: `Lists utility excavation permits on the blocks around one street address in ${cityNames('and')}, newest first, at most ${MAX_DIGS} with the total found: the utility, the permit holder, what the work was, the issue date (or, where a city publishes none, the start date) and work window, whether digging is permitted today or scheduled to start later, the street and its distance, and, for a job permitted again and again, how many permits it has run to since when. Use it to see who holds permits on a block, what work is open now or scheduled, which jobs drag on, and how often the street gets opened, when planning or coordinating work there. Narrow with radius_m, since_year, utility or permitted_today. Permits that don't cut the street (opening a manhole, storing material) are left out. Answers are public-records evidence with a records-as-of date and end with the city's 811 notice.`,
+  description: `Lists utility excavation permits on the blocks around one street address in ${cityNames('and')}, newest first, at most ${MAX_DIGS} with the total found: the utility, the permit holder, what the work was, the issue date (or, where a city publishes none, the start date) and work window, whether digging is permitted today or scheduled to start later, the street and its distance, and, for a job permitted again and again, how many permits it has run to since when. Use it to see who holds permits on a block, what work is open now or scheduled, which jobs drag on, and how often the street gets opened, when planning or coordinating work there. Narrow with radius_m, since_year, utility or permitted_today. Permits that don't cut the street (opening a manhole, storing material) are left out. In New York the answer also counts other street work in the same radius that isn't a utility (borings and test pits, tree pits, poles and signals, curbs, paving), open today and newest, unless a utility is asked for. Answers are public-records evidence with a records-as-of date and end with the city's 811 notice.`,
   input: recentDigsInput,
   output: recentDigsOutput,
   run: async (args, deps) => {
@@ -240,6 +241,7 @@ const recentDigs: Tool<typeof recentDigsInput> = {
           builtAt,
           incomplete: cellsMissing > 0,
           groups: records.permitGroups,
+          workGroups: records.workGroups,
           radiusM: args.radius_m,
           sinceYear: args.since_year ?? null,
           utility: args.utility ?? null,

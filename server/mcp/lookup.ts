@@ -193,9 +193,9 @@ export const forStreetAt =
     };
   };
 
-/** Only the permit blocks that pass `keep`. */
+/** Only the permit and street work blocks that pass `keep`. */
 export const permitsOnly =
-  (keep: (group: Feature<Geometry, PermitGroupProperties>) => boolean): CellFilter =>
+  (keep: (group: Feature<Geometry, unknown>) => boolean): CellFilter =>
   (cell) => ({
     streets: [],
     ground: {
@@ -205,7 +205,7 @@ export const permitsOnly =
       buildings: { type: 'FeatureCollection', features: [] },
     },
     permitGroups: cell.permitGroups.filter(keep),
-    workGroups: [],
+    workGroups: cell.workGroups.filter(keep),
     serviceLots: [],
     mains: [],
     connectionPermits: new Map(),

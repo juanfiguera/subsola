@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.0',
+    date: '2026-12-09',
+    changes: [
+      "New York answers now include street work that isn't a utility: borings and test pits, tree pits, poles and signals, curbs and sidewalks, paving and city contracts. whats_under gives the work on the street out front in otherWork (open today and the newest); recent_digs counts it in the same radius, since_year and permitted_today in otherWork (total, open today, newest), and leaves it out when a utility is asked for. None of it places a line. otherWork is null outside New York.",
+      'City reconstruction permits New York files as "DDC CONTRACTOR" (without periods) now count as city rebuild work, like those filed as "D.D.C. CONTRACTOR".',
+    ],
+  },
+  {
     version: '1.6.2',
     date: '2026-11-27',
     changes: [

@@ -131,6 +131,54 @@
             "job": null
           }
         ],
+        "otherWork": {
+          "permittedToday": [
+            {
+              "permitNumber": "Q012026335B22",
+              "kind": "borings",
+              "label": "Borings and test pits",
+              "permittee": "Aarco Environmental Services Corp.",
+              "work": "subsurface soil investigation",
+              "issued": "2026-12-01",
+              "workStart": "2026-12-01",
+              "workEnd": "2026-12-31",
+              "permittedToday": true,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            }
+          ],
+          "recent": [
+            {
+              "permitNumber": "Q012026335B22",
+              "kind": "borings",
+              "label": "Borings and test pits",
+              "permittee": "Aarco Environmental Services Corp.",
+              "work": "subsurface soil investigation",
+              "issued": "2026-12-01",
+              "workStart": "2026-12-01",
+              "workEnd": "2026-12-31",
+              "permittedToday": true,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            },
+            {
+              "permitNumber": "Q012019001A01",
+              "kind": "trees",
+              "label": "Tree pits",
+              "permittee": "Holder not shown (may be a person)",
+              "work": "Tree Pits",
+              "issued": "2019-05-02",
+              "workStart": "2019-05-02",
+              "workEnd": "2019-06-01",
+              "permittedToday": false,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            }
+          ]
+        },
         "latestDigNote": null,
         "fartherLines": [],
         "nearestFixtures": [],
@@ -272,6 +320,54 @@
             "job": null
           }
         ],
+        "otherWork": {
+          "permittedToday": [
+            {
+              "permitNumber": "Q012026335B22",
+              "kind": "borings",
+              "label": "Borings and test pits",
+              "permittee": "Aarco Environmental Services Corp.",
+              "work": "subsurface soil investigation",
+              "issued": "2026-12-01",
+              "workStart": "2026-12-01",
+              "workEnd": "2026-12-31",
+              "permittedToday": true,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            }
+          ],
+          "recent": [
+            {
+              "permitNumber": "Q012026335B22",
+              "kind": "borings",
+              "label": "Borings and test pits",
+              "permittee": "Aarco Environmental Services Corp.",
+              "work": "subsurface soil investigation",
+              "issued": "2026-12-01",
+              "workStart": "2026-12-01",
+              "workEnd": "2026-12-31",
+              "permittedToday": true,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            },
+            {
+              "permitNumber": "Q012019001A01",
+              "kind": "trees",
+              "label": "Tree pits",
+              "permittee": "Holder not shown (may be a person)",
+              "work": "Tree Pits",
+              "issued": "2019-05-02",
+              "workStart": "2019-05-02",
+              "workEnd": "2019-06-01",
+              "permittedToday": false,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            }
+          ]
+        },
         "latestDigNote": null,
         "fartherLines": [],
         "nearestFixtures": [],
@@ -413,6 +509,54 @@
             "job": null
           }
         ],
+        "otherWork": {
+          "permittedToday": [
+            {
+              "permitNumber": "Q012026335B22",
+              "kind": "borings",
+              "label": "Borings and test pits",
+              "permittee": "Aarco Environmental Services Corp.",
+              "work": "subsurface soil investigation",
+              "issued": "2026-12-01",
+              "workStart": "2026-12-01",
+              "workEnd": "2026-12-31",
+              "permittedToday": true,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            }
+          ],
+          "recent": [
+            {
+              "permitNumber": "Q012026335B22",
+              "kind": "borings",
+              "label": "Borings and test pits",
+              "permittee": "Aarco Environmental Services Corp.",
+              "work": "subsurface soil investigation",
+              "issued": "2026-12-01",
+              "workStart": "2026-12-01",
+              "workEnd": "2026-12-31",
+              "permittedToday": true,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            },
+            {
+              "permitNumber": "Q012019001A01",
+              "kind": "trees",
+              "label": "Tree pits",
+              "permittee": "Holder not shown (may be a person)",
+              "work": "Tree Pits",
+              "issued": "2019-05-02",
+              "workStart": "2019-05-02",
+              "workEnd": "2019-06-01",
+              "permittedToday": false,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            }
+          ]
+        },
         "latestDigNote": null,
         "fartherLines": [],
         "nearestFixtures": [],
@@ -554,6 +698,54 @@
             "job": null
           }
         ],
+        "otherWork": {
+          "permittedToday": [
+            {
+              "permitNumber": "Q012026335B22",
+              "kind": "borings",
+              "label": "Borings and test pits",
+              "permittee": "Aarco Environmental Services Corp.",
+              "work": "subsurface soil investigation",
+              "issued": "2026-12-01",
+              "workStart": "2026-12-01",
+              "workEnd": "2026-12-31",
+              "permittedToday": true,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            }
+          ],
+          "recent": [
+            {
+              "permitNumber": "Q012026335B22",
+              "kind": "borings",
+              "label": "Borings and test pits",
+              "permittee": "Aarco Environmental Services Corp.",
+              "work": "subsurface soil investigation",
+              "issued": "2026-12-01",
+              "workStart": "2026-12-01",
+              "workEnd": "2026-12-31",
+              "permittedToday": true,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            },
+            {
+              "permitNumber": "Q012019001A01",
+              "kind": "trees",
+              "label": "Tree pits",
+              "permittee": "Holder not shown (may be a person)",
+              "work": "Tree Pits",
+              "issued": "2019-05-02",
+              "workStart": "2019-05-02",
+              "workEnd": "2019-06-01",
+              "permittedToday": false,
+              "scheduled": false,
+              "street": "37 STREET between 25 AVENUE and 30 AVENUE",
+              "distanceM": 20
+            }
+          ]
+        },
         "latestDigNote": null,
         "fartherLines": [],
         "nearestFixtures": [],
