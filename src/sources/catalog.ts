@@ -876,12 +876,12 @@ export const SOURCES = {
     license: 'ODbL 1.0',
   },
   aerial: {
-    id: 'nys-orthos',
-    name: 'Orthoimagery, latest (about 12 in/pixel)',
-    publisher: 'NYS ITS GIS Program Office',
-    url: 'https://orthos.its.ny.gov/',
+    id: 'usgs-naip',
+    name: 'National Agriculture Imagery Program (about 24 in/pixel)',
+    publisher: 'USGS and USDA',
+    url: 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer',
     confidence: 'context',
-    license: 'NYS ITS Geospatial Services orthoimagery; no license stated, provided as is',
+    license: 'Public domain',
   },
 } satisfies Record<string, SourceInfo>;
 
