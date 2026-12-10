@@ -141,7 +141,7 @@ import { attachSuggestions } from './ui/suggestions';
 import { framePicture, pictureBlob } from './ui/snapshot';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
-import { canDrawWebGL2, isInAppBrowser } from './device';
+import { canDrawWebGL2, gpuName, isInAppBrowser } from './device';
 import {
   findPicked,
   readSharedView,
@@ -2411,14 +2411,29 @@ const builtCellsAtOnce = () => (phone.matches ? 3 : 6);
 const maxBuiltCells = () => (phone.matches ? 48 : 120);
 let cellIndexTask: Promise<CellIndex | null> | null = null;
 let cellIndex: CellIndex | null = null;
+// Where this visit's city data comes from, for ?debug.
+let dataSource = CELLS_URL ? 'citywide build (loading)' : 'live (no build configured)';
 
-/** The list of built cells, fetched once; null when there is no build to read. */
+/**
+ * The list of built cells, fetched once; null when there is no build to read. Without it the map
+ * loads live from the city's open data, which leaves out layers only the build has (street lamps,
+ * excavation locations), so a network that blocks the build's host gets a thinner map. Counted,
+ * because it fails quietly: work networks are a likely cause.
+ */
 const builtCells = () =>
   (cellIndexTask ??= CELLS_URL
-    ? fetchCellIndex(CELLS_URL).catch((error: unknown) => {
-        console.warn('[subsola] citywide build index failed, loading live instead', error);
-        return null;
-      })
+    ? fetchCellIndex(CELLS_URL)
+        .then((index) => {
+          dataSource = `citywide build (${new URL(CELLS_URL, location.href).host})`;
+          return index;
+        })
+        .catch((error: unknown) => {
+          console.warn('[subsola] citywide build index failed, loading live instead', error);
+          const reason = isNetworkFailure(error) ? 'network' : String(error).slice(0, 80);
+          dataSource = `live: the build failed to load (${reason})`;
+          trackEvent('data_fallback', { reason });
+          return null;
+        })
     : Promise.resolve(null));
 
 /**
@@ -3102,6 +3117,9 @@ if (new URLSearchParams(location.search).has('debug'))
       'cells loading': cellsLoading,
       'cell limit': maxBuiltCells(),
       'in-app browser': inApp ? 'yes' : 'no',
+      'city data': dataSource,
+      gpu: gpuName(),
+      'reduced motion': reduceMotion() ? 'yes (no flow animation)' : 'no',
       'permit records': state.permitGroups.reduce((sum, group) => sum + group.properties.count, 0),
       assets: state.assets.length,
     })),
