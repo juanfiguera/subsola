@@ -34,6 +34,7 @@ export type AnalyticsEvent =
   | 'load_crashed'
   | 'load_repeated'
   | 'map_unavailable'
+  | 'data_fallback'
   | 'explainer_opened'
   | 'coverage_missed'
   | 'mcp_link_clicked';
