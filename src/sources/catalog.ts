@@ -876,12 +876,12 @@ export const SOURCES = {
     license: 'ODbL 1.0',
   },
   aerial: {
-    id: 'usgs-naip',
-    name: 'National Agriculture Imagery Program (about 24 in/pixel)',
-    publisher: 'USGS and USDA',
-    url: 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer',
+    id: 'nyc-orthos-2024',
+    name: 'NYC Orthoimagery 2024 (6 in/pixel)',
+    publisher: 'NYC Office of Technology and Innovation',
+    url: 'https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_2024/MapServer',
     confidence: 'context',
-    license: 'Public domain',
+    license: 'CC BY 4.0, © City of New York',
   },
 } satisfies Record<string, SourceInfo>;
 
