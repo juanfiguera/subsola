@@ -7,6 +7,8 @@ dist
 coverage
 .gstack
 data
+# The Pages Function that serves the build at subsola.com/data, not downloaded data.
+!functions/data/
 # Visual tests: only Linux baselines from CI are kept; local runs write their own.
 tests/visual/**/*-darwin.png
 tests/visual/**/*-win32.png

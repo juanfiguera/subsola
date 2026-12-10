@@ -102,22 +102,27 @@ const indexSchema = z.object({
 
 export type CellIndex = z.infer<typeof indexSchema>;
 
-const fetchOk = async (url: string, signal?: AbortSignal) => {
-  const res = await fetch(url, { signal });
+const fetchOk = async (url: string, signal?: AbortSignal, fetcher: typeof fetch = fetch) => {
+  const res = await fetcher(url, { signal });
   if (!res.ok) throw new Error(`${url} returned ${res.status}`);
   return res;
 };
 
-export const fetchCellIndex = async (baseUrl: string, signal?: AbortSignal): Promise<CellIndex> =>
-  indexSchema.parse(await (await fetchOk(`${baseUrl}/index.json`, signal)).json());
+export const fetchCellIndex = async (
+  baseUrl: string,
+  signal?: AbortSignal,
+  fetcher: typeof fetch = fetch,
+): Promise<CellIndex> =>
+  indexSchema.parse(await (await fetchOk(`${baseUrl}/index.json`, signal, fetcher)).json());
 
 export const fetchCell = async (
   baseUrl: string,
   cell: GridCell,
   signal?: AbortSignal,
+  fetcher: typeof fetch = fetch,
 ): Promise<CellData> => {
   const bundle = bundleSchema.parse(
-    await readGzipJson(await fetchOk(`${baseUrl}/${cell.key}.json.gz`, signal)),
+    await readGzipJson(await fetchOk(`${baseUrl}/${cell.key}.json.gz`, signal, fetcher)),
   );
   // Cells built before a source was paused still carry it until the next build replaces them.
   return {

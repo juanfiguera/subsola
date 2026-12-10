@@ -62,6 +62,7 @@ import { mergeAssets, streetKey } from './sources/merge';
 import { CELL_REACH_M, cellAt, cellsAround, mergeBy, type Cell } from './tiles';
 import { builtCellsAround, gridCellBounds, gridCellOf, type GridCell } from './grid';
 import { fetchCell, fetchCellIndex, type CellIndex } from './sources/cells';
+import { createDataFetch } from './sources/dataFallback';
 import type { Continuation, Junction } from './scene/continuations';
 import { createCityMap } from './city/cityMap';
 import { mapZoomFor, sceneZoomFor } from './city/zoom';
@@ -2412,7 +2413,12 @@ const CELLS_URL = (import.meta.env.VITE_CELLS_URL as string | undefined)?.replac
 // Subsola's own type-ahead index, beside the cells unless pointed elsewhere for testing.
 const ADDRESSES_URL =
   (import.meta.env.VITE_ADDRESSES_URL as string | undefined)?.replace(/\/$/, '') ?? CELLS_URL;
-const addressIndex = ADDRESSES_URL ? createAddressIndex(ADDRESSES_URL) : null;
+// The site serves the build's files at /data too (server/dataProxy.ts), for networks that drop the
+// page's requests to data.subsola.com. Requests anywhere else pass straight through.
+const dataFetch = createDataFetch('https://data.subsola.com', `${location.origin}/data`, {
+  onSwitch: () => trackEvent('data_rerouted'),
+});
+const addressIndex = ADDRESSES_URL ? createAddressIndex(ADDRESSES_URL, dataFetch.fetch) : null;
 const inApp = isInAppBrowser(navigator.userAgent);
 const builtCellsAtOnce = () => (phone.matches ? 3 : 6);
 const maxBuiltCells = () => (phone.matches ? 48 : 120);
@@ -2429,9 +2435,13 @@ let dataSource = CELLS_URL ? 'citywide build (loading)' : 'live (no build config
  */
 const builtCells = () =>
   (cellIndexTask ??= CELLS_URL
-    ? fetchCellIndex(CELLS_URL)
+    ? fetchCellIndex(CELLS_URL, undefined, dataFetch.fetch)
         .then((index) => {
-          dataSource = `citywide build (${new URL(CELLS_URL, location.href).host})`;
+          const base = new URL(
+            CELLS_URL.replace('https://data.subsola.com', dataFetch.base()),
+            location.href,
+          );
+          dataSource = `citywide build (${base.host}${base.pathname.replace(/\/$/, '')})`;
           return index;
         })
         .catch((error: unknown) => {
@@ -2457,7 +2467,7 @@ const streetGridBearing = async (
   const cell = gridCellOf(address.lngLat);
   if (!index || !CELLS_URL || !(cell.key in index.cells)) return 0;
   try {
-    const { streets } = await fetchCell(CELLS_URL, cell, signal);
+    const { streets } = await fetchCell(CELLS_URL, cell, signal, dataFetch.fetch);
     const paths = streets.flatMap((street) =>
       street.geometry.coordinates.map((line) => line.map((point) => frame.toLocal(point))),
     );
@@ -2476,7 +2486,9 @@ const loadGridCell = async (
 ) => {
   const frame = state.frame;
   if (!frame || !CELLS_URL) return;
-  const data = await forCell(cell, 'built cell', signal, () => fetchCell(CELLS_URL, cell, signal));
+  const data = await forCell(cell, 'built cell', signal, () =>
+    fetchCell(CELLS_URL, cell, signal, dataFetch.fetch),
+  );
   if (!data || signal.aborted) return;
   state.streets = mergeBy(state.streets, data.streets, streetKey);
   state.groundData = mergeGround(state.groundData, data.ground);
