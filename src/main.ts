@@ -1643,10 +1643,11 @@ interface PhotoTile {
   image: HTMLImageElement | null;
 }
 
-// The state's ortho server renders exports on demand; small tiles come back fast and in parallel.
+// Export servers render on demand; small tiles come back fast and in parallel.
 const PHOTO_GRID = 4;
-// About 120 m a tile in San Francisco, half a meter a pixel, as fine as the export tiles.
-const PHOTO_TILE_ZOOM = 18;
+const EXPORT_PIXELS = 512;
+// Both tile servers in use go at least this deep; past it a tile's pixels outrun the street.
+const PHOTO_TILE_MAX_ZOOM = 19;
 
 /** More photo tiles for the loaded street. A tile server's tiles span cells, so none twice. */
 const withPhoto = (tiles: PhotoTile[]) => {
@@ -1679,9 +1680,15 @@ const photoFor = (
   const [x1, y1] = toMercator(frame.toLngLat([east, north]));
   if (tileTemplate) {
     // A tile server's own grid, at about the detail of the export tiles: every tile the box
-    // touches, whole.
+    // touches, whole. That's zoom 19 around the address (about 25 cm a pixel) and 18 for the
+    // cells further out.
     const half = Math.PI * R;
-    const size = (2 * half) / 2 ** PHOTO_TILE_ZOOM;
+    const exportMetersPerPixel = (x1! - x0!) / grid / EXPORT_PIXELS;
+    const zoom = Math.min(
+      PHOTO_TILE_MAX_ZOOM,
+      Math.round(Math.log2((2 * half) / (256 * exportMetersPerPixel))),
+    );
+    const size = (2 * half) / 2 ** zoom;
     const tiles: PhotoTile[] = [];
     for (let x = Math.floor((x0! + half) / size); x <= Math.floor((x1! + half) / size); x++) {
       for (let y = Math.floor((half - y1!) / size); y <= Math.floor((half - y0!) / size); y++) {
@@ -1690,7 +1697,7 @@ const photoFor = (
         const [right, top] = frame.toLocal(fromMercator([tx0 + size, ty1]));
         tiles.push({
           url: tileTemplate
-            .replace('{z}', String(PHOTO_TILE_ZOOM))
+            .replace('{z}', String(zoom))
             .replace('{x}', String(x))
             .replace('{y}', String(y)),
           bounds: [left!, bottom!, right!, top!],
@@ -1709,7 +1716,7 @@ const photoFor = (
       const [left, bottom] = frame.toLocal(fromMercator([tx0, ty0]));
       const [right, top] = frame.toLocal(fromMercator([tx1, ty1]));
       tiles.push({
-        url: `${state.region.photoServer}?bbox=${tx0},${ty0},${tx1},${ty1}&bboxSR=3857&imageSR=3857&size=512,512&format=jpg&f=image`,
+        url: `${state.region.photoServer}?bbox=${tx0},${ty0},${tx1},${ty1}&bboxSR=3857&imageSR=3857&size=${EXPORT_PIXELS},${EXPORT_PIXELS}&format=jpg&f=image`,
         bounds: [left!, bottom!, right!, top!],
         image: null,
       });

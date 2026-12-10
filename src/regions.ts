@@ -96,11 +96,13 @@ export const NYC: Region = {
   geocode,
   reverseGeocode,
   suggest: suggestNyc,
-  // NAIP, about 60 cm per pixel, public domain. The state's sharper orthoimagery
-  // (orthos.its.ny.gov) has refused every connection since early December 2026.
-  photoServer:
-    'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage',
-  photoCredit: 'USGS and USDA, National Agriculture Imagery Program',
+  // The city's 2024 orthophotos, 6 in per pixel, CC BY 4.0, as public tiles on its ArcGIS Online
+  // organization (z, y, x). The state's server (orthos.its.ny.gov) has refused every connection
+  // since early December 2026, and NAIP at 60 cm is too soft for a street.
+  photoServer: '',
+  photoTiles:
+    'https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_2024/MapServer/tile/{z}/{y}/{x}',
+  photoCredit: 'City of New York, Office of Technology and Innovation (CC BY 4.0)',
   markout: {
     center: 'New York 811',
     url: 'https://www.newyork-811.com/',
