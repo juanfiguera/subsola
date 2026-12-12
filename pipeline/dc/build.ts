@@ -2,7 +2,7 @@ import type { Geometry } from 'geojson';
 import type { z } from 'zod';
 import type { SourceKey } from '../../src/sources/catalog';
 import type { BuiltAssetRow } from '../../src/sources/assets';
-import { permitGroupFeature, scrubContacts, type PermitRecord } from '../../src/sources/permits';
+import { permitGroupFeature, scrubPurpose, type PermitRecord } from '../../src/sources/permits';
 import { inPolygon } from '../../src/geo';
 import { clipLine, clipPolygon } from '../clip';
 import { everyCell, middleCell, piecesOf, type Placement } from '../placement';
@@ -338,7 +338,7 @@ const groupDcPermits = async (
         workEnd: isoDate(row.ExpirationDate),
         status: row.StatusDescription ?? undefined,
         street: row.WorkLocationFullAddress ?? '',
-        purpose: scrubContacts(row.WorkDetail?.trim() ?? '').slice(0, PURPOSE_CHARS) || undefined,
+        purpose: scrubPurpose(row.WorkDetail?.trim() ?? '').slice(0, PURPOSE_CHARS) || undefined,
         locationNote: undefined,
         mentionsMain: item.main,
         dataset: 'dcPermits',

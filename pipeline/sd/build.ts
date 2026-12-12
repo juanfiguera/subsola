@@ -1,6 +1,6 @@
 import type { Geometry } from 'geojson';
 import type { z } from 'zod';
-import { permitGroupFeature, scrubContacts, type PermitRecord } from '../../src/sources/permits';
+import { permitGroupFeature, scrubPurpose, type PermitRecord } from '../../src/sources/permits';
 import { gridCellOf } from '../../src/grid';
 import { SD_BOROUGH } from '../../src/sources/sdGeocode';
 import type { BuiltMainRow } from '../../src/sources/mains';
@@ -480,7 +480,7 @@ const groupSdPermits = async (
           // The scope can open with the planning area and zoning; it's kept as written, less
           // any phone number or email.
           purpose: scope
-            ? scrubContacts(scope.replace(/\s+/g, ' ').trim()).slice(0, PURPOSE_CHARS)
+            ? scrubPurpose(scope.replace(/\s+/g, ' ').trim()).slice(0, PURPOSE_CHARS) || undefined
             : undefined,
           locationNote: undefined,
           mentionsMain: /\bmain\b/i.test(scope ?? ''),

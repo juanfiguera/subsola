@@ -6,6 +6,7 @@ import { distanceMeters } from '../geo';
 import { parseStateplaneWkt } from '../stateplane';
 import { normalizeStreetName, type BlockLocator } from './streets';
 import { scrubNames } from './names';
+import { isSensitiveText } from './sensitive';
 import type { UtilityKind } from '../utilities';
 import { byPermitDayDesc, permitDay } from './permitDay';
 
@@ -181,9 +182,12 @@ const PHONE = new RegExp(
 export const scrubContacts = (text: string) =>
   scrubNames(text.replace(EMAIL, '[email removed]').replace(PHONE, '[phone removed]'));
 
+/** A permit's free text as Subsola shows it: empty when it describes security work, else scrubbed. */
+export const scrubPurpose = (text: string) => (isSensitiveText(text) ? '' : scrubContacts(text));
+
 const cleanText = (text: string | undefined) => {
   const trimmed = text?.trim();
-  return trimmed ? scrubContacts(decodeEntities(trimmed)) : undefined;
+  return trimmed ? scrubPurpose(decodeEntities(trimmed)) || undefined : undefined;
 };
 
 // Historic records put internal tracking codes in the purpose field ("00436A 012008090973890015A").

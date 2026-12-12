@@ -1,6 +1,6 @@
 import type { Geometry } from 'geojson';
 import type { z } from 'zod';
-import { permitGroupFeature, scrubContacts, type PermitRecord } from '../../src/sources/permits';
+import { permitGroupFeature, scrubPurpose, type PermitRecord } from '../../src/sources/permits';
 import { gridCellOf } from '../../src/grid';
 import { SEA_BOROUGH } from '../../src/sources/seaGeocode';
 import type { BuiltMainRow } from '../../src/sources/mains';
@@ -361,7 +361,7 @@ const groupSeaPermits = async (
       workEnd: isoDate(row.USE_END_DATE),
       status: row.PERMIT_STATUS?.trim() || undefined,
       street,
-      purpose: purpose ? scrubContacts(purpose).slice(0, PURPOSE_CHARS) : undefined,
+      purpose: purpose ? scrubPurpose(purpose).slice(0, PURPOSE_CHARS) || undefined : undefined,
       locationNote: undefined,
       mentionsMain: /\bmains?\b/i.test(purpose ?? ''),
       dataset: 'seaPermits',

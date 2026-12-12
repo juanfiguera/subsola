@@ -5,7 +5,7 @@ import type { LotReport, MainOutFront } from '../../src/report';
 import { lotName, type Region } from '../../src/regions';
 import type { GeocodedAddress } from '../../src/sources/geocode';
 import type { PermitGroupProperties, PermitRecord } from '../../src/sources/permits';
-import { scrubContacts } from '../../src/sources/permits';
+import { scrubContacts, scrubPurpose } from '../../src/sources/permits';
 import { byPermitDayDesc, permitDay } from '../../src/sources/permitDay';
 import { jobNote, permitJobs, REPEATED_JOB_MIN, type PermitJob } from '../../src/sources/jobs';
 import type { ServiceLot } from '../../src/sources/services';
@@ -536,7 +536,7 @@ const streetOf = (record: PermitRecord) => tidy(scrubContacts(record.street));
 
 // The purpose crews typed, scrubbed again in case the build predates a scrubbing fix.
 const workOf = (record: PermitRecord) =>
-  tidy(record.purpose ? scrubContacts(record.purpose) : titleCase(record.type));
+  tidy((record.purpose && scrubPurpose(record.purpose)) || titleCase(record.type));
 
 const utilityLabel = (utility: UtilityKind) => UTILITY_STYLES[utility].label;
 
