@@ -40,6 +40,7 @@ import {
   lpiSignalSchema,
   signalsFromRows,
 } from './signals';
+import { withholdSensitive } from './sensitive';
 
 /**
  * One cell of the citywide build: the rows the app would have fetched live for that ground, with
@@ -128,8 +129,12 @@ export const fetchCell = async (
   return {
     streets: streetsFromRows(bundle.centerline),
     ground: groundFromRows(bundle),
-    permitGroups: bundle.permitGroups as unknown as Feature<Geometry, PermitGroupProperties>[],
-    workGroups: bundle.workGroups as unknown as Feature<Geometry, WorkGroupProperties>[],
+    permitGroups: withholdSensitive(
+      bundle.permitGroups as unknown as Feature<Geometry, PermitGroupProperties>[],
+    ),
+    workGroups: withholdSensitive(
+      bundle.workGroups as unknown as Feature<Geometry, WorkGroupProperties>[],
+    ),
     serviceLots: serviceLotsFromRows(bundle.serviceLines).filter((lot) => !isPaused(lot.source)),
     mains: mainsFromRows(bundle.mains).filter((main) => !isPaused(main.source)),
     connectionPermits: connectionPermitsFromRows(

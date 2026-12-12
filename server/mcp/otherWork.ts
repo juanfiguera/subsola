@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Feature, Geometry, Position } from 'geojson';
 import { distanceMeters } from '../../src/geo';
 import { shownHolder } from '../../src/sources/holders';
-import { scrubContacts } from '../../src/sources/permits';
+import { scrubContacts, scrubPurpose } from '../../src/sources/permits';
 import { byPermitDayDesc, permitDay } from '../../src/sources/permitDay';
 import {
   WORK_KINDS,
@@ -96,7 +96,7 @@ const item = (record: WorkRecord, distanceM: number, today: string): OtherWorkIt
   kind: record.work,
   label: WORK_LABELS[record.work],
   permittee: shownHolder(record.permittee),
-  work: tidy(record.purpose ? scrubContacts(record.purpose) : titleCase(record.type)),
+  work: tidy((record.purpose && scrubPurpose(record.purpose)) || titleCase(record.type)),
   issued: record.issued ?? null,
   workStart: record.workStart ?? null,
   workEnd: record.workEnd ?? null,

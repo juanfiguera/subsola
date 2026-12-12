@@ -1,7 +1,7 @@
 import type { Geometry, Position } from 'geojson';
 import type { z } from 'zod';
 import { plausibleDepth } from '../depth';
-import { permitGroupFeature, scrubContacts, type PermitRecord } from '../../src/sources/permits';
+import { permitGroupFeature, scrubPurpose, type PermitRecord } from '../../src/sources/permits';
 import { gridCellOf } from '../../src/grid';
 import { SF_BOROUGH } from '../../src/sources/sfGeocode';
 import { clipLine, clipPolygon } from '../clip';
@@ -452,7 +452,7 @@ const groupSfPermits = async (
         status: row.status ?? undefined,
         street: [row.streetname, between].filter(Boolean).join(' between '),
         purpose:
-          scrubContacts(row.permit_purpose?.trim() ?? '').slice(0, PURPOSE_CHARS) || undefined,
+          scrubPurpose(row.permit_purpose?.trim() ?? '').slice(0, PURPOSE_CHARS) || undefined,
         locationNote: undefined,
         mentionsMain: item.main,
         dataset: 'sfPermits',
