@@ -418,8 +418,9 @@ const CLOSE_ENOUGH_DEG = 8;
 // How far in from the block's edge a nearby address is brought, as a share of its half width.
 const ADDRESS_IN_BLOCK = 0.2;
 // How far the exploded view may zoom out from the 3D view to fit the stack, in zoom steps
-// (each halves the scale): a step back, so the street in focus stays in focus.
-const EXPLODE_ZOOM_BACK = 0.5;
+// (each halves the scale): a step back, so the street in focus stays in focus. Half a step left a
+// close 3D view a block a few meters across, its lines cut to stubs.
+const EXPLODE_ZOOM_BACK = 1;
 // A button's camera move.
 const VIEW_MS = 900;
 // Opening is closing played backwards: closing shuts the stack, then moves the camera once the
@@ -1185,8 +1186,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     );
     // 0 when the painted names say it all, 1 when the tags have taken over.
     const tagging = Math.max(lowness, closeness);
+    // The exploded view fades the street away, and its names went on hanging in the empty space
+    // around the stack.
     const streetTags =
-      tagging > 0.5 ? streetTagsNear(streets, center, 1 / 2 ** viewState.zoom) : [];
+      tagging > 0.5 && shown === 0 ? streetTagsNear(streets, center, 1 / 2 ** viewState.zoom) : [];
 
     // The address tag claims its space first, then the street tags, then the pipe labels.
     const addressAt =
