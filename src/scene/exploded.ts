@@ -99,39 +99,36 @@ export const nearestOnPaths = (paths: Vec2[][], [x, y]: Vec2): Vec2 | null => {
 
 // An address this near the view's center is what the view is about, so the block takes it in.
 export const ADDRESS_NEAR_M = 150;
-// A street's lines run within about this far of the nearest one, an avenue's roadbed and a bit.
-const STREET_REACH_M = 15;
+// At least about one avenue block across, so each line shows a run, not a stub at a corner.
+export const BLOCK_FOCUS_HALF_M = 30;
+// Past the address, so its building's front sits inside the block, not on the edge.
+const ADDRESS_MARGIN_M = 5;
 
 /**
- * Where the exploded block centers, and the least half size that holds what it's for: halfway
- * between the address and the nearest line in front of it, big enough for both, so the top layer
- * holds the address and the layers under it that street's whole run; with no address near, on
- * the line nearest the view's center. Centered on the view itself, a block on the middle of a
- * lot caught one street of the two around it, or none, and often missed the address. `lines` are
- * the drawn pipe runs, not street centerlines: the nearest centerline was sometimes a walkway
- * through a campus with nothing under it, and the block came up empty. An address deeper in its
- * lot than one block can span keeps the street, and its tag fades off the block.
+ * Where the exploded block centers, and the least half size that holds what it's for: on the
+ * street line nearest the view's center, so the lines run the block's whole width, at least
+ * BLOCK_FOCUS_HALF_M across, and wide enough to take in a nearby address too where it can (up
+ * to BLOCK_HALF_MAX_M). Halfway between the address and its street, as before, the block was
+ * half lot, with nothing under it, and the lines were stubs at one corner. Centered on the view
+ * itself, a block on the middle of a lot caught one street of the two around it, or none. `lines`
+ * are the drawn pipe runs, not street centerlines: the nearest centerline was sometimes a walkway
+ * through a campus with nothing under it, and the block came up empty.
  */
 export const blockPlace = (
   view: Vec2,
   address: Vec2 | undefined,
   lines: Vec2[][],
 ): { center: Vec2; leastHalf: number } => {
+  const center = nearestOnPaths(lines, view) ?? view;
   const near = address && Math.hypot(address[0] - view[0], address[1] - view[1]) <= ADDRESS_NEAR_M;
-  if (near) {
-    const line = nearestOnPaths(lines, address);
-    if (!line) return { center: address, leastHalf: BLOCK_HALF_MIN_M };
-    const apart = Math.hypot(address[0] - line[0], address[1] - line[1]);
-    const toward = Math.min(apart / 2, BLOCK_HALF_MAX_M - STREET_REACH_M) / (apart || 1);
-    return {
-      center: [
-        line[0] + (address[0] - line[0]) * toward,
-        line[1] + (address[1] - line[1]) * toward,
-      ],
-      leastHalf: Math.min(BLOCK_HALF_MAX_M, Math.max(BLOCK_HALF_MIN_M, apart / 2 + STREET_REACH_M)),
-    };
-  }
-  return { center: nearestOnPaths(lines, view) ?? view, leastHalf: BLOCK_HALF_MIN_M };
+  // Straight-line distance, so the address is inside however the block turns with the grid.
+  const reach = near
+    ? Math.hypot(address[0] - center[0], address[1] - center[1]) + ADDRESS_MARGIN_M
+    : 0;
+  return {
+    center,
+    leastHalf: Math.min(BLOCK_HALF_MAX_M, Math.max(BLOCK_FOCUS_HALF_M, reach)),
+  };
 };
 
 /** The block's corners, going around. */

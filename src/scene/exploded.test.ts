@@ -3,6 +3,8 @@ import type { PipeRun } from './build';
 import {
   ADDRESS_NEAR_M,
   blockAround,
+  BLOCK_FOCUS_HALF_M,
+  BLOCK_HALF_MAX_M,
   blockPlace,
   blockCorners,
   inBlock,
@@ -129,18 +131,22 @@ describe('blockPlace', () => {
     expect(nearestOnPaths([], [10, 30])).toBeNull();
   });
 
-  it('sits halfway between a nearby address and the street in front of it, holding both', () => {
-    const { center, leastHalf } = blockPlace([0, 40], [20, 50], streets);
-    expect(center[0]).toBeCloseTo(20);
-    expect(center[1]).toBeCloseTo(65);
-    expect(leastHalf).toBeGreaterThanOrEqual(15 + 15);
+  it('centers on the street nearest the view, wide enough to hold a nearby address', () => {
+    const { center, leastHalf } = blockPlace([0, 40], [20, 30], streets);
+    // The street at y = 80 is 40 m off; the one at y = 0, 40 m too, wins the tie by coming first.
+    expect(center[0]).toBeCloseTo(0);
+    expect([0, 80]).toContain(Math.round(center[1]));
     expect(
-      inBlock({ center, halfAcross: leastHalf, halfUp: leastHalf, bearing: 0 }, [20, 50]),
+      inBlock({ center, halfAcross: leastHalf, halfUp: leastHalf, bearing: 30 }, [20, 30]),
     ).toBe(true);
   });
 
+  it('is at least about an avenue block across, so lines show a run', () => {
+    const { leastHalf } = blockPlace([10, 5], [10, 8], streets);
+    expect(leastHalf).toBe(BLOCK_FOCUS_HALF_M);
+  });
+
   it('keeps the street when the address is deeper in its lot than a block spans', () => {
-    // 120 m in from the street: halfway would leave the street 60 m off center, past the edge.
     const lot: [number, number][][] = [
       [
         [-200, 0],
@@ -148,11 +154,8 @@ describe('blockPlace', () => {
       ],
     ];
     const { center, leastHalf } = blockPlace([0, 100], [0, 120], lot);
-    expect(center[0]).toBeCloseTo(0);
-    expect(center[1]).toBeCloseTo(35);
-    expect(inBlock({ center, halfAcross: leastHalf, halfUp: leastHalf, bearing: 0 }, [0, 0])).toBe(
-      true,
-    );
+    expect(center).toEqual([0, 0]);
+    expect(leastHalf).toBe(BLOCK_HALF_MAX_M);
   });
 
   it('takes the street nearest the view when the address is far', () => {
