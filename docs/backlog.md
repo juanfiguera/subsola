@@ -2,13 +2,6 @@
 
 Ideas not yet scheduled, newest first.
 
-- **Search by intersection** (added 2026-12-06). "37 Street and 34 Avenue, Queens" finds nothing:
-  NYC GeoSearch (PAD) only resolves house-number addresses. Crews, engineers and many permits
-  name places by intersection, so a search like "89 St & Astoria Blvd" should land on that corner.
-  Options: parse "A and B" / "A & B" / "A at B", then intersect the two streets' centerlines (LION
-  or the cells' street geometry) or take the nearest address point on A to B (NYC address points,
-  `uf93-f8nk`); check the other nine cities' geocoders for intersection support.
-
 - **San Jose Water's service line inventory** (added 2026-11-22). Paused for sjwater.com's terms;
   if SJW allows it, the build step still needs writing (the dataset spec is there). See
   docs/regions/sj.md.

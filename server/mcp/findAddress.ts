@@ -1,5 +1,8 @@
 import { REGIONS, regionAt, type Region, type RegionId } from '../../src/regions';
 import type { GeocodedAddress } from '../../src/sources/geocode';
+import type { AddressIndex } from '../../src/sources/addressIndex';
+import { cornerAddress, searchCorners } from '../../src/sources/cornerSearch';
+import { looksLikeCorner } from '../../src/sources/corners';
 import { checkMatch, type MatchProblem } from './match';
 import {
   citiesNamed,
@@ -20,6 +23,10 @@ import {
 
 export type AddressProblem =
   | PlaceProblem
+  /** A corner no city's streets have: the two streets don't meet, or one isn't known. */
+  | { kind: 'no-corner' }
+  /** Two streets that meet in more than one place, and nothing typed says which. */
+  | { kind: 'ambiguous-corner'; found: string[] }
   | { kind: MatchProblem; found: string; region: RegionId }
   | { kind: 'wrong-city'; found: string; region: RegionId }
   | { kind: 'city-mismatch'; place: string; regions: RegionId[]; city: RegionId };
@@ -42,6 +49,8 @@ export interface FindOptions {
   /** Which geocoder missed is worth logging; what was asked is not. */
   onMiss?: (region: Region) => void;
   regions?: Region[];
+  /** Subsola's own corner index; without it, a corner can't be found. */
+  corners?: Pick<AddressIndex, 'corners'>;
 }
 
 const isAbort = (error: unknown) =>
@@ -86,6 +95,32 @@ export const findAddress = async (
       problem: place ? { kind: 'other-city', place, regions: knownPlace(place)!.regions } : null,
     };
   }
+  // A corner is found in Subsola's own index, never by the house-number geocoders, which answer
+  // "9th and 35th" with an address on some other street.
+  if (looksLikeCorner(text)) {
+    if (!options.corners) return { ok: false, reason: 'not-found', problem: { kind: 'no-corner' } };
+    let corners;
+    try {
+      corners = await searchCorners(options.corners, text, order, { partial: false });
+    } catch {
+      return { ok: false, reason: 'timeout' };
+    }
+    const [best] = corners;
+    if (!best) return { ok: false, reason: 'not-found', problem: { kind: 'no-corner' } };
+    // An assistant can't see the map to tell which was meant, so it asks instead of guessing.
+    const tied = corners.filter((corner) => corner.score === best.score);
+    if (tied.length > 1)
+      return {
+        ok: false,
+        reason: 'not-found',
+        problem: {
+          kind: 'ambiguous-corner',
+          found: tied.slice(0, 4).map((corner) => cornerAddress(corner).label),
+        },
+      };
+    return { ok: true, address: cornerAddress(best), region: best.region, differs: best.score > 0 };
+  }
+
   let problem: AddressProblem | null = null;
   for (const region of order) {
     let address: GeocodedAddress;

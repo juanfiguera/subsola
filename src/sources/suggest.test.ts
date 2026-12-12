@@ -1,3 +1,4 @@
+import { buildCornerFiles } from './corners';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHI, DAL, DC, LA, NYC, SEA, SJ, SF, type Region } from '../regions';
 import {
@@ -116,6 +117,7 @@ describe('suggestAddresses with the index', () => {
     rows: Record<string, { line: string; place: string }[] | null>,
   ): AddressIndex => ({
     lookup: vi.fn(async (city: string) => rows[city] ?? null),
+    corners: vi.fn(async () => null),
   });
 
   it('answers a street address from the index, asking no city lookup', async () => {
@@ -168,6 +170,7 @@ describe('suggestAddresses across cities with the index', () => {
             ? []
             : null,
       ),
+      corners: vi.fn(async () => null),
     };
     vi.spyOn(SF, 'suggest').mockResolvedValue([]);
     const found = await suggestAddresses('233 S Wack', SF, undefined, 6, index);
@@ -178,8 +181,61 @@ describe('suggestAddresses across cities with the index', () => {
   });
 
   it('keeps to the city named after a comma', async () => {
-    const index: AddressIndex = { lookup: vi.fn(async () => []) };
+    const index: AddressIndex = { lookup: vi.fn(async () => []), corners: vi.fn(async () => null) };
     await suggestAddresses('233 S Wack, Chicago', SF, undefined, 6, index);
     expect(vi.mocked(index.lookup).mock.calls.map(([city]) => city)).toEqual(['chi']);
+  });
+});
+
+describe('suggestAddresses for corners', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const files = buildCornerFiles([
+    { streets: ['9 AVE', 'W  35 ST'], place: 'Manhattan', lngLat: [-73.99582, 40.75406] },
+    { streets: ['9 ST', '35 AVE'], place: 'Queens', lngLat: [-73.93, 40.76] },
+  ]);
+  const index: AddressIndex = {
+    lookup: vi.fn(async () => []),
+    corners: vi.fn(async (city: string, key: string) =>
+      city === 'nyc' ? (files.get(key) ?? null) : null,
+    ),
+  };
+
+  it('completes a corner from the index, asking no city lookup', async () => {
+    const nyc = vi.spyOn(NYC, 'suggest');
+    const found = await suggestAddresses('9th Ave & 35', NYC, undefined, 6, index);
+    expect(found.map((row) => [row.line, row.place, row.query])).toEqual([
+      ['9th Ave & W 35th St', 'Manhattan', '9th Ave & W 35th St, Manhattan'],
+    ]);
+    expect(found[0]!.corner?.lngLat).toEqual([-73.99582, 40.75406]);
+    expect(nyc).not.toHaveBeenCalled();
+    expect(index.lookup).not.toHaveBeenCalled();
+  });
+
+  it('lists every corner a loose pair names, the nearest first', async () => {
+    const fromQueens = await suggestAddresses(
+      '9th and 35th',
+      NYC,
+      undefined,
+      6,
+      index,
+      [-73.93, 40.76],
+    );
+    expect(fromQueens.map((row) => row.place)).toEqual(['Queens', 'Manhattan']);
+    const fromManhattan = await suggestAddresses(
+      '9th and 35th',
+      NYC,
+      undefined,
+      6,
+      index,
+      [-73.99, 40.75],
+    );
+    expect(fromManhattan.map((row) => row.place)).toEqual(['Manhattan', 'Queens']);
+  });
+
+  it('sends a corner no city lookup even when the index has none', async () => {
+    const nyc = vi.spyOn(NYC, 'suggest');
+    expect(await suggestAddresses('Nowhere Rd & Elm', NYC, undefined, 6, index)).toEqual([]);
+    expect(nyc).not.toHaveBeenCalled();
   });
 });

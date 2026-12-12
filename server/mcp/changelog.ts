@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-12',
+    changes: [
+      'The address input also takes a corner: "9th Ave & W 35th St, Manhattan", "Broadway and Canal", "corner of 14th St NW and U St NW". Corners come from the streets in Subsola\'s own build, where the two streets meet, in every city covered.',
+      'A corner the streets named meet at in more than one place ("9th and 35th" is in Manhattan and Queens) comes back as a miss that lists them, so the assistant can ask which was meant.',
+    ],
+  },
+  {
     version: '1.7.1',
     date: '2026-12-09',
     changes: [

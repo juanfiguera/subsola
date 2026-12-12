@@ -11,6 +11,8 @@ import { waitlistSection } from './leadForms';
 export type CoverageMiss =
   /** No city's geocoder knew the address. */
   | { kind: 'not-found'; typed: string }
+  /** Typed as a corner, and no city has those two streets meeting. */
+  | { kind: 'no-corner'; typed: string }
   /** The address names a state or ZIP code outside the covered cities. */
   | { kind: 'other-state'; typed: string }
   /** The address names a place that isn't one of the covered cities or their neighborhoods. */
@@ -27,6 +29,11 @@ export const coverageMessage = (miss: CoverageMiss): { title: string; text: stri
       return {
         title: "Can't find that address",
         text: `Couldn't find "${miss.typed}" in ${cityNames('or')}. ${HOW_TO_FIX}`,
+      };
+    case 'no-corner':
+      return {
+        title: "Can't find that corner",
+        text: `Couldn't find a corner where the streets in "${miss.typed}" meet, in ${cityNames('or')}. Check both street names, or add the borough or city, like 9th Ave & W 35th St, Manhattan. If it's somewhere else, Subsola doesn't map it yet.`,
       };
     case 'other-state':
       return {
