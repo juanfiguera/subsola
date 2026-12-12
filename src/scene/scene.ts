@@ -33,6 +33,7 @@ import type {
 } from './build';
 import { piecesOf } from './build';
 import { gridBearing } from './orientation';
+import { streetTagsNear } from './streetTags';
 import {
   BLOCK_HALF_MAX_M,
   BLOCK_HALF_MIN_M,
@@ -64,7 +65,6 @@ import {
   type Rgba,
 } from './colors';
 import {
-  closestOnPolyline,
   distance2,
   nearestFraction,
   pointAlong,
@@ -229,34 +229,13 @@ const SECTION_TILT = 10;
 const SECTION_HALF_WIDTH_M = 18;
 // About one house frontage, so a section shows the service to the lot at the cut on each side.
 const SERVICE_SECTION_HALF_WIDTH_M = 4;
-// Street tags show for streets this close to the view center, near the closest spot on each.
-const STREET_TAG_RADIUS_M = 120;
-// A tag right at the closest spot often lands on a corner, where two street names pile up and
-// neither clearly belongs to its own street. A little way along the street it's unambiguous.
-// In screen pixels, so the spots stay on screen however close the camera is.
-const STREET_TAG_SPOTS_PX = [250, -250, 450, -450, 120, -120, 0];
-// Each street's name is painted once, mid block. From this close that spot is usually off
-// screen, so the street tags fade in over these zooms as the painted names fade out.
-const STREET_TAGS_ZOOM_START = 3.5;
-const STREET_TAGS_ZOOM_FULL = 4;
-
-/** One tag per nearby street, at its closest point to the view center, nearest street first. */
-const streetTagsNear = (streets: StreetLabel[], center: Vec2, metersPerPixel: number) =>
-  streets
-    .flatMap((street) => {
-      const nearest = street.paths
-        .map((path) => ({ path, ...closestOnPolyline(path, center) }))
-        .sort((a, b) => a.distance - b.distance)[0];
-      if (!nearest || nearest.distance > STREET_TAG_RADIUS_M) return [];
-      const length = polylineLength(nearest.path) || 1;
-      const spots = STREET_TAG_SPOTS_PX.map(
-        (shift) => nearest.fraction + (shift * metersPerPixel) / length,
-      )
-        .filter((fraction) => fraction >= 0 && fraction <= 1)
-        .map((fraction) => pointAlong(nearest.path, fraction));
-      return [{ text: street.text, spots, distance: nearest.distance }];
-    })
-    .sort((a, b) => a.distance - b.distance);
+// Each street's name is painted once, mid block, where the pipes drawn over the road hide it.
+// The street tags take over by the default views, top down and 3D; the painted names stay for
+// the wide views farther out, where tags would crowd.
+const STREET_TAGS_ZOOM_START = 1.8;
+const STREET_TAGS_ZOOM_FULL = 2.2;
+// One street's name repeats no closer than this along the screen.
+const SAME_STREET_GAP_PX = 320;
 
 // Buildings are low massing, not true height: real heights would hide half the street at an angle.
 const massingHeight = (building: SceneBuilding) =>
@@ -1227,6 +1206,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
             : screenBox([spot[0], spot[1], 0], 0, tag.text),
         ),
       reserved,
+      {
+        keyOf: (tag) => tag.text,
+        gap: Math.min(SAME_STREET_GAP_PX, container.clientWidth * 0.3),
+      },
     ).map(({ item, choice }) => {
       const spot = item.spots[choice]!;
       reserved.push(screenBox([spot[0], spot[1], 0], 0, item.text)!);
