@@ -31,10 +31,18 @@ const what = (problem: AddressProblem | null, typed: string): string => {
       return `"${problem.place}" is in ${namesOf(problem.regions)}, and no address matching "${typed}" was found there.`;
     case 'other-borough':
       return `Couldn't find "${typed}" in ${problem.place}. The only match was in ${problem.borough}, so it isn't the address asked about.`;
+    case 'no-corner':
+      return `Couldn't find a corner where the streets in "${typed}" meet. Check both street names, or name the borough or city.`;
+    case 'ambiguous-corner':
+      return `"${typed}" names more than one corner: ${problem.found.map(shown).join('; ')}. Ask again with one of these, or name the borough or city.`;
     case 'city-mismatch':
       return `"${problem.place}" is in ${namesOf(problem.regions)}, but the city input says ${nameOf(problem.city)}. Fix one or the other.`;
   }
 };
 
+const CORNER_FIX = `Name both streets and the city or borough, as in "9th Ave & W 35th St, Manhattan".`;
+
 export const missText = (problem: AddressProblem | null, typed: string) =>
-  `${what(problem, typed)} ${HOW_TO_FIX}`;
+  `${what(problem, typed)} ${
+    problem?.kind === 'no-corner' || problem?.kind === 'ambiguous-corner' ? CORNER_FIX : HOW_TO_FIX
+  }`;

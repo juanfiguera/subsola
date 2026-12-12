@@ -383,7 +383,7 @@ const help = (cities: string) => {
           <div><dt>"Subsola is answering too many questions from here right now"</dt>
           <dd>Your connection went over ${minute} a minute or ${day} a day, or everyone together went over ${limitOf('all-minute')} a minute. The message says how many seconds to wait.</dd></div>
           <div><dt>"Couldn't find" an address</dt>
-          <dd>The error says what the closest match was and why it didn't count. Give the house number, street and city or borough ("350 5th Ave, Manhattan"), or set the <code>city</code> input. Only ${escapeHtml(cities)} are covered.</dd></div>
+          <dd>The error says what the closest match was and why it didn't count. Give the house number, street and city or borough ("350 5th Ave, Manhattan"), or both streets of a corner ("9th Ave &amp; W 35th St, Manhattan"), or set the <code>city</code> input. Only ${escapeHtml(cities)} are covered.</dd></div>
           <div><dt>The answer starts "Matched to ..."</dt>
           <dd>The match reads differently from what was asked, such as 190C for 190. If it's the wrong place, add the city or borough.</dd></div>
           <div><dt>My client can't connect</dt>

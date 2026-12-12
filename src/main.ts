@@ -138,6 +138,8 @@ import {
 } from './regions';
 import { SUGGESTION_LIMIT, suggestAddresses, type CitySuggestion } from './sources/suggest';
 import { createAddressIndex } from './sources/addressIndex';
+import { cornerAddress, searchCorners, type FoundCorner } from './sources/cornerSearch';
+import { looksLikeCorner } from './sources/corners';
 import { attachSuggestions } from './ui/suggestions';
 import { framePicture, pictureBlob } from './ui/snapshot';
 import { fetchConEdStructures } from './sources/conEd';
@@ -355,6 +357,9 @@ interface AppState {
   view: CardView;
   permitsLoaded: boolean;
   permitsFailed: boolean;
+  /** Every corner a corner search named equally well, this one included; the card offers the
+   * others. */
+  cornerChoices: FoundCorner[];
   /** When the citywide build these records came from was made; null for a live load. */
   recordsBuiltAt: string | null;
   ground: Ground;
@@ -402,6 +407,7 @@ const state: AppState = {
   view: { kind: 'home' },
   permitsLoaded: false,
   permitsFailed: false,
+  cornerChoices: [],
   recordsBuiltAt: null,
   ground: 'plan',
   stretch: 6,
@@ -643,7 +649,7 @@ const renderScene = () => {
     address:
       state.place && state.frame
         ? {
-            label: prettyAddress(state.place.label.split(',')[0]!),
+            label: firstLine(state.place.label),
             position: state.frame.toLocal(state.place.lngLat),
           }
         : null,
@@ -660,7 +666,7 @@ const renderCard = ({ missed = false } = {}) => {
   const dig = assessment();
   if (view.kind === 'city')
     ui.card.innerHTML = cityCard(
-      state.address ? prettyAddress(state.address.label.split(',')[0]!) : null,
+      state.address ? firstLine(state.address.label) : null,
       cityMap.region(),
       REGIONS.filter((other) => other !== cityMap.region()),
       missed,
@@ -679,10 +685,11 @@ const renderCard = ({ missed = false } = {}) => {
     ui.card.innerHTML = summary ? utilityCard(summary, yearRange(), state.since) : '';
   } else {
     const address = state.place;
-    const [line, hood] = address ? address.label.split(',').map((s) => s.trim()) : ['', ''];
+    const [, hood] = address ? address.label.split(',').map((s) => s.trim()) : ['', ''];
     ui.card.innerHTML = homeCard({
-      title: address ? prettyAddress(line!) : 'Finding the street…',
+      title: address ? firstLine(address.label) : 'Finding the street…',
       neighborhood: hood || address?.borough || 'New York City',
+      otherCorners: otherCorners().map((corner) => cornerAddress(corner).label),
       summaries: state.summaries,
       loading: !state.permitsLoaded,
       failed: state.permitsFailed,
@@ -1251,6 +1258,19 @@ ui.card.addEventListener('click', (event) => {
     return city && cityMap.switchTo(city);
   }
   if (target.dataset.action === 'retry' && state.address) void loadAddress(state.address.label);
+  if (target.dataset.action === 'other-corner') {
+    const corner = otherCorners()[Number(target.dataset.index)];
+    if (corner)
+      void loadAddress({
+        line: '',
+        place: corner.place,
+        query: cornerAddress(corner).label,
+        region: corner.region,
+        corner,
+        cornerChoices: state.cornerChoices,
+      });
+    return;
+  }
 });
 
 /* Lot report */
@@ -1260,7 +1280,7 @@ const renderReport = async () => {
   if (!address) return;
   // Most visits never open a report, so its layout code loads when one is first asked for.
   const { lotReportHtml } = await import('./ui/report');
-  const [line, hood] = address.label.split(',').map((part) => part.trim());
+  const [, hood] = address.label.split(',').map((part) => part.trim());
   // Outer rings of the loaded buildings, for an address set far back from its street.
   const buildings = (state.groundData?.buildings.features ?? []).flatMap((feature) =>
     ringsOf(feature.geometry).flatMap((polygon) => (polygon[0] ? [polygon[0]] : [])),
@@ -1275,7 +1295,7 @@ const renderReport = async () => {
   ui.report.innerHTML = lotReportHtml(
     report,
     {
-      address: prettyAddress(line!),
+      address: firstLine(address.label),
       // DC files every address under one "borough", the city itself, which the label already names.
       neighborhood: [hood, address.borough]
         .filter(
@@ -1907,6 +1927,34 @@ const loadAddress = async (...args: Parameters<typeof loadStreet>) => {
   }
 };
 
+/**
+ * A label's first line as people write it: "233 Broadway" for "233 BROADWAY". A corner's label
+ * is written that way already, and the address rules would undo it ("Ave Of The Americas").
+ */
+const firstLine = (label: string) => {
+  const line = label.split(',')[0]!.trim();
+  return looksLikeCorner(line) ? line : prettyAddress(line);
+};
+
+/** The corners on offer besides the one on screen. */
+const otherCorners = () =>
+  state.cornerChoices.filter((corner) => corner.lngLat.join() !== state.address?.lngLat.join());
+
+/**
+ * The corners typed text names, best first: the cities it names, then the city on the map, then
+ * New York, then the rest, and among equally good ones the nearest to the street on screen.
+ */
+const findCorners = async (text: string): Promise<FoundCorner[]> => {
+  if (!addressIndex) return [];
+  const here = inCity() ? cityMap.region() : state.region;
+  const named = REGIONS.filter((region) => region.says?.test(text));
+  const regions = [...new Set([...named, ...(here ? [here] : []), NYC, ...REGIONS])];
+  return searchCorners(addressIndex, text, regions, {
+    partial: false,
+    near: state.address?.lngLat,
+  });
+};
+
 const loadStreet = async (
   // Typed text, a point on the city map, or a row picked from the search box's suggestions,
   // whose city is already known.
@@ -1928,13 +1976,34 @@ const loadStreet = async (
   // links already point inside a city. The check's place lists load while the geocoders work.
   const typed = typeof query === 'string' && !arrival && !shared ? query : null;
   const coverageCheck = typed ? import('./ui/outsideCoverage') : null;
-  const backTo = state.address ? prettyAddress(state.address.label.split(',')[0]!) : null;
+  const backTo = state.address ? firstLine(state.address.label) : null;
 
   let address: GeocodedAddress;
   let region: Region;
+  // Every corner the search named equally well, this one included, so switching between them
+  // keeps the rest on offer.
+  let cornerChoices: FoundCorner[] = [];
+  // Whether this is a corner search: counted, never which corner.
+  const isCorner =
+    typeof query === 'string' ? looksLikeCorner(query) : !Array.isArray(query) && !!query.corner;
   try {
-    if (typeof query === 'string') ({ address, region } = await geocodeAnywhere(query, signal));
-    else if (!Array.isArray(query))
+    if (typeof query === 'string' && looksLikeCorner(query)) {
+      const corners = await findCorners(query);
+      if (signal.aborted) return;
+      const [best, ...rest] = corners;
+      // A corner goes nowhere near the house-number geocoders, which answer "9th and 35th" with
+      // 9 35th Avenue in Douglaston.
+      if (!best) throw new Error(`No corner found for "${query}"`);
+      ({ address, region } = { address: cornerAddress(best), region: best.region });
+      // Another corner named as well, such as 9 St & 35 Ave in Queens for "9th and 35th",
+      // is offered on the card instead of passed over in silence.
+      cornerChoices = [best, ...rest.filter((corner) => corner.score === best.score).slice(0, 3)];
+    } else if (typeof query === 'string')
+      ({ address, region } = await geocodeAnywhere(query, signal));
+    else if (!Array.isArray(query) && query.corner) {
+      ({ address, region } = { address: cornerAddress(query.corner), region: query.corner.region });
+      cornerChoices = query.cornerChoices ?? [];
+    } else if (!Array.isArray(query))
       ({ address, region } = await geocodeIn(query.region, query.query, signal, query.magicKey));
     else {
       region = regionAt(query) ?? NYC;
@@ -1948,8 +2017,17 @@ const loadStreet = async (
     // A city-map miss names the city it happened in (never the spot), so a run of them can be
     // traced to one city's holes, like Santa Monica inside Los Angeles's frame.
     const city = arrival ? regionAt(arrival.lngLat)?.id : undefined;
-    trackEvent('address_searched', { from, found: false, ...(city && { city }) });
-    trackEvent('address_not_found', { from, ...(city && { city }) });
+    trackEvent('address_searched', {
+      from,
+      found: false,
+      ...(city && { city }),
+      ...(isCorner && { corner: true }),
+    });
+    trackEvent('address_not_found', {
+      from,
+      ...(city && { city }),
+      ...(isCorner && { corner: true }),
+    });
     if (arrival) {
       // Zoomed in on the city map where no address is near: a park, water, a freeway, or just
       // past the city line, such as Jersey City inside New York's box. The map stays up for the
@@ -1961,7 +2039,8 @@ const loadStreet = async (
     const text = typeof query === 'string' ? query : Array.isArray(query) ? '' : query.query;
     const outside = coverageCheck && (await coverageCheck).outsideCoverage(text, null);
     if (signal.aborted) return;
-    showCoverageMiss(outside ?? { kind: 'not-found', typed: text }, backTo, from);
+    const miss = looksLikeCorner(text) ? 'no-corner' : 'not-found';
+    showCoverageMiss(outside ?? { kind: miss, typed: text }, backTo, from);
     return;
   }
 
@@ -1980,6 +2059,7 @@ const loadStreet = async (
     from: searchSource(Boolean(arrival), shared),
     found: true,
     city: region.id,
+    ...(isCorner && { corner: true }),
   });
   const frame = createFrame(address.lngLat);
   state.region = region;
@@ -2005,6 +2085,7 @@ const loadStreet = async (
     view: { kind: 'home' },
     permitsLoaded: false,
     permitsFailed: false,
+    cornerChoices,
     recordsBuiltAt: null,
     active: [],
     workZones: [],
@@ -2023,7 +2104,7 @@ const loadStreet = async (
   // the box is typing over a load they didn't ask for, like the default street on first open,
   // and keeps their text.
   if (document.activeElement !== ui.input) ui.input.value = '';
-  ui.input.placeholder = prettyAddress(address.label.split(',')[0]!);
+  ui.input.placeholder = firstLine(address.label);
   pendingPick = shared?.pick ?? null;
   cameraPlaced = false;
   writeUrl();
@@ -2086,7 +2167,7 @@ const loadStreet = async (
   // The live sources are NYC's; anywhere else the street comes from the build or not at all.
   if (region !== NYC) {
     showCoverageMiss(
-      { kind: 'no-records', address: prettyAddress(address.label.split(',')[0]!), region },
+      { kind: 'no-records', address: firstLine(address.label), region },
       null,
       searchSource(Boolean(arrival), shared),
     );
@@ -3065,10 +3146,11 @@ attachSuggestions({
       signal,
       SUGGESTION_LIMIT,
       addressIndex ?? undefined,
+      state.address?.lngLat,
     ),
   onPick: (row) => {
     // Which city, never what was picked: the address stays on the device.
-    trackEvent('suggestion_picked', { city: row.region.id });
+    trackEvent('suggestion_picked', { city: row.region.id, ...(row.corner && { corner: true }) });
     void loadAddress(row);
     ui.input.blur();
   },

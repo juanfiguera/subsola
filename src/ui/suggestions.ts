@@ -108,7 +108,9 @@ export const createSuggestionRequests = ({
 };
 
 /** "233 BROADWAY" as people write it, keeping a spelled-out "200 North Spring Street" readable. */
-const lineOf = (row: CitySuggestion) => prettyAddress(row.line.toUpperCase());
+const lineOf = (row: CitySuggestion) =>
+  // A corner's line is already written as people say it ("9th Ave & W 35th St").
+  row.corner ? row.line : prettyAddress(row.line.toUpperCase());
 
 const placeOf = (row: CitySuggestion) =>
   // New York's rows name the borough; the city itself goes without saying beside it.
@@ -205,7 +207,10 @@ export const attachSuggestions = ({
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
     setHighlight(-1);
-    status.textContent = `${next.length} suggested address${next.length === 1 ? '' : 'es'}`;
+    const corners = next.length > 0 && next.every((row) => row.corner);
+    status.textContent = corners
+      ? `${next.length} suggested corner${next.length === 1 ? '' : 's'}`
+      : `${next.length} suggested address${next.length === 1 ? '' : 'es'}`;
   };
 
   const requests = createSuggestionRequests({ ask, show });

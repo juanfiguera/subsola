@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AddressSuggestion } from './geocode';
 import { readGzipJson } from './gzipJson';
+import { cornerFileSchema, cornerFileUrl, type CornerFile } from './corners';
 
 /**
  * Subsola's own type-ahead: every street address in a city, cut into small files by the first
@@ -10,7 +11,9 @@ import { readGzipJson } from './gzipJson';
  * browser normalize and cut addresses the same way.
  */
 
-export const ADDRESS_INDEX_VERSION = 1;
+import { ADDRESS_INDEX_VERSION, keyFile } from './indexFiles';
+
+export { ADDRESS_INDEX_VERSION, keyFile };
 
 // One spelling per word, so "200 North Spring Street" finds "200 N SPRING ST". Ordinals and
 // names are left as they are.
@@ -77,9 +80,6 @@ export const KEY_LENGTH = 3;
 export const indexKey = (normalized: string): string | null =>
   normalized.length >= KEY_LENGTH ? normalized.slice(0, KEY_LENGTH) : null;
 
-/** The file's name in the bucket: spaces and hyphens spelled out, so keys are safe paths. */
-export const keyFile = (key: string) => key.replace(/ /g, '_').replace(/-/g, '~');
-
 export const addressFileUrl = (base: string, city: string, key: string) =>
   `${base}/addresses/v${ADDRESS_INDEX_VERSION}/${city}/${encodeURIComponent(keyFile(key))}.json.gz`;
 
@@ -87,6 +87,8 @@ export const addressFileUrl = (base: string, city: string, key: string) =>
 export const addressManifestSchema = z.object({
   v: z.literal(ADDRESS_INDEX_VERSION),
   cities: z.record(z.string(), z.array(z.string())),
+  /** Each city's corner files (src/sources/corners.ts), by key. */
+  corners: z.record(z.string(), z.array(z.string())).optional(),
 });
 export type AddressManifest = z.infer<typeof addressManifestSchema>;
 
@@ -221,6 +223,21 @@ export const createAddressIndex = (base: string, fetcher: typeof fetch = fetch) 
     }
     return file;
   };
+  const cornerFiles = new Map<string, Promise<CornerFile | null>>();
+  const loadCornerFile = (city: string, key: string) => {
+    const id = `${city}/${key}`;
+    let file = cornerFiles.get(id);
+    if (!file) {
+      file = getJson(cornerFileUrl(base, city, key))
+        .then((body) => cornerFileSchema.parse(body))
+        .catch(() => {
+          cornerFiles.delete(id);
+          return null;
+        });
+      cornerFiles.set(id, file);
+    }
+    return file;
+  };
   return {
     lookup: async (
       city: string,
@@ -233,6 +250,12 @@ export const createAddressIndex = (base: string, fetcher: typeof fetch = fetch) 
       if (!key || !known.includes(key)) return [];
       const file = await loadFile(city, key);
       return file ? matchAddressFile(file, typed, limit) : null;
+    },
+    /** A city's corners filed under `key` (src/sources/corners.ts), or null when it has none. */
+    corners: async (city: string, key: string): Promise<CornerFile | null> => {
+      const known = (await loadManifest())?.corners?.[city];
+      if (!known?.includes(key)) return null;
+      return loadCornerFile(city, key);
     },
   };
 };

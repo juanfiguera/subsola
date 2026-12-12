@@ -67,7 +67,7 @@ const address = z
   .min(1)
   .max(ADDRESS_MAX)
   .describe(
-    `A street address with house number, in ${cityNames('or')}. Include the city, e.g. "200 N Spring St, Los Angeles" or "33 Union Square West, Manhattan".`,
+    `A street address with house number, or a corner of two streets, in ${cityNames('or')}. Include the city, e.g. "200 N Spring St, Los Angeles", "33 Union Square West, Manhattan" or "9th Ave & W 35th St, Manhattan".`,
   );
 
 const whatsUnderInput = z.object({ address, city });

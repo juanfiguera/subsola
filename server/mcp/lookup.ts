@@ -1,3 +1,4 @@
+import { createAddressIndex, type AddressIndex } from '../../src/sources/addressIndex';
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import type { Region, RegionId } from '../../src/regions';
 import type { GeocodedAddress } from '../../src/sources/geocode';
@@ -230,6 +231,15 @@ const loadCells = async (deps: LookupDeps, cells: GridCell[], filter: CellFilter
   return { loaded, failed };
 };
 
+// One per data host, kept for the isolate's life, so the manifest and the corner files a
+// conversation asks for are fetched once.
+const cornerIndexes = new Map<string, AddressIndex>();
+const cornerIndex = (base: string) => {
+  let index = cornerIndexes.get(base);
+  if (!index) cornerIndexes.set(base, (index = createAddressIndex(base)));
+  return index;
+};
+
 /**
  * Finds the address (findAddress.ts) and loads the built cells within `reachM` of it, keeping what `filter`
  * (given the address's position) keeps. Never throws: a miss, a timeout or missing data comes
@@ -244,6 +254,7 @@ export const lookupPlace = async (
 ): Promise<Lookup> => {
   const found = await findAddress(text, {
     city,
+    corners: cornerIndex(deps.cellsUrl),
     signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     onMiss: (region) => console.info(`[subsola mcp] ${region.short} geocoder had no match`),
   });

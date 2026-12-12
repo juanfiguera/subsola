@@ -39,8 +39,8 @@ comment). In short:
 
 ### `whats_under`
 
-Input: `address` (string, up to 200 characters), a street address in one of the cities in
-`REGIONS` (`src/regions.ts`), and optionally `city`, to search only that city: a region id, or
+Input: `address` (string, up to 200 characters), a street address or a corner ("9th Ave & W
+35th St") in one of the cities in `REGIONS` (`src/regions.ts`), and optionally `city`, to search only that city: a region id, or
 the city's name, short name or a common alias ("Los Angeles", "NYC", "Brooklyn", "D.C."), in any
 case and punctuation (`server/mcp/cityInput.ts`). An unknown city is an argument error that lists
 the cities covered.
@@ -142,6 +142,11 @@ fails is passed over for the next:
   hand-kept list.
 - **`city` input**: only that city's geocoder is asked, and a named place in another city is an
   error.
+- **Corners** ("9th Ave & W 35th St", "Broadway and Canal"): found in Subsola's own corner
+  index (`src/sources/corners.ts`, see `docs/addresses.md`), never by the geocoders, which answer
+  a corner with some street address. Two streets that don't meet are a `no-corner` miss. A pair
+  that meets in more than one place, with nothing typed to say which ("9th and 35th" is in
+  Manhattan and Queens), is an `ambiguous-corner` miss that lists them.
 
 Every answer carries `requestedAddress`, `matchedAddress` and `matchDiffers`, and its text starts
 "Matched to <matched> (you asked for <requested>)." when they differ beyond formatting. A miss is

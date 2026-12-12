@@ -3,8 +3,9 @@
 The search box's suggestions for street addresses come from Subsola's own index instead of each
 city's lookup service. Typing a house number and the start of a street ("233 Broa") downloads one
 small file per city and matches it in the browser, so what's typed never leaves the page, and an
-address is found in any of the ten cities from any map. Landmarks and corners ("Times Square")
-still ask the city's lookup, and picking a suggestion still geocodes it once with the city's own
+address is found in any of the ten cities from any map. Corners ("9th Ave & W 35th St") come
+from a corner index built the same way (below). Landmarks ("Times Square") still ask the city's
+lookup, and picking a suggestion still geocodes it once with the city's own
 service, so lots, service lines and reports load exactly as before.
 
 ## How it's built
@@ -24,6 +25,36 @@ service, so lots, service lines and reports load exactly as before.
 
 Sizes from the first full build (2026-11-25): about 4.6 million addresses in 12,300 files, 15 MB
 gzipped. The largest file is about 10 KB; the median is under 1 KB.
+
+## Corners
+
+Typing two streets joined by `&`, `and`, `at`, `@`, `/` or `x` ("Broadway at Canal", "corner of
+14th St NW and U St NW") searches the corner index instead of any lookup. The cities' geocoders
+answer a corner with whatever street address sounds closest ("9th and 35th" was 9 35th Ave in
+Douglaston), so text that reads as a corner never goes to them; a corner the index doesn't have
+is a miss.
+
+- **Built** by `pnpm build-addresses` after `build-cells`, from the street centerlines in the
+  built cells, so every city that draws streets has corners (pipeline/addresses/corners.ts). A
+  corner is a point two differently named streets share, so a bridge over a street isn't one.
+  Points of one pair within 60 m are one corner (a divided avenue meets a street at up to four
+  points); a pair that meets farther apart is two corners, each with a third street there to tell
+  them apart ("Broadway & Park Row (near Ann St)"). Ramps, park paths and alleys are left out.
+- **Filed** under both streets in `data/addresses/v1/{city}/corners/{key}.json.gz`, where the key
+  is the first three characters of the street's core name: "35" for W 35 ST, "BRO" for Broadway.
+  The manifest lists them under `corners`. A failed corner build costs that night's corners,
+  never the addresses.
+- **Matched** in the browser (src/sources/corners.ts, cornerSearch.ts): one spelling for "West
+  35th Street" and "W 35 ST" (USPS short forms, ordinals as numbers, "Ninth" as 9); a direction
+  left out costs nothing and a street type left out a little. New York's renamed avenues are
+  aliases (6th Ave is Avenue of the Americas in Manhattan, 9th becomes Columbus). Equally good
+  corners come nearest the map first; on Enter the best loads and the card offers the others
+  ("Also: 9th St & 35th Ave, Queens"). A corner loads at its point with no lot, so the lot report
+  uses the nearest one.
+
+Sizes from a test on Manhattan and central DC (2026-12-12): 8,714 corners in Manhattan, 127 of
+them pairs that meet more than once. The whole index for all ten cities was estimated at about
+265,000 corners, 4 to 5 MB gzipped.
 
 ## Sources
 

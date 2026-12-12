@@ -116,6 +116,8 @@ export interface HomeInput {
   currentYear: number;
   /** The city on screen, for the credit its publishers ask for. */
   region: Pick<Region, 'id' | 'photoCredit'>;
+  /** Other corners the search named too ("9th St & 35th Ave, Queens"), to switch to. */
+  otherCorners?: string[];
 }
 
 /** A permit open on the street today, already worded for the card. */
@@ -156,6 +158,17 @@ const shortDepth = (standard: DepthStandard) =>
 
 const stat = (label: string, value: string) =>
   `<div class="stat"><dt>${label}</dt><dd>${value}</dd></div>`;
+
+/** "Also: 9th St & 35th Ave, Queens", when a corner search named more than one corner. */
+const otherCornersLine = (labels: string[]) =>
+  labels.length
+    ? `<p class="fine other-corners">Also: ${labels
+        .map(
+          (label, i) =>
+            `<button class="link" data-action="other-corner" data-index="${i}">${escapeHtml(label)}</button>`,
+        )
+        .join(', ')}</p>`
+    : '';
 
 /**
  * First visit: a short note pointing at the explainer (the ? in the top bar), in place of the
@@ -200,10 +213,11 @@ export const homeCard = ({
   since,
   currentYear,
   region,
+  otherCorners = [],
 }: HomeInput) => {
   const heading = `
     <span class="hood">${escapeHtml(neighborhood)}${beta ? betaTag(beta) : ''}</span>
-    <h1 class="card-title">${escapeHtml(title)}</h1>${beta ? betaReason(beta) : ''}${guide ? guideBlock() : ''}`;
+    <h1 class="card-title">${escapeHtml(title)}</h1>${beta ? betaReason(beta) : ''}${otherCornersLine(otherCorners)}${guide ? guideBlock() : ''}`;
 
   if (failed) {
     return `${heading}

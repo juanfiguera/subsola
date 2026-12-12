@@ -1,10 +1,16 @@
 import { NYC, REGIONS, type Region } from '../regions';
 import type { AddressIndex } from './addressIndex';
+import { cornerAddress, cornerName, searchCorners, type FoundCorner } from './cornerSearch';
+import { looksLikeCorner } from './corners';
 import type { AddressSuggestion } from './geocode';
 
 /** A row of the search box's type-ahead and the city whose lookup gave it. */
 export interface CitySuggestion extends AddressSuggestion {
   region: Region;
+  /** Set for a corner, which loads from the index alone, with no geocoder to ask. */
+  corner?: FoundCorner;
+  /** Other corners named as well, to keep on offer once this one loads. */
+  cornerChoices?: FoundCorner[];
 }
 
 /** Rows shown under the search box at most. */
@@ -98,8 +104,33 @@ export const suggestAddresses = async (
   signal?: AbortSignal,
   limit: number = SUGGESTION_LIMIT,
   index?: AddressIndex,
+  /** Where the map is looking, so equally good corners come nearest first. */
+  near?: [number, number],
 ): Promise<CitySuggestion[]> => {
   const asked = citiesToAsk(text, current);
+  // A corner ("9th Ave & 35", "Broadway at Can") comes from the index too, in every city, the
+  // chosen ones first. Nothing that looks like a corner goes to the cities' address lookups,
+  // which answer a corner with the nearest-sounding street address somewhere else.
+  if (index && looksLikeCorner(text)) {
+    const named = namedAfterComma(text);
+    const regions = named.length ? named : [...new Set([...asked, ...REGIONS])];
+    try {
+      const corners = await searchCorners(index, text, regions, { partial: true, near });
+      return corners.slice(0, limit).map((corner) => ({
+        line: cornerName(corner),
+        place: corner.place,
+        query: cornerAddress(corner).label,
+        region: corner.region,
+        corner,
+      }));
+    } catch (error) {
+      if (!signal?.aborted)
+        console.info(
+          `[subsola] corner suggestions failed: ${error instanceof Error ? error.name : 'error'}`,
+        );
+      return [];
+    }
+  }
   const street = streetPart(text);
   const indexed = index && STARTS_WITH_NUMBER.test(street);
   // Searching the index sends nothing anywhere, so a street address is looked for in every city,

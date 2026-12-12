@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { findAddress } from './findAddress';
+import { buildCornerFiles } from '../../src/sources/corners';
 import { DEN, LA, NYC, SD, SEA, type Region } from '../../src/regions';
 import type { GeocodedAddress } from '../../src/sources/geocode';
 
@@ -184,5 +185,51 @@ describe('findAddress', () => {
       ok: false,
       reason: 'timeout',
     });
+  });
+});
+
+describe('findAddress for corners', () => {
+  const files = buildCornerFiles([
+    { streets: ['9 AVE', 'W  35 ST'], place: 'Manhattan', lngLat: [-73.99582, 40.75406] },
+    { streets: ['9 ST', '35 AVE'], place: 'Queens', lngLat: [-73.93, 40.76] },
+    { streets: ['BROADWAY', 'CANAL ST'], place: 'Manhattan', lngLat: [-74.00189, 40.71941] },
+  ]);
+  const corners = {
+    corners: vi.fn(async (city: string, key: string) =>
+      city === 'nyc' ? (files.get(key) ?? null) : null,
+    ),
+  };
+  const geocoder = fake(NYC, {});
+
+  it('finds a corner in the index without asking any geocoder', async () => {
+    const found = await findAddress('Broadway and Canal St', { corners, regions: [geocoder] });
+    expect(found).toMatchObject({
+      ok: true,
+      address: { label: 'Broadway & Canal St, Manhattan', lngLat: [-74.00189, 40.71941] },
+      differs: false,
+    });
+    expect(geocoder.geocode).not.toHaveBeenCalled();
+  });
+
+  it('asks which corner when a loose pair names more than one', async () => {
+    const found = await findAddress('9th and 35th', { corners, regions: [geocoder] });
+    expect(found).toMatchObject({
+      ok: false,
+      problem: {
+        kind: 'ambiguous-corner',
+        found: expect.arrayContaining([
+          '9th Ave & W 35th St, Manhattan',
+          '9th St & 35th Ave, Queens',
+        ]),
+      },
+    });
+    const named = await findAddress('9th and 35th, Queens', { corners, regions: [geocoder] });
+    expect(named).toMatchObject({ ok: true, address: { label: '9th St & 35th Ave, Queens' } });
+  });
+
+  it("says so when the streets don't meet, rather than land on some address", async () => {
+    const found = await findAddress('Broadway & Elm St', { corners, regions: [geocoder] });
+    expect(found).toMatchObject({ ok: false, problem: { kind: 'no-corner' } });
+    expect(geocoder.geocode).not.toHaveBeenCalled();
   });
 });

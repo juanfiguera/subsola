@@ -23,6 +23,7 @@ import { buildsCity } from '../city';
 import { dataDir } from '../paths';
 import { readRows } from '../raw';
 import { ADDRESS_SOURCES } from './datasets';
+import { CORNER_CITIES, writeCornerFiles } from './corners';
 
 export const addressesDir = join(dataDir, 'addresses');
 
@@ -64,19 +65,39 @@ const fileKey = (file: string) =>
  */
 const writeManifest = async () => {
   const root = join(addressesDir, `v${ADDRESS_INDEX_VERSION}`);
-  const manifest: AddressManifest = { v: ADDRESS_INDEX_VERSION, cities: {} };
+  const manifest: AddressManifest = { v: ADDRESS_INDEX_VERSION, cities: {}, corners: {} };
+  const keysIn = async (dir: string) =>
+    existsSync(dir)
+      ? (await readdir(dir))
+          .filter((file) => file.endsWith('.json.gz'))
+          .map(fileKey)
+          .sort()
+      : [];
   if (existsSync(root))
     for (const city of (await readdir(root, { withFileTypes: true })).filter((e) =>
       e.isDirectory(),
-    ))
-      manifest.cities[city.name] = (await readdir(join(root, city.name)))
-        .filter((file) => file.endsWith('.json.gz'))
-        .map(fileKey)
-        .sort();
+    )) {
+      const keys = await keysIn(join(root, city.name));
+      if (keys.length) manifest.cities[city.name] = keys;
+      const corners = await keysIn(join(root, city.name, 'corners'));
+      if (corners.length) manifest.corners![city.name] = corners;
+    }
   await mkdir(root, { recursive: true });
   await writeFile(join(dataDir, ADDRESS_MANIFEST), gzipSync(JSON.stringify(manifest)));
 };
 
 for (const city of Object.keys(ADDRESS_SOURCES) as RegionId[])
   if (buildsCity(city)) await buildCity(city);
+// Corners come from the built cells. A failure here costs tonight's corners, never the
+// addresses: the cities keep no corner files and the search box reads corners as a miss.
+try {
+  await writeCornerFiles(join(dataDir, 'cells'), addressesDir, CORNER_CITIES.filter(buildsCity));
+} catch (error) {
+  console.warn('Corners failed tonight; the address index goes out without them', error);
+  for (const city of CORNER_CITIES)
+    await rm(join(addressesDir, `v${ADDRESS_INDEX_VERSION}`, city, 'corners'), {
+      recursive: true,
+      force: true,
+    });
+}
 await writeManifest();
