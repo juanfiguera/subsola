@@ -430,6 +430,10 @@ let cameraPlaced = false;
 // Declared before the scene, whose camera callback writes the link from its first frame.
 let urlTimer: ReturnType<typeof setTimeout> | undefined;
 
+/** Whether the street on screen is the one the map opens on, before any search of the visitor's. */
+let onStart = false;
+const START_PLACEHOLDER = 'Your address or corner';
+
 const GUIDE_KEY = 'subsola:guide-seen';
 // Storage can be blocked (private windows, strict settings); then the guide shows each visit.
 let guideSeen = (() => {
@@ -714,6 +718,8 @@ const renderCard = ({ missed = false } = {}) => {
       records: state.recordsBuiltAt ? recordsFreshness(state.recordsBuiltAt, new Date()) : null,
       // The tip says to tap a line, and none are drawn without the map.
       guide: !guideSeen && canDraw,
+      start: onStart,
+      cityCount: REGIONS.length,
       beta: state.region.beta,
       region: state.region,
       since: state.since,
@@ -1069,8 +1075,26 @@ function openPendingPick(): boolean {
   return true;
 }
 
-const copyLink = async () => {
+/** Says how the copy went: on the top bar's button, or in a card button's own label. */
+type CopyFeedback = (text: string, ms: number) => void;
+
+const onShareButton: CopyFeedback = (text, ms) => {
+  ui.share.querySelector('.share-done')!.textContent = text;
+  ui.share.dataset.copied = 'true';
+  setTimeout(() => delete ui.share.dataset.copied, ms);
+};
+
+const inLabel =
+  (button: HTMLElement): CopyFeedback =>
+  (text, ms) => {
+    const label = button.textContent;
+    button.textContent = text;
+    setTimeout(() => (button.textContent = label), ms);
+  };
+
+const copyLink = async (feedback: CopyFeedback = onShareButton, from = 'top bar') => {
   trackEvent('link_copied', {
+    from,
     city: state.region.id,
     view:
       document.querySelector<HTMLElement>('[data-preset][aria-pressed="true"]')?.dataset.preset ??
@@ -1082,7 +1106,6 @@ const copyLink = async () => {
   clearTimeout(urlTimer);
   writeUrl();
   const url = sharedUrl();
-  const done = ui.share.querySelector('.share-done')!;
   try {
     // Phones get their share sheet, which is how people send a link there.
     if (phone.matches && navigator.share) {
@@ -1090,16 +1113,12 @@ const copyLink = async () => {
       return;
     }
     await navigator.clipboard.writeText(url);
-    done.textContent = 'Link copied';
-    ui.share.dataset.copied = 'true';
-    setTimeout(() => delete ui.share.dataset.copied, 1800);
+    feedback('Link copied', 1800);
   } catch (error) {
     // Closing the share sheet rejects too; that one isn't a failure.
     if (error instanceof DOMException && error.name === 'AbortError') return;
     console.error('[subsola] copy link failed', error);
-    done.textContent = 'Copy the link from the address bar';
-    ui.share.dataset.copied = 'true';
-    setTimeout(() => delete ui.share.dataset.copied, 3000);
+    feedback('Copy the link from the address bar', 3000);
   }
 };
 ui.share.addEventListener('click', () => void copyLink());
@@ -1240,6 +1259,12 @@ ui.card.addEventListener('click', (event) => {
   if (target.dataset.action === 'about') return open({ kind: 'about' });
   if (target.dataset.action === 'feedback') return open({ kind: 'feedback' });
   if (target.dataset.action === 'guide-done') return dismissGuide();
+  if (target.dataset.action === 'share-street') return void copyLink(inLabel(target), 'card');
+  if (target.dataset.action === 'look-up') {
+    trackEvent('look_up_clicked');
+    ui.input.focus();
+    return;
+  }
   if (target.dataset.action === 'explainer') return openExplainer('card');
   if (target.dataset.action === 'open-city') return void enterCity();
   if (target.dataset.action === 'save-image') return void saveImage(target);
@@ -2055,6 +2080,7 @@ const loadStreet = async (
     }
   }
 
+  onStart = searchSource(Boolean(arrival), shared) === 'default';
   trackEvent('address_searched', {
     from: searchSource(Boolean(arrival), shared),
     found: true,
@@ -2104,7 +2130,7 @@ const loadStreet = async (
   // the box is typing over a load they didn't ask for, like the default street on first open,
   // and keeps their text.
   if (document.activeElement !== ui.input) ui.input.value = '';
-  ui.input.placeholder = firstLine(address.label);
+  ui.input.placeholder = onStart ? START_PLACEHOLDER : firstLine(address.label);
   pendingPick = shared?.pick ?? null;
   cameraPlaced = false;
   writeUrl();
