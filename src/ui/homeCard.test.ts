@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { homeCard, type HomeInput } from './cards';
+
+const input = (overrides: Partial<HomeInput> = {}): HomeInput => ({
+  title: '1 Times Square',
+  neighborhood: 'New York',
+  summaries: [],
+  loading: false,
+  failed: false,
+  hydrants: 0,
+  catchBasins: 0,
+  active: [],
+  records: null,
+  guide: false,
+  since: null,
+  currentYear: 2026,
+  region: { id: 'nyc', photoCredit: 'NYC Orthoimagery' },
+  ...overrides,
+});
+
+const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+describe('homeCard start prompt', () => {
+  it('asks for the visitor’s own street on the opening street', () => {
+    const html = homeCard(input({ start: true, cityCount: 10 }));
+    expect(textOf(html)).toContain("What's under your street?");
+    expect(textOf(html)).toContain('in the 10 cities Subsola covers');
+    expect(html).toContain('data-action="look-up"');
+    expect(html).not.toContain('data-action="explainer"');
+    // Nothing to share yet: the opening street isn't theirs.
+    expect(html).not.toContain('data-action="share-street"');
+  });
+
+  it('folds the first-visit note in, rather than showing two boxes', () => {
+    const html = homeCard(input({ start: true, cityCount: 10, guide: true }));
+    expect(textOf(html)).toContain('tap a line to see where it came from');
+    expect(html).toContain('data-action="explainer"');
+    expect(textOf(html)).not.toContain('New here?');
+  });
+
+  it('leaves a searched street with the usual first-visit note', () => {
+    const html = homeCard(input({ guide: true }));
+    expect(textOf(html)).toContain('New here?');
+    expect(html).not.toContain('data-action="look-up"');
+    expect(html).toContain('data-action="share-street"');
+  });
+});

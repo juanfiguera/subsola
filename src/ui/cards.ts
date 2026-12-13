@@ -109,6 +109,13 @@ export interface HomeInput {
   records: RecordsFreshness | null;
   /** First visit: point to the explainer before anything else. */
   guide: boolean;
+  /**
+   * The street the map opens on, not one the visitor chose: ask for theirs first, since most
+   * visits that start here never search.
+   */
+  start?: boolean;
+  /** How many cities a search covers, for the start prompt. */
+  cityCount?: number;
   /** Why the city is in beta, when it is (regions.ts). */
   beta?: string | undefined;
   /** Comparing digs from this year on; null shows the whole record. */
@@ -185,6 +192,24 @@ const guideBlock = () => `
   </section>`;
 
 /**
+ * The opening street, shown before anyone searched: asks for the visitor's own street, with the
+ * first-visit note folded in while it hasn't been read.
+ */
+const startBlock = (guide: boolean, cityCount: number) => `
+  <section class="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">What's under your street?</h2>
+    <p>Times Square is where the map starts. Search any address or street corner in the ${cityCount} cities Subsola covers.${guide ? ' Each color is a utility from public records; tap a line to see where it came from.' : ''}</p>
+    <div class="guide-actions">
+      <button class="pill pill-ink" data-action="look-up">Look up your address</button>${
+        guide
+          ? `
+      <button class="pill" data-action="explainer">What you're looking at</button>`
+          : ''
+      }
+    </div>
+  </section>`;
+
+/**
  * A city whose records are too thin to stand with the rest (regions.ts) says so beside its name:
  * the reason shows on hover, and a tap opens it under the title for touch screens.
  */
@@ -214,10 +239,12 @@ export const homeCard = ({
   currentYear,
   region,
   otherCorners = [],
+  start = false,
+  cityCount = 0,
 }: HomeInput) => {
   const heading = `
     <span class="hood">${escapeHtml(neighborhood)}${beta ? betaTag(beta) : ''}</span>
-    <h1 class="card-title">${escapeHtml(title)}</h1>${beta ? betaReason(beta) : ''}${otherCornersLine(otherCorners)}${guide ? guideBlock() : ''}`;
+    <h1 class="card-title">${escapeHtml(title)}</h1>${beta ? betaReason(beta) : ''}${otherCornersLine(otherCorners)}${start ? startBlock(guide, cityCount) : guide ? guideBlock() : ''}`;
 
   if (failed) {
     return `${heading}
@@ -261,6 +288,7 @@ export const homeCard = ({
     ${digButton}
     <button class="pill report-cta" data-action="report">View lot report</button>
     ${pipes.length ? '<button class="pill report-cta" data-action="save-image">Save image</button>' : ''}
+    ${start ? '' : '<button class="pill report-cta" data-action="share-street" aria-live="polite">Share this street</button>'}
     <a class="ai-link" href="/mcp" data-mcp-link="address card">${CHAT_ICON}Ask your AI assistant about this address</a>
     ${liveSection(active)}
     <section class="card-section">
