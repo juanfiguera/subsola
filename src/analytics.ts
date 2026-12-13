@@ -39,7 +39,8 @@ export type AnalyticsEvent =
   | 'explainer_opened'
   | 'coverage_missed'
   | 'mcp_link_clicked'
-  | 'look_up_clicked';
+  | 'look_up_clicked'
+  | 'frames_sampled';
 
 export type AnalyticsProperties = Record<string, string | number | boolean | null>;
 

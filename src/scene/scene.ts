@@ -34,6 +34,7 @@ import type {
 import { piecesOf } from './build';
 import { gridBearing } from './orientation';
 import { streetTagsNear } from './streetTags';
+import { summarizeFrames, type FrameSummary } from './frameSample';
 import {
   BLOCK_HALF_MAX_M,
   BLOCK_HALF_MIN_M,
@@ -173,6 +174,12 @@ export interface CameraReading {
 }
 
 const FLOW_FRAME_MS = 33;
+/**
+ * How long the ambient motion (flow bands, the work-zone pulse) keeps going after the last thing
+ * the visitor did. Each frame of it redraws the whole scene, and the pulse rebuilds labels too,
+ * so left running it kept phones drawing for as long as the tab stayed open.
+ */
+export const AMBIENT_MS = 15_000;
 
 // A light architectural model: pale roadbed, white massing, gray line work, or the same a few
 // steps down in dark mode (palette.ts). Pipes are the only saturated color in the scene, so they
@@ -806,8 +813,17 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
 
   const refOf = (info: PickingInfo) => (info.object as { ref?: string } | undefined)?.ref ?? null;
 
+  // A window of frame measurements (frameSample.ts), open while someone asked for one.
+  let sampling: { drawMs: number[]; gapsMs: number[]; drawStart: number } | null = null;
+
   const deck = new Deck<OrbitView>({
     parent: container,
+    onBeforeRender: () => {
+      if (sampling) sampling.drawStart = performance.now();
+    },
+    onAfterRender: () => {
+      if (sampling) sampling.drawMs.push(performance.now() - sampling.drawStart);
+    },
     // A 3x phone screen at full resolution needs drawing and picking buffers over twice the size
     // of 2x, and iPhones kill tabs that run short. Below 2x the map turns visibly soft.
     useDevicePixels: Math.min(window.devicePixelRatio || 1, 2),
@@ -828,6 +844,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       }
       refreshLabels();
       reportCamera();
+      wake();
       // Label layout depends on the camera, so redo it on the next frame.
       if (!frame) frame = requestAnimationFrame(animate);
       return grounded;
@@ -955,9 +972,13 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   let flowActive = false;
   let flowFrame = 0;
   let flowDrawnAt = 0;
+  // Until when the ambient motion runs; every touch, scroll, key or camera move pushes it on.
+  let awakeUntil = performance.now() + AMBIENT_MS;
+  const ambient = (now: number) => Boolean(state?.motion) && now < awakeUntil;
   const flowTick = (now: number) => {
     flowFrame = 0;
-    if (!flowActive || document.hidden) return;
+    // Stopped, the bands hold where they are, which still shows which way things flow.
+    if (!flowActive || document.hidden || !ambient(now)) return;
     if (now - flowDrawnAt >= FLOW_FRAME_MS) {
       flowDrawnAt = now;
       deck.redraw('flow');
@@ -965,8 +986,20 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     flowFrame = requestAnimationFrame(flowTick);
   };
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && flowActive && !flowFrame) flowFrame = requestAnimationFrame(flowTick);
+    if (!document.hidden) wake();
   });
+  /** Starts the ambient motion again, if it had stopped. */
+  const wake = () => {
+    const now = performance.now();
+    const wasAsleep = !ambient(now);
+    awakeUntil = now + AMBIENT_MS;
+    if (!wasAsleep) return;
+    if (flowActive && !flowFrame) flowFrame = requestAnimationFrame(flowTick);
+    // The pulse restarts from a compose, which also schedules its next frame.
+    if (!frame) frame = requestAnimationFrame(animate);
+  };
+  for (const type of ['pointerdown', 'wheel', 'keydown'] as const)
+    container.addEventListener(type, wake, { passive: true });
 
   /** Near level, the scene is cut to a thin slice through the view center; null otherwise. */
   const sectionFor = (view: OrbitViewState): Section | null => {
@@ -1137,7 +1170,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       (services.length > 0 ||
         links.some((link) => link.kind === 'catch-basin') ||
         pieces.some((piece) => piece.flow));
-    if (flowActive && !flowFrame) flowFrame = requestAnimationFrame(flowTick);
+    if (flowActive && !flowFrame && ambient(now)) flowFrame = requestAnimationFrame(flowTick);
     const curbValves = waterServices.filter((s) => s.curbValve);
 
     // Without loaded tiles there is no photo to fade, so the plan shows from the start.
@@ -1850,7 +1883,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
           getColor: triggers,
         },
       }),
-      ...workZoneLayers(inView.workZones, now, state.motion, palette),
+      ...workZoneLayers(inView.workZones, now, ambient(now), palette),
       state.probe && probeLayers(state.probe, probeProgress, zOf, project, palette),
       new LineLayer<{ from: Vec3; to: Vec3; run: PipeRun }>({
         id: 'dimensions',
@@ -1973,7 +2006,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
 
     const moving =
       revealing || motion.dive !== null || probeProgress < 1 || exploded !== explode.to;
-    const pulsing = state.motion && inView.workZones.length > 0;
+    const pulsing = ambient(now) && inView.workZones.length > 0;
     if (moving && !frame) frame = requestAnimationFrame(animate);
     // Active work pulses slowly, and a compose remakes labels, filters and fixtures: at every
     // frame that was gigabytes of garbage a minute, enough for an iPhone to kill the tab.
@@ -2004,6 +2037,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       motion.probeStart = performance.now();
     }
     labels = labelsFor([viewState.target[0], viewState.target[1]]);
+    wake();
     compose();
   };
 
@@ -2414,8 +2448,29 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     return deck.getCanvas();
   };
 
+  /** Measures draws and stalls for `ms`; one window at a time, so a second call gets null. */
+  const sampleFrames = (ms: number): Promise<FrameSummary | null> => {
+    if (sampling) return Promise.resolve(null);
+    const taken = { drawMs: [] as number[], gapsMs: [] as number[], drawStart: 0 };
+    sampling = taken;
+    const end = performance.now() + ms;
+    return new Promise((resolve) => {
+      let last = performance.now();
+      const tick = (now: number) => {
+        // A hidden tab gets no frames, which isn't a stall.
+        if (!document.hidden) taken.gapsMs.push(now - last);
+        last = now;
+        if (now < end) return void requestAnimationFrame(tick);
+        sampling = null;
+        resolve(summarizeFrames(taken.drawMs, taken.gapsMs));
+      };
+      requestAnimationFrame(tick);
+    });
+  };
+
   return {
     update,
+    sampleFrames,
     whenSettled,
     snapshot,
     setHydrant,
