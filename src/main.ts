@@ -145,6 +145,7 @@ import { framePicture, pictureBlob } from './ui/snapshot';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
 import { canDrawWebGL2, gpuName, isInAppBrowser } from './device';
+import { gpuClass } from './scene/frameSample';
 import {
   findPicked,
   readSharedView,
@@ -516,6 +517,27 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 type Scene = ReturnType<typeof createScene>;
+
+// Long enough to take in the dive onto the street and the first labels.
+const FRAME_SAMPLE_MS = 8000;
+let gpuKind: string | undefined;
+
+/** How drawing went on this device just after a street loaded (scene/frameSample.ts). */
+const sampleFrames = async (city: string) => {
+  const sample = await scene.sampleFrames(FRAME_SAMPLE_MS);
+  if (!sample?.draws) return;
+  gpuKind ??= gpuClass(gpuName());
+  trackEvent('frames_sampled', {
+    city,
+    draws: sample.draws,
+    draw_ms_median: sample.drawMsMedian,
+    draw_ms_p90: sample.drawMsP90,
+    stall_pct: sample.stallPct,
+    gpu: gpuKind,
+    dpr: Math.min(window.devicePixelRatio || 1, 2),
+    phone: phone.matches,
+  });
+};
 
 // deck.gl and the scene are over half the app's code. They download while the address is looked
 // up and the first cells arrive, rather than before any of that starts; until then the card
@@ -2884,6 +2906,7 @@ const loadAddressFromBuild = async (
     seconds: Math.round(performance.now() / 100) / 10,
     from,
   });
+  if (canDraw && sceneLoaded) void sampleFrames(state.region.id);
   state.permitsLoaded = true;
   markBuiltStatuses();
   renderCard();
