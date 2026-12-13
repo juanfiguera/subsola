@@ -53,6 +53,40 @@
     />
   </head>
   <body>
+    <!--
+      What the page is, in plain HTML, for whatever reads it without drawing it: crawlers, link
+      unfurlers, AI assistants fetching the page, screen readers. On screen the map and card say
+      the same, so it's visually hidden. The city links are checked against regions.ts
+      (src/pages/pages.test.ts).
+    -->
+    <section id="site-intro" class="visually-hidden" aria-labelledby="site-intro-title">
+      <h1 id="site-intro-title">Subsola: what's under the street</h1>
+      <p>
+        Subsola shows the utilities likely under any street, mapped in 3D from public records:
+        excavation permits and city utility maps. Search an address or a street corner to see the
+        water, sewer, gas, electric, telecom and steam lines in front of it, their expected depths,
+        lead service lines where the city publishes them, and street work happening now. Records are
+        rebuilt nightly. It's research, not a utility locate: call 811 before you dig.
+      </p>
+      <nav aria-label="Cities Subsola covers">
+        <ul>
+          <li><a href="/new-york-city">New York City</a></li>
+          <li><a href="/washington-dc">Washington, DC</a></li>
+          <li><a href="/san-francisco">San Francisco</a></li>
+          <li><a href="/los-angeles">Los Angeles</a></li>
+          <li><a href="/san-diego">San Diego</a></li>
+          <li><a href="/seattle">Seattle</a></li>
+          <li><a href="/denver">Denver</a></li>
+          <li><a href="/chicago">Chicago</a></li>
+          <li><a href="/dallas">Dallas</a></li>
+          <li><a href="/san-jose">San Jose</a></li>
+        </ul>
+      </nav>
+      <p>
+        <a href="/faq">Questions and answers</a>, <a href="/mcp">ask your AI assistant</a> about an
+        address, or read <a href="/about">about Subsola</a>.
+      </p>
+    </section>
     <div
       id="scene"
       class="scene"
@@ -73,10 +107,10 @@
         width="1200"
         height="630"
       />
-      <h2 id="no-3d-title">This browser can't draw the map</h2>
+      <h2 id="no-3d-title">The records, without the 3D map</h2>
       <p id="no-3d-hint">
-        The map needs WebGL 2, which is turned off or not supported here. To see it, turn on
-        hardware acceleration in your browser's settings, or open Subsola in another browser.
+        This browser can't draw the 3D map, which needs WebGL 2. For the 3D view, turn on hardware
+        acceleration in your browser's settings, or open Subsola in another browser.
       </p>
       <!-- Shown by main.ts only where the hosted block PDF is offered (VITE_BIZ, New York City). -->
       <button id="no-3d-pdf" class="pill pill-ink no-3d-pdf" type="button" hidden>
