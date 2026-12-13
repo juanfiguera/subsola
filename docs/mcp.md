@@ -125,7 +125,10 @@ City geocoders answer with their nearest guess as confidently as a real match: "
 Boston" came back from NYC GeoSearch as 190C Main St in the Bronx, and "200 N Spring St" as
 200 Spring St in Manhattan. The site shows where its map landed; an assistant can't see that, so
 `server/mcp/findAddress.ts` checks every geocoder answer before using it, and a city whose answer
-fails is passed over for the next:
+fails is passed over for the next. Every city is asked at once and the answers are weighed in
+order, so a miss everywhere comes back within the 8 s budget as a miss, not a timeout (asked one
+after another, ten misses took about 9 s); a city that runs out of time doesn't sink one that
+answered, and the cities still answering are stopped once one is taken:
 
 - **House number** (`match.ts`): the number typed must be the number found. "190" and "190C"
   count as the same building (and the answer says it matched 190C). A range like "4512-14" (how
@@ -359,7 +362,8 @@ the password in the `STATS_PASSWORD` Pages secret, compared in constant time
 sends `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`, and the page is in neither
 the sitemap nor robots.txt. It shows the last 24 hours, 7 days or 30 days (`?range=24h|7d|30d`,
 default 7d, whole UTC hours or days), with health-check rows left out: calls, tool calls, success
-(answered over tool calls), median and p95 tool-call time, calls per hour or day, and breakdowns
+(answered over tool calls), success with probes left out (a probe is a requester none of whose
+tool calls in the range got past the argument check, mostly scanners sending empty arguments), median and p95 tool-call time, calls per hour or day, and breakdowns
 by tool, city, outcome, client and method, plus missed places, most asked first. **Requesters**
 lists the top 50 anonymous callers in the range, most calls first: ID, network, country, calls,
 tool calls, success, the cities asked about (three, then "+N"), app families, first and last seen,

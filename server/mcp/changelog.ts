@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.1',
+    date: '2026-12-12',
+    changes: [
+      'An address that names no city is looked up in every city at once. One after another, an address no city has took longer than the time allowed and came back as "try again" instead of a miss that says what to fix.',
+    ],
+  },
+  {
     version: '1.8.0',
     date: '2026-12-12',
     changes: [

@@ -121,16 +121,41 @@ export const findAddress = async (
     return { ok: true, address: cornerAddress(best), region: best.region, differs: best.score > 0 };
   }
 
+  // Every city is asked at once: one after another, a miss everywhere took longer than the time
+  // allowed and came back as a timeout. Answers are still weighed in order, so an earlier city
+  // wins, and the cities still answering are stopped once one is taken.
+  const settled = new AbortController();
+  const asking = signal ? AbortSignal.any([signal, settled.signal]) : settled.signal;
+  const answers = order.map((region) =>
+    region.geocode(text, asking).then(
+      (address) => ({ address }),
+      (error: unknown) => ({ error }),
+    ),
+  );
+  try {
+    return await firstGood(text, order, answers, { onMiss, signal });
+  } finally {
+    settled.abort();
+  }
+};
+
+const firstGood = async (
+  text: string,
+  order: Region[],
+  answers: Promise<{ address: GeocodedAddress } | { error: unknown }>[],
+  { onMiss, signal }: Pick<FindOptions, 'onMiss' | 'signal'>,
+): Promise<FoundAddress> => {
   let problem: AddressProblem | null = null;
-  for (const region of order) {
-    let address: GeocodedAddress;
-    try {
-      address = await region.geocode(text, signal);
-    } catch (error) {
-      if (signal?.aborted || isAbort(error)) return { ok: false, reason: 'timeout' };
-      onMiss?.(region);
+  let timedOut = false;
+  for (const [i, region] of order.entries()) {
+    const answer = await answers[i]!;
+    if ('error' in answer) {
+      // A city that ran out of time doesn't sink the cities that answered.
+      if (signal?.aborted || isAbort(answer.error)) timedOut = true;
+      else onMiss?.(region);
       continue;
     }
+    const { address } = answer;
     // The NYC geocoder can fuzzy-match far afield; only answers inside the city count.
     if (regionAt(address.lngLat)?.id !== region.id) {
       problem ??= { kind: 'wrong-city', found: address.label, region: region.id };
@@ -149,6 +174,8 @@ export const findAddress = async (
     }
     return { ok: true, address, region, differs: match.differs };
   }
+  // A lookalike in a city that answered can't rule out the real address in one that didn't.
+  if (timedOut) return { ok: false, reason: 'timeout' };
   // Nothing found at all: a place named outside the covered cities is the likeliest reason.
   const unknown = namedPlaces(text).find((name) => !knownPlace(name));
   if (!problem && unknown) problem = { kind: 'unknown-place', place: unknown };

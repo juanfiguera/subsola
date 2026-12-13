@@ -230,6 +230,7 @@ export const statsPage = (stats: Stats, nonce: string) => {
   <div class="card tile"><dt>Calls</dt><dd>${number(stats.total)}<small>every method</small></dd></div>
   <div class="card tile"><dt>Tool calls</dt><dd>${number(stats.toolCalls)}<small>tools/call</small></dd></div>
   <div class="card tile"><dt>Success</dt><dd>${percent(stats.answered, stats.toolCalls)}<small>${number(stats.answered)} answered</small></dd></div>
+  <div class="card tile"><dt>Success, probes left out</dt><dd>${percent(stats.usable.answered, stats.usable.toolCalls)}<small>${number(stats.usable.probes)} ${stats.usable.probes === 1 ? 'probe' : 'probes'} never sent usable arguments</small></dd></div>
   <div class="card tile"><dt>Median</dt><dd>${ms(stats.p50)}<small>tool call time</small></dd></div>
   <div class="card tile"><dt>p95</dt><dd>${ms(stats.p95)}<small>tool call time</small></dd></div>
 </dl>

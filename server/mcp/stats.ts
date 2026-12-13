@@ -65,6 +65,11 @@ export interface Stats {
   total: number;
   toolCalls: number;
   answered: number;
+  /**
+   * Tool calls and answers without probes: requesters none of whose tool calls in the range got
+   * past the argument check, mostly scanners calling with empty arguments.
+   */
+  usable: { toolCalls: number; answered: number; probes: number };
   /** Of tools/call, in ms; null with no calls. */
   p50: number | null;
   p95: number | null;
@@ -114,6 +119,14 @@ const PERCENTILES = `SELECT
   MAX(CASE WHEN rn = (n * 50 + 99) / 100 THEN d END) AS p50,
   MAX(CASE WHEN rn = (n * 95 + 99) / 100 THEN d END) AS p95
 FROM (SELECT duration_ms AS d, ROW_NUMBER() OVER (ORDER BY duration_ms) AS rn, COUNT(*) OVER () AS n ${TOOL_CALLS})`;
+
+// A probe sent tool calls in the range and none had usable arguments.
+const PROBES = `SELECT requester ${TOOL_CALLS} AND requester IS NOT NULL
+  GROUP BY requester HAVING SUM(outcome NOT IN ('bad_args', 'unknown_tool')) = 0`;
+const USABLE = `SELECT COALESCE(SUM(outcome != 'unknown_tool'), 0) AS toolCalls,
+  COALESCE(SUM(outcome = 'answered'), 0) AS answered,
+  (SELECT COUNT(*) FROM (${PROBES})) AS probes
+  ${TOOL_CALLS} AND (requester IS NULL OR requester NOT IN (${PROBES}))`;
 
 const HEALTH_ROW = 'SELECT at, ok, duration_ms AS durationMs, reason, message FROM health_checks';
 
@@ -225,6 +238,7 @@ export const loadStats = async <Statement>(
     real(LIMITED_BY_NETWORK),
     real(`SELECT COUNT(DISTINCT requester) AS n ${REAL} AND outcome = 'rate_limited'`),
     real(grouped('problem', `${REAL} AND outcome = 'bad_args'`)),
+    real(USABLE),
   ];
   const results = await db.batch<Record<string, unknown>>(statements);
   const rows = <T>(i: number) => (results[i]?.results ?? []) as T[];
@@ -238,6 +252,7 @@ export const loadStats = async <Statement>(
     total: totals?.total ?? 0,
     toolCalls: totals?.toolCalls ?? 0,
     answered: totals?.answered ?? 0,
+    usable: rows<Stats['usable']>(17)[0] ?? { toolCalls: 0, answered: 0, probes: 0 },
     p50: percentiles?.p50 ?? null,
     p95: percentiles?.p95 ?? null,
     series: fillSeries(rows<{ start: number; n: number }>(2), since, now, bucket),
