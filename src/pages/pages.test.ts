@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { DEN, NYC, REGIONS, SEA, citySlug } from '../regions';
 import { CITY_FACTS, readFigures } from './cities';
 import { cityPage, cityPath } from './cityPage';
 import { jsonLdScript } from './shell';
-import { notFoundPage, robotsTxt, sitemapPaths, sitemapXml } from './siteFiles';
+import { llmsTxt, notFoundPage, robotsTxt, sitemapPaths, sitemapXml } from './siteFiles';
 import { pageFiles } from './build';
 import { faqPage } from './faq';
 import { aboutPage } from './about';
@@ -193,6 +194,7 @@ describe('site files', () => {
         'support.html',
         'robots.txt',
         'sitemap.xml',
+        'llms.txt',
       ].sort(),
     );
   });
@@ -238,5 +240,51 @@ describe('FAQ page', () => {
 
   it('lists every covered city', () => {
     for (const region of REGIONS) expect(html).toContain(region.name);
+  });
+});
+
+describe("the map page's static intro", () => {
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  const intro = /<section id="site-intro"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+
+  it('links every city page, in the order the cities are listed', () => {
+    const linked = [...intro.matchAll(/<a href="(\/[a-z-]+)">([^<]+)<\/a>/g)]
+      .map(([, path, name]) => ({ path, name }))
+      .filter(({ path }) => !['/faq', '/mcp', '/about'].includes(path!));
+    expect(linked).toEqual(
+      REGIONS.map((region) => ({ path: cityPath(region), name: region.name })),
+    );
+  });
+
+  it('comes before the map, so a reader without one meets it first', () => {
+    expect(html.indexOf('id="site-intro"')).toBeLessThan(html.indexOf('id="scene"'));
+    expect(intro).toContain('<h1');
+  });
+});
+
+describe('llms.txt', () => {
+  const text = llmsTxt();
+
+  it('starts as the format asks: a title, then a one-paragraph summary', () => {
+    expect(text.startsWith('# Subsola\n\n> ')).toBe(true);
+  });
+
+  it('names every city in the summary and links every city page', () => {
+    for (const region of REGIONS) {
+      expect(text).toContain(region.name);
+      expect(text).toContain(`(https://subsola.com${cityPath(region)})`);
+    }
+  });
+
+  it('points at the MCP server and says it is not a locate', () => {
+    expect(text).toContain('(https://subsola.com/mcp)');
+    expect(text).toContain('call 811');
+  });
+
+  it('links only pages the sitemap lists, plus the source code', () => {
+    const links = [...text.matchAll(/\]\((https:\/\/[^)]+)\)/g)].map(([, url]) => url!);
+    const known = new Set(sitemapPaths().map((path) => `https://subsola.com${path}`));
+    for (const link of links)
+      if (!link.startsWith('https://github.com/')) expect(known).toContain(link);
   });
 });
