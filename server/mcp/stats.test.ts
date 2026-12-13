@@ -81,10 +81,26 @@ describe('loadStats', () => {
     expect(stats).toMatchObject({ toolCalls: 4, answered: 1 });
   });
 
+  it('leaves probes out of the usable success rate', async () => {
+    const { db, insert } = database();
+    insert({});
+    insert({ outcome: 'no_match' });
+    // A scanner that only ever sends empty arguments.
+    for (let i = 0; i < 5; i++)
+      insert({ requester: 'bbbbbbbbbbbb', outcome: 'bad_args', problem: 'address:missing' });
+    // A person who got one wrong, then fixed it: not a probe.
+    insert({ requester: 'cccccccccccc', outcome: 'bad_args', problem: 'address:missing' });
+    insert({ requester: 'cccccccccccc' });
+    const stats = await loadStats(db, '7d', NOW);
+    expect(stats).toMatchObject({ toolCalls: 9, answered: 2 });
+    expect(stats.usable).toEqual({ toolCalls: 4, answered: 2, probes: 1 });
+  });
+
   it('is all zeros on day one', async () => {
     const { db } = database();
     const stats = await loadStats(db, '7d', NOW);
     expect(stats).toMatchObject({ total: 0, toolCalls: 0, answered: 0, p50: null, p95: null });
+    expect(stats.usable).toEqual({ toolCalls: 0, answered: 0, probes: 0 });
     expect(stats.series).toHaveLength(7);
     expect(stats.series.every((point) => point.n === 0)).toBe(true);
     expect(stats.health).toEqual({ latest: null, total: 0, passed: 0, lastFailure: null });
@@ -251,6 +267,7 @@ const sample = (overrides: Partial<Stats> = {}): Stats => ({
   total: 120,
   toolCalls: 90,
   answered: 81,
+  usable: { toolCalls: 85, answered: 81, probes: 1 },
   p50: 640,
   p95: 2100,
   series: Array.from({ length: 7 }, (_, i) => ({

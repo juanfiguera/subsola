@@ -156,7 +156,9 @@ describe('findAddress', () => {
       differs: true,
     });
     // Seattle is named, so New York's Avenue N is never asked.
-    expect(nyc.geocode).not.toHaveBeenCalledWith('4512-14 Fremont Ave N, Seattle', undefined);
+    expect(nyc.geocode.mock.calls.map(([text]) => text)).not.toContain(
+      '4512-14 Fremont Ave N, Seattle',
+    );
   });
 
   it('finds Denver addresses', async () => {
@@ -185,6 +187,73 @@ describe('findAddress', () => {
       ok: false,
       reason: 'timeout',
     });
+  });
+
+  it('asks every city at once, so misses everywhere come back as a miss in time', async () => {
+    const started: string[] = [];
+    const missAfter = (region: Region) => ({
+      ...region,
+      geocode: (_text: string, signal?: AbortSignal) => {
+        started.push(region.id);
+        return new Promise<GeocodedAddress>((_resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('no match')), 50);
+          signal?.addEventListener('abort', () => clearTimeout(timer));
+        });
+      },
+    });
+    const slowCities = [NYC, LA, SD, SEA, DEN].map(missAfter);
+    const begun = Date.now();
+    const found = await findAddress('1 Nowhere Ln', {
+      regions: slowCities,
+      signal: AbortSignal.timeout(200),
+    });
+    expect(found).toMatchObject({ ok: false, reason: 'not-found' });
+    expect(started).toEqual(['nyc', 'la', 'sd', 'sea', 'den']);
+    expect(Date.now() - begun).toBeLessThan(200);
+  });
+
+  it('still takes a city that answered when another ran out of time', async () => {
+    const hung = {
+      ...NYC,
+      geocode: async () => {
+        throw new DOMException('timed out', 'TimeoutError');
+      },
+    };
+    const denver = fake(DEN, {
+      '1437 Bannock St': {
+        label: '1437 Bannock St, Denver, CO',
+        lngLat: IN.den,
+        borough: 'DENVER',
+      },
+    });
+    expect(await findAddress('1437 Bannock St', { regions: [hung, denver] })).toMatchObject({
+      ok: true,
+      region: { id: 'den' },
+    });
+    // With no other answer, the timeout is reported rather than a miss.
+    expect(await findAddress('200 N Spring St', { regions: [hung, denver] })).toEqual({
+      ok: false,
+      reason: 'timeout',
+    });
+  });
+
+  it('stops the cities still answering once one is taken', async () => {
+    let stopped = false;
+    const later = {
+      ...LA,
+      geocode: (_text: string, signal?: AbortSignal) =>
+        new Promise<GeocodedAddress>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            stopped = true;
+            reject(new DOMException('stopped', 'AbortError'));
+          });
+        }),
+    };
+    expect(await findAddress('117 West St', { regions: [nyc, later] })).toMatchObject({
+      ok: true,
+      region: { id: 'nyc' },
+    });
+    expect(stopped).toBe(true);
   });
 });
 
