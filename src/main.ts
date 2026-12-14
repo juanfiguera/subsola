@@ -742,6 +742,7 @@ const renderCard = ({ missed = false } = {}) => {
       guide: !guideSeen && canDraw,
       start: onStart,
       cityCount: REGIONS.length,
+      pdfOffer: bizOn && state.region.id === 'nyc' && Boolean(address) && !onStart,
       beta: state.region.beta,
       region: state.region,
       since: state.since,
@@ -791,7 +792,7 @@ if (!canDraw) {
     byId('no-3d-hint').textContent =
       "This app's built-in browser can't draw the map. Tap the menu (••• or the share icon) and pick Open in browser.";
   }
-  noMapPdf.addEventListener('click', () => void openReport({ toPdf: true }));
+  noMapPdf.addEventListener('click', () => void openReport({ toPdf: true, from: 'no map' }));
 }
 
 /** The feedback form, whose code loads the first time someone opens it. */
@@ -1298,6 +1299,7 @@ ui.card.addEventListener('click', (event) => {
     return;
   }
   if (target.dataset.action === 'report') return void openReport();
+  if (target.dataset.action === 'pdf') return void openReport({ toPdf: true, from: 'card' });
   if (target.dataset.action === 'street') return backToStreet();
   if (target.dataset.action === 'other-city') {
     const city = REGIONS.find((candidate) => candidate.id === target.dataset.region);
@@ -1394,8 +1396,12 @@ function renderPdfBox(address: GeocodedAddress) {
   });
 }
 
-const openReport = async ({ toPdf = false }: { toPdf?: boolean } = {}) => {
-  trackEvent('report_opened', { city: state.region.id });
+/** `from` says which button asked for the PDF, so the funnel shows which offer works. */
+const openReport = async ({
+  toPdf = false,
+  from,
+}: { toPdf?: boolean; from?: 'card' | 'no map' } = {}) => {
+  trackEvent('report_opened', { city: state.region.id, ...(toPdf ? { to_pdf: from } : {}) });
   // The printed link should be this view, not one from half a second ago.
   clearTimeout(urlTimer);
   writeUrl();
