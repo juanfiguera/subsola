@@ -2,7 +2,7 @@ import { contactDetailsIn } from '../insights/privacy';
 import { isCompanyName } from './permits';
 
 /**
- * Privacy rules shared by the Boston and Cambridge snapshots. See docs/archive.md for what is kept
+ * Privacy rules shared by the nightly snapshots, first written for Boston and Cambridge. See docs/archive.md for what is kept
  * and why the rest is never requested.
  */
 
@@ -14,7 +14,7 @@ import { isCompanyName } from './permits';
  */
 export const PERSON_FIELD =
   /name|phone|e_?mail|contact|licen[cs]e|hoist|applicant(?!_submit_date$)|owner|person|resident|attest|on_behalf/i;
-export const COMPANY_FIELD = /(^|_)company_name$/;
+export const COMPANY_FIELD = /(^|_)(company|business)_name$/i;
 
 // Utilities, agencies and trades that turn up in Boston's and Cambridge's permits without one of
 // the generic company words isCompanyName looks for.
@@ -52,6 +52,8 @@ export const isMassachusettsCompany = (name: string) => {
 export const keepAllowed = (
   source: Record<string, unknown>,
   allowlist: readonly string[],
+  // Another city's snapshots bring their own idea of a company (San Antonio's utilities).
+  isCompany: (name: string) => boolean = isMassachusettsCompany,
 ): Record<string, unknown> => {
   const row: Record<string, unknown> = {};
   for (const field of allowlist) {
@@ -62,7 +64,7 @@ export const keepAllowed = (
       continue;
     }
     const text = value.trim();
-    if (COMPANY_FIELD.test(field) && text && !isMassachusettsCompany(text)) {
+    if (COMPANY_FIELD.test(field) && text && !isCompany(text)) {
       row[field] = null;
       row[`${field}_withheld`] = true;
     } else {

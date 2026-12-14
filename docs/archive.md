@@ -2,8 +2,8 @@
 
 Some cities only publish a rolling window of their records. Anything that drops out of the window
 before Subsola covers the city is gone, so a few sources are archived every night ahead of any
-map. Toronto's archive is merged night into night; Boston's and Cambridge's are kept as whole
-nightly snapshots. All of it sits in a private bucket and nothing in it is served.
+map. Toronto's archive is merged night into night; Boston's, Cambridge's, San Antonio's and
+Philadelphia's are kept as whole nightly snapshots. All of it sits in a private bucket and nothing in it is served.
 
 ## Toronto utility cut permits
 
@@ -102,6 +102,35 @@ Dropped:
 The addresses are where the cut is, in the public right of way, as the City publishes them; the
 City notes they are approximate.
 
+### San Antonio and Philadelphia
+
+Added on 2026-12-14, three weeks after the city survey flagged both as rolling windows, so their
+history starts then. The same script, store and rules as Boston and Cambridge; the ArcGIS paging
+the three share is in `pipeline/archive/arcgis.ts`.
+
+- **San Antonio:** [ROW Permitting](https://services.arcgis.com/g1fRTDLeMgspWrYp/arcgis/rest/services/ROW_Permitting/FeatureServer/0)
+  (Public Works), a rolling twelve months by creation date, refreshed daily. In December 2026 a
+  night was 16,929 permits, about 1.1 MB. Licence not stated. Kept: `RECORD_ID`,
+  `BUSINESS_NAME`, `STATUS`, `CREATE_DATE`, `Work_Start_Date`, `Work_End_Date`, `LOCATION`,
+  `DESCRIPTION_OF_WORK`, and the point as `lon`/`lat`. Left out: `APPLICANT`, `PHONE`, `EMAIL`,
+  and `APPLICATION_NAME`, which sometimes is the applicant's own name. `BUSINESS_NAME` goes
+  through `isSanAntonioCompany` (the generic company words plus the city's utilities and firms;
+  about 70 one-off names a night are withheld, and the literal `None` becomes null). Crews type a
+  foreman's name and cell into the description, so a description with a phone number (even one
+  glued onto a name), or words like foreman, contact, cell or call, is set to null: about a
+  quarter of them.
+  Key `snapshots/san-antonio/row-permits/YYYY-MM-DD.jsonl.gz`, sorted by `RECORD_ID`.
+- **Philadelphia:** [LaneClosure_Master](https://services.arcgis.com/fLeGjb7u4uXqeF9q/ArcGIS/rest/services/LaneClosure_Master/FeatureServer/0)
+  (Streets Department), current and future closures only, edited daily. In December 2026 a night
+  was 6,515 rows, about 0.2 MB; utility excavation is about 1,300 of them, beside non-excavation
+  utility work, water department (`PWD_CW`) work, parking and equipment. The layer names no person
+  or company, and its address is a block ("1400 block of FRANKFORD AVE"). Everything is kept but
+  the row number and line length, with the line as `paths` in WGS84. One permit covers several
+  street segments, so rows are keyed by `permitnumber` and `seg_id`. The City's data carries the
+  "City of Philadelphia License"; phila.gov's site terms bar commercial use without written
+  permission, and whether that covers open data is unconfirmed, so check before publishing.
+  Key `snapshots/philadelphia/lane-closures/YYYY-MM-DD.jsonl.gz`.
+
 ### Running it locally
 
 ```sh
@@ -192,6 +221,35 @@ Anything else is written as `null` with `<field>_withheld: true`. In November 20
 1,675 Boston values (mostly street occupancy and crane permits; the utilities and large
 contractors all pass) and 865 across Cambridge's three fields. Any other text that looks like it
 holds a phone number or email address is set to null.
+
+### San Antonio and Philadelphia
+
+Added on 2026-12-14, three weeks after the city survey flagged both as rolling windows, so their
+history starts then. The same script, store and rules as Boston and Cambridge; the ArcGIS paging
+the three share is in `pipeline/archive/arcgis.ts`.
+
+- **San Antonio:** [ROW Permitting](https://services.arcgis.com/g1fRTDLeMgspWrYp/arcgis/rest/services/ROW_Permitting/FeatureServer/0)
+  (Public Works), a rolling twelve months by creation date, refreshed daily. In December 2026 a
+  night was 16,929 permits, about 1.1 MB. Licence not stated. Kept: `RECORD_ID`,
+  `BUSINESS_NAME`, `STATUS`, `CREATE_DATE`, `Work_Start_Date`, `Work_End_Date`, `LOCATION`,
+  `DESCRIPTION_OF_WORK`, and the point as `lon`/`lat`. Left out: `APPLICANT`, `PHONE`, `EMAIL`,
+  and `APPLICATION_NAME`, which sometimes is the applicant's own name. `BUSINESS_NAME` goes
+  through `isSanAntonioCompany` (the generic company words plus the city's utilities and firms;
+  about 70 one-off names a night are withheld, and the literal `None` becomes null). Crews type a
+  foreman's name and cell into the description, so a description with a phone number (even one
+  glued onto a name), or words like foreman, contact, cell or call, is set to null: about a
+  quarter of them.
+  Key `snapshots/san-antonio/row-permits/YYYY-MM-DD.jsonl.gz`, sorted by `RECORD_ID`.
+- **Philadelphia:** [LaneClosure_Master](https://services.arcgis.com/fLeGjb7u4uXqeF9q/ArcGIS/rest/services/LaneClosure_Master/FeatureServer/0)
+  (Streets Department), current and future closures only, edited daily. In December 2026 a night
+  was 6,515 rows, about 0.2 MB; utility excavation is about 1,300 of them, beside non-excavation
+  utility work, water department (`PWD_CW`) work, parking and equipment. The layer names no person
+  or company, and its address is a block ("1400 block of FRANKFORD AVE"). Everything is kept but
+  the row number and line length, with the line as `paths` in WGS84. One permit covers several
+  street segments, so rows are keyed by `permitnumber` and `seg_id`. The City's data carries the
+  "City of Philadelphia License"; phila.gov's site terms bar commercial use without written
+  permission, and whether that covers open data is unconfirmed, so check before publishing.
+  Key `snapshots/philadelphia/lane-closures/YYYY-MM-DD.jsonl.gz`.
 
 ### Running it locally
 
