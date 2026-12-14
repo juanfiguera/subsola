@@ -7,6 +7,9 @@
  * Only a page that died on screen is reported. A hidden one going away is the browser's call, not
  * a fault the reader saw: desktop Safari can quit without pagehide and then restore the tab's
  * sessionStorage, which read as a death hours after opening.
+ *
+ * Only phones and tablets report at all. Every desktop report so far was a browser quitting or
+ * updating with the tab on screen and restoring it later (Safari, Chrome), never a memory kill.
  */
 const KEY = 'subsola:open';
 // The last few deaths, kept across visits so ?debug can show them on the phone that had them.
@@ -22,6 +25,8 @@ export interface Crash {
   path: string[];
   /** Went away while hidden: kept for ?debug, not reported. */
   hidden?: boolean;
+  /** Died on a desktop, where it's a quit and restore: kept for ?debug, not reported. */
+  desktop?: boolean;
 }
 
 interface OpenPage {
@@ -64,6 +69,9 @@ export const pastCrashes = (): Crash[] => {
 /** How far this load has got, for ?debug. */
 export const stagesSoFar = () => current.path;
 
+// iPads ask for the desktop site, so touch points tell them from a Mac where the user agent can't.
+const onDesktop = () => (navigator.maxTouchPoints ?? 0) === 0;
+
 /** Starts watching this load, and returns how the last one died if it died on screen. */
 export const watchForCrashes = (): Crash | null => {
   let crash: Crash | null = null;
@@ -81,9 +89,10 @@ export const watchForCrashes = (): Crash | null => {
         stage: dead.stage,
         path: dead.path ?? [],
         ...(dead.hidden ? { hidden: true } : {}),
+        ...(onDesktop() ? { desktop: true } : {}),
       };
       remember(death);
-      if (!dead.hidden) crash = death;
+      if (!death.hidden && !death.desktop) crash = death;
     }
     if (crash) {
       // No quotes around the stage: error reports blank out quoted text, where addresses go.
