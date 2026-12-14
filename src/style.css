@@ -2482,8 +2482,9 @@ svg {
   }
 }
 
-/* The top bar runs out of room before the panels do: the camera tabs drop their icons first. */
-@media (max-width: 1240px) {
+/* The top bar runs out of room before the panels do: the camera tabs drop their icons first.
+   Phones float the tabs on their own, where the icons fit. */
+@media (min-width: 901px) and (max-width: 1240px) and (min-height: 521px) {
   .views svg {
     display: none;
   }
