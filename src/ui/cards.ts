@@ -116,6 +116,11 @@ export interface HomeInput {
   start?: boolean;
   /** How many cities a search covers, for the start prompt. */
   cityCount?: number;
+  /**
+   * Offer the block PDF here as well as at the foot of the lot report, where few readers get to:
+   * set only where the hosted service is on and the city has lot reports (New York City).
+   */
+  pdfOffer?: boolean;
   /** Why the city is in beta, when it is (regions.ts). */
   beta?: string | undefined;
   /** Comparing digs from this year on; null shows the whole record. */
@@ -241,6 +246,7 @@ export const homeCard = ({
   otherCorners = [],
   start = false,
   cityCount = 0,
+  pdfOffer = false,
 }: HomeInput) => {
   const heading = `
     <span class="hood">${escapeHtml(neighborhood)}${beta ? betaTag(beta) : ''}</span>
@@ -287,6 +293,7 @@ export const homeCard = ({
   return `${heading}
     ${digButton}
     <button class="pill report-cta" data-action="report">View lot report</button>
+    ${pdfOffer ? '<button class="pill report-cta" data-action="pdf">Email me the block PDF</button>' : ''}
     ${pipes.length ? '<button class="pill report-cta" data-action="save-image">Save image</button>' : ''}
     ${start ? '' : '<button class="pill report-cta" data-action="share-street" aria-live="polite">Share this street</button>'}
     <a class="ai-link" href="/mcp" data-mcp-link="address card">${CHAT_ICON}Ask your AI assistant about this address</a>

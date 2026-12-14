@@ -45,3 +45,15 @@ describe('homeCard start prompt', () => {
     expect(html).toContain('data-action="share-street"');
   });
 });
+
+describe('homeCard block PDF offer', () => {
+  it('offers the block PDF next to the lot report when asked to', () => {
+    const html = homeCard(input({ pdfOffer: true }));
+    expect(html).toContain('data-action="pdf"');
+    expect(textOf(html)).toContain('Email me the block PDF');
+  });
+
+  it('leaves it out otherwise', () => {
+    expect(homeCard(input())).not.toContain('data-action="pdf"');
+  });
+});
