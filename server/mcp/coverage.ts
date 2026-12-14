@@ -25,11 +25,13 @@ export const PERMITS_SINCE: Partial<Record<RegionId, string>> = {
   sea: '1999-01-01',
   // Not yet in insights.json: Denver's real records start in 2020 (docs/regions/den.md),
   // Chicago's public way openings in 1991, Dallas's right of way permits in November 2021, and
-  // San Jose's utility permits in 2019 (a few dozen issued in 2018 came over with the folders).
+  // San Jose's utility permits in 2019 (a few dozen issued in 2018 came over with the folders),
+  // and Miami's Public Works permits were first issued in October 2018.
   den: '2020-01-01',
   chi: '1991-01-01',
   dal: '2021-11-17',
   sj: '2019-01-01',
+  mia: '2018-10-01',
 };
 
 /** "Since 1990", or null for a city with no date on file. */
@@ -127,5 +129,10 @@ export const COVERAGE: Partial<Record<RegionId, CityCoverage>> = {
       { source: 'sjStormDrains', label: 'Storm', utility: 'sewer' },
     ],
     serviceLines: 'sjServiceLines',
+  },
+  mia: {
+    permits: ['miaPermits'],
+    pipes: [{ source: 'miaStormDrains', label: 'Storm', utility: 'sewer' }],
+    serviceLines: 'miaServiceLines',
   },
 };

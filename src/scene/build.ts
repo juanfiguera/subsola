@@ -343,6 +343,8 @@ const STORM_ONLY_SOURCES = new Set<string>([
   'denStormManholes',
   'sjInlets',
   'sjStormManholes',
+  'miaInlets',
+  'miaStormManholes',
 ]);
 
 export const buildAssets = (frame: LocalFrame, assets: AssetFeature[]): ScenePoint[] =>
@@ -353,8 +355,8 @@ export const buildAssets = (frame: LocalFrame, assets: AssetFeature[]): ScenePoi
     position: frame.toLocal(asset.geometry.coordinates),
     depthFt: drawnDepthOf(asset.properties.utility),
     ...(asset.properties.drainage?.storm ? { stormSewer: true as const } : {}),
-    // San Diego, Los Angeles, Denver and San Jose keep runoff out of their sewers: an inlet drains
-    // only to a storm drain, and LA's, Denver's and San Jose's storm structures sit on storm drains.
+    // San Diego, Los Angeles, Denver, San Jose and Miami keep runoff out of their sewers: an inlet
+    // drains only to a storm drain, and the storm structures of the last four sit on storm drains.
     ...(STORM_ONLY_SOURCES.has(asset.properties.sourceKey) ? { stormOnly: true as const } : {}),
   }));
 

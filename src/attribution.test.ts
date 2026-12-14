@@ -33,6 +33,9 @@ describe('city credits', () => {
     expect(CITY_CREDITS.sj.text).toContain('City of San Jose');
     expect(CITY_CREDITS.sj.text).toContain('Creative Commons Attribution');
     expect(CITY_CREDITS.sj.text).toContain('County of Santa Clara');
+    // Miami's and the county's layers state no license; both are credited as publishers.
+    expect(CITY_CREDITS.mia.text).toContain('City of Miami');
+    expect(CITY_CREDITS.mia.text).toContain('Miami-Dade County');
   });
 
   it('cover every city, each with the OpenStreetMap credit in its one line', () => {

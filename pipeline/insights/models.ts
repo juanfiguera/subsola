@@ -19,6 +19,7 @@ const PERMIT_SOURCES: Record<City, SourceKey[]> = {
   chi: ['chiPermits'],
   dal: ['dalPermits'],
   sj: ['sjPermits', 'sjPermitPoints', 'sjPermitParcels'],
+  mia: ['miaPermits', 'miaPermitLines', 'miaPermitAreas'],
 };
 
 // The lead service line inventories leadServiceInsights counts, so the page can credit them too.
@@ -29,6 +30,7 @@ const SERVICE_SOURCES: Partial<Record<City, SourceKey>> = {
   sea: 'seaServiceLines',
   den: 'denServiceLines',
   dal: 'dalServiceLines',
+  mia: 'miaServiceLines',
 };
 
 const PIPE_SOURCES: SourceKey[] = [
@@ -46,6 +48,7 @@ const PIPE_SOURCES: SourceKey[] = [
   'denStormDrains',
   'sjSewers',
   'sjStormDrains',
+  'miaStormDrains',
 ];
 
 // Buildings' own sewers: no depth or year is recorded for any of them.

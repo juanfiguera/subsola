@@ -11,6 +11,8 @@ import { chiStreetName, isDrawnChiStreet } from '../chi/streets';
 import type { dalStreetSchema } from '../dal/datasets';
 import { dalStreetName } from '../dal/build';
 import type { sjStreetSchema } from '../sj/datasets';
+import type { miaStreetSchema } from '../mia/datasets';
+import { miaStreetName } from '../mia/build';
 import { DRAWN_LAYERS, isActive } from '../sf/build';
 import type { sfStreetSchema } from '../sf/datasets';
 import { readRows } from '../raw';
@@ -51,6 +53,7 @@ export const readStreets = async (): Promise<Streets> => {
     chi: 0,
     dal: 0,
     sj: 0,
+    mia: 0,
   };
 
   for await (const row of rowsOf<typeof streetRowSchema>('centerline'))
@@ -145,6 +148,18 @@ export const readStreets = async (): Promise<Streets> => {
     blockNames.set(`sj|${row.OBJECTID}`, clean(name, range && `(${range})`));
   }
 
+  // The county's centerline names no cross streets either; a block reads by its address range.
+  for await (const row of rowsOf<typeof miaStreetSchema>('miaStreets')) {
+    const name = miaStreetName(row);
+    if (!name) continue;
+    total.mia += miles(row.geometry.paths);
+    const numbers = [row.L_ADD_FROM, row.L_ADD_TO, row.R_ADD_FROM, row.R_ADD_TO].filter(
+      (number): number is number => number != null && number > 0,
+    );
+    const range = numbers.length ? `${Math.min(...numbers)} to ${Math.max(...numbers)}` : null;
+    blockNames.set(`mia|${row.OBJECTID}`, clean(name, range && `(${range})`));
+  }
+
   const source = (datasets: string[], filter: string) => ({ datasets, filter });
   return {
     blockNames,
@@ -189,6 +204,13 @@ export const readStreets = async (): Promise<Streets> => {
         source(
           ['sjStreets'],
           'San Jose street centerlines with a side in the city, less private streets, freeways, expressways and ramps',
+        ),
+      ),
+      mia: figure(
+        round(total.mia),
+        source(
+          ['miaStreets'],
+          'Miami-Dade County street centerlines with a side in the City of Miami, less expressways and ramps',
         ),
       ),
     },

@@ -29,6 +29,7 @@ const ALIASES: Record<RegionId, string[]> = {
   chi: ['Chicago'],
   dal: ['Dallas'],
   sj: ['San Jose', 'San José', 'San Jose CA'],
+  mia: ['Miami FL', 'City of Miami', 'Miami Florida'],
 };
 
 /** Lower case, punctuation dropped, spaces collapsed: "Washington, D.C." to "washington dc". */

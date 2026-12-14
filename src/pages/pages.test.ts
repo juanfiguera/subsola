@@ -24,6 +24,7 @@ describe('city slugs', () => {
       'chicago',
       'dallas',
       'san-jose',
+      'miami',
     ]);
   });
 

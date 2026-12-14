@@ -49,6 +49,15 @@ describe('coverage', () => {
     expect(sanJose).toContain('USA North 811');
   });
 
+  it('reads right in the matrix, Miami included', () => {
+    const html = docsPage('nonce');
+    const miami = /<tr><th scope="row">Miami<\/th>(.*?)<\/tr>/.exec(html)?.[1] ?? '';
+    expect(miami).toContain('Since 2018');
+    expect(miami).toContain('Storm');
+    expect(miami).not.toContain('Paused');
+    expect(miami).toContain('Sunshine 811');
+  });
+
   it('reads right in the matrix, Chicago included', () => {
     const html = docsPage('nonce');
     const row = (name: string) =>

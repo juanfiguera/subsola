@@ -1,8 +1,20 @@
 import type { Position } from 'geojson';
 import type { UtilityKind } from '../../src/utilities';
 
-export type City = 'nyc' | 'dc' | 'sf' | 'la' | 'sd' | 'sea' | 'den' | 'chi' | 'dal' | 'sj';
-export const CITIES: City[] = ['nyc', 'dc', 'sf', 'la', 'sd', 'sea', 'den', 'chi', 'dal', 'sj'];
+export type City = 'nyc' | 'dc' | 'sf' | 'la' | 'sd' | 'sea' | 'den' | 'chi' | 'dal' | 'sj' | 'mia';
+export const CITIES: City[] = [
+  'nyc',
+  'dc',
+  'sf',
+  'la',
+  'sd',
+  'sea',
+  'den',
+  'chi',
+  'dal',
+  'sj',
+  'mia',
+];
 
 export const CITY_NAMES: Record<City, string> = {
   nyc: 'New York City',
@@ -15,6 +27,7 @@ export const CITY_NAMES: Record<City, string> = {
   chi: 'Chicago',
   dal: 'Dallas',
   sj: 'San Jose',
+  mia: 'Miami',
 };
 
 /** Where a number came from, so every figure in insights.json can be checked. */

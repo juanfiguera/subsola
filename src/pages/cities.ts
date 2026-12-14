@@ -133,6 +133,18 @@ export const CITY_FACTS: Partial<Record<RegionId, CityFacts>> = {
     alsoDraws:
       "The map also draws manholes, inlets, street lights and signals, and streets, from the city's open data, and buildings from the County of Santa Clara.",
   },
+  mia: {
+    mapAddress: '801 Brickell Ave, Miami',
+    permits: ['miaPermits'],
+    mains: ['miaStormDrains'],
+    unmapped:
+      "Miami-Dade Water and Sewer publishes no water mains or sewers, so water and sewer lines come from permits, as do gas, electric and telecom lines. The city's permit table stopped naming the company or utility on September 1, 2026; permits since then show only where the work is.",
+    serviceLines: 'miaServiceLines',
+    serviceLineNote:
+      "WASD's inventory gives the county and customer side material for each service it lists, and lists no lead line in the city.",
+    alsoDraws:
+      "The map also draws the city's storm inlets and manholes, and streets, buildings, street lights and signals from Miami-Dade County.",
+  },
 };
 
 /**

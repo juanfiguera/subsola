@@ -32,6 +32,7 @@ const SD_REACH_M = 45;
 const DEN_REACH_M = 32;
 // Dallas Water Utilities' points sit a little deeper: half more than 27 m from the centerline,
 // three in four within 31 m (a sample of 400, 2026-11-19), with mains placed from permits too.
+// WASD's in Miami sit the same: half more than 26 m, three in four within 31 m (400, 2026-12-13).
 const DAL_REACH_M = 36;
 // Seattle maps where each service leaves the main. The main drawn there is SPU's own, from the
 // same map, so the tap sits on it; past this, that main isn't loaded or isn't a distribution main.
@@ -157,7 +158,7 @@ export const buildServices = (
         ? SD_REACH_M
         : lot.source === 'denServiceLines'
           ? DEN_REACH_M
-          : lot.source === 'dalServiceLines'
+          : lot.source === 'dalServiceLines' || lot.source === 'miaServiceLines'
             ? DAL_REACH_M
             : MAX_REACH_M;
     return (nyc ? (['water', 'sewer'] as const) : (['water'] as const)).flatMap(

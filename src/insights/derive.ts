@@ -17,13 +17,14 @@ export const CITY_LABELS: Record<CityKey, string> = {
   chi: 'Chicago',
   dal: 'Dallas',
   sj: 'San Jose',
+  mia: 'Miami',
 };
 
 /**
  * The cities whose permits name one block each. LA and San Diego file one permit per job, often
  * on a whole street, so their repeat-dig figures would measure filing, not digging.
  */
-export const BLOCK_CITIES: CityKey[] = ['nyc', 'dc', 'sf', 'sea', 'den', 'chi', 'dal', 'sj'];
+export const BLOCK_CITIES: CityKey[] = ['nyc', 'dc', 'sf', 'sea', 'den', 'chi', 'dal', 'sj', 'mia'];
 
 const numberFormat = new Intl.NumberFormat('en-US');
 
@@ -198,6 +199,7 @@ const MOST_DUG: [CityKey, number][] = [
   ['chi', 2],
   ['dal', 2],
   ['sj', 2],
+  ['mia', 2],
 ];
 
 export const mostDugBlocks = (insights: Insights): DugBlock[] =>
@@ -237,6 +239,12 @@ const SYSTEMS: { key: string; name: string; scope: string }[] = [
     scope: 'City sanitary gravity mains; the water companies publish no water mains',
   },
   { key: 'sjStormDrains', name: 'San Jose storm drains', scope: 'City storm gravity mains' },
+  {
+    key: 'miaStormDrains',
+    name: 'Miami storm drains',
+    scope:
+      'Storm pipes and exfiltration trenches the county maps in the city; WASD publishes no water mains or sewers',
+  },
   { key: 'sfSewerMains', name: 'San Francisco sewers', scope: 'Sewer mains, not side sewers' },
   {
     key: 'dcMains',
@@ -326,7 +334,7 @@ export interface LeadRow {
   summary: LeadSummary;
 }
 
-const LEAD_CITIES = ['nyc', 'dc', 'sd', 'sea', 'den', 'dal'] as const;
+const LEAD_CITIES = ['nyc', 'dc', 'sd', 'sea', 'den', 'dal', 'mia'] as const;
 
 /** A city whose inventory didn't download tonight has no rows, and is left out until it does. */
 export const leadRows = (insights: Insights): LeadRow[] =>
