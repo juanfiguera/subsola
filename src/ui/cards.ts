@@ -139,7 +139,8 @@ export interface LiveWork {
   detail: string;
 }
 
-const SHOVEL = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 6.5 3 13M8 3.5l4.5 4.5M10.2 1.8l4 4-2.4 2.4-4-4z"/></svg>`;
+// A spade, blade down: it digs.
+const SHOVEL = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 3.2 7.2 8.8M11.3 1.7l3 3M5.4 7.6l3 3-2.2 2.9c-.5.6-1.4.9-2.2.7L2 14l-.2-2c-.2-.8.1-1.7.7-2.2z"/></svg>`;
 
 const digButton = `<button class="dig-cta" data-action="probe">${SHOVEL}<span>Planning to dig? Check a location</span></button>`;
 
