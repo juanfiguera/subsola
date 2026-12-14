@@ -121,8 +121,8 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ARCHIVE_BUCKET: ${{ secrets.R2_ARCHIVE_BUCKET }}
-      # A dated copy of Boston's and Cambridge's permits each night, so history builds up before
-      # either city is on the map (docs/archive.md). It writes only to the private bucket named by
+      # A dated copy of Boston's, Cambridge's, San Antonio's and Philadelphia's permits each night,
+      # so history builds up before any of them is on the map (docs/archive.md). It writes only to the private bucket named by
       # R2_ARCHIVE_BUCKET, never the public cells bucket, and skips with a warning until that
       # secret exists. Like Toronto's, it runs after a failed map step and never fails the night.
       - run: pnpm archive-snapshots

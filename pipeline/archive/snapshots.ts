@@ -1,6 +1,6 @@
 /**
- * Keeps a dated copy of Boston's and Cambridge's permits each night in a private R2 bucket, so
- * history builds up before either city is on the map. Nothing here is served: not on the map, the
+ * Keeps a dated copy of Boston's, Cambridge's, San Antonio's and Philadelphia's permits each night
+ * in a private R2 bucket, so history builds up before any of them is on the map. Nothing here is served: not on the map, the
  * MCP server or the site. See docs/archive.md.
  *
  *   pnpm archive-snapshots                reads R2_* from .env.r2 locally, or from the environment in CI
@@ -11,6 +11,8 @@
  */
 import { BOSTON_FIELDS, BOSTON_LAYERS, fetchBostonLayer, type BostonLayer } from './boston';
 import { CAMBRIDGE_DATASET, CAMBRIDGE_FIELDS, fetchCambridge } from './cambridge';
+import { PHILADELPHIA_FIELDS, PHILADELPHIA_LAYER, fetchPhiladelphia } from './philadelphia';
+import { SAN_ANTONIO_FIELDS, SAN_ANTONIO_LAYER, fetchSanAntonio } from './sanAntonio';
 import { encodeSnapshot, snapshotKey, sortRows, withheldCounts } from './snapshotFiles';
 import { folderStore, outFolder, privateBucketStore, type Store } from './store';
 
@@ -55,6 +57,28 @@ const SOURCES: readonly Source[] = [
     fetch: fetchCambridge,
     key: (row) => String(row.id).padStart(12, '0'),
   },
+  {
+    city: 'san-antonio',
+    dataset: 'row-permits',
+    publisher: 'City of San Antonio, Public Works Department (ROW Permitting)',
+    source: SAN_ANTONIO_LAYER,
+    licence: 'Not stated on the layer; check before publishing anything built on it',
+    fields: [...SAN_ANTONIO_FIELDS, 'lon', 'lat'],
+    fetch: fetchSanAntonio,
+    key: (row) => String(row.RECORD_ID),
+  },
+  {
+    city: 'philadelphia',
+    dataset: 'lane-closures',
+    publisher: 'City of Philadelphia, Streets Department (Lane Closures)',
+    source: PHILADELPHIA_LAYER,
+    licence:
+      'City of Philadelphia open data terms; phila.gov site terms bar commercial use without permission, unconfirmed for open data',
+    fields: [...PHILADELPHIA_FIELDS, 'paths'],
+    fetch: fetchPhiladelphia,
+    // A permit closes several street segments, one row each.
+    key: (row) => `${String(row.permitnumber)}\t${String(row.seg_id)}`,
+  },
 ];
 
 const snapshotOne = async (store: Store, source: Source, today: string) => {
@@ -94,7 +118,7 @@ const snapshotOne = async (store: Store, source: Source, today: string) => {
 const chooseStore = (): Store | null => {
   const out = outFolder(process.argv);
   if (out) return folderStore(out);
-  return privateBucketStore(process.env, 'no Boston or Cambridge snapshot taken');
+  return privateBucketStore(process.env, 'no permit snapshot taken');
 };
 
 const main = async () => {

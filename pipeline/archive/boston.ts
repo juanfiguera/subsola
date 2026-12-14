@@ -1,6 +1,5 @@
-import { z } from 'zod';
+import { fetchLayer, roundDegrees } from './arcgis';
 import { keepAllowed } from './massachusetts';
-import { retrying } from './store';
 
 /**
  * Boston's street permits from the Street Access Awareness layers, the three of them together:
@@ -37,71 +36,13 @@ export const BOSTON_FIELDS = [
   'sam_full_address',
 ] as const;
 
-// The layers allow 2,000 a page.
-const PAGE_ROWS = 2_000;
-const REQUEST_TIMEOUT_MS = 120_000;
-
-const errorSchema = z.object({ error: z.object({ code: z.number(), message: z.string() }) });
-const countSchema = z.object({ count: z.number() });
-const featuresSchema = z.object({
-  features: z.array(
-    z.object({
-      attributes: z.record(z.string(), z.unknown()),
-      geometry: z.object({ x: z.number(), y: z.number() }).nullish(),
-    }),
-  ),
-  exceededTransferLimit: z.boolean().optional(),
-});
-
-/** An ArcGIS query. A busy server answers 200 with the error in the body, so that is checked. */
-const query = async <T extends z.ZodType>(
-  layer: string,
-  params: Record<string, string>,
-  schema: T,
-): Promise<z.infer<T>> => {
-  const url = `${layer}/query?${new URLSearchParams({ where: '1=1', f: 'json', ...params })}`;
-  const res = await retrying('ArcGIS query', () =>
-    fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
-  );
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const body: unknown = await res.json();
-  const failed = errorSchema.safeParse(body);
-  if (failed.success)
-    throw new Error(`${url}: ArcGIS error ${failed.data.error.code} ${failed.data.error.message}`);
-  return schema.parse(body);
-};
-
-const round = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
-
 /** Every row of one layer, cut to the allowlist. Throws unless it got exactly the rows promised. */
-export const fetchBostonLayer = async (layer: BostonLayer) => {
-  const url = BOSTON_LAYERS[layer];
-  const { count } = await query(url, { returnCountOnly: 'true' }, countSchema);
-  const rows: Record<string, unknown>[] = [];
-  for (let offset = 0; offset < count; offset += PAGE_ROWS) {
-    const page = await query(
-      url,
-      {
-        outFields: BOSTON_FIELDS.join(','),
-        orderByFields: 'ObjectId',
-        resultOffset: String(offset),
-        resultRecordCount: String(PAGE_ROWS),
-        outSR: '4326',
-      },
-      featuresSchema,
-    );
-    for (const { attributes, geometry } of page.features)
-      rows.push({
-        layer,
-        ...keepAllowed(attributes, BOSTON_FIELDS),
-        lon: geometry ? round(geometry.x) : null,
-        lat: geometry ? round(geometry.y) : null,
-      });
-    if (page.features.length === 0) break;
-  }
-  // A refresh landing mid-run shifts the offsets, which shows up as a count that doesn't match.
-  const { count: after } = await query(url, { returnCountOnly: 'true' }, countSchema);
-  if (rows.length !== count || after !== count)
-    throw new Error(`Boston ${layer}: promised ${count} rows, sent ${rows.length}, now ${after}`);
-  return rows;
-};
+export const fetchBostonLayer = async (layer: BostonLayer) =>
+  (await fetchLayer(`Boston ${layer}`, BOSTON_LAYERS[layer], BOSTON_FIELDS, 'ObjectId')).map(
+    ({ attributes, geometry }) => ({
+      layer,
+      ...keepAllowed(attributes, BOSTON_FIELDS),
+      lon: geometry?.x === undefined ? null : roundDegrees(geometry.x),
+      lat: geometry?.y === undefined ? null : roundDegrees(geometry.y),
+    }),
+  );
