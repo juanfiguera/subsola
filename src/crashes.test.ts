@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const session = new Map<string, string>();
 const local = new Map<string, string>();
 const listeners = new Map<string, () => void>();
+// A phone unless a test says otherwise: only phones and tablets report.
+const touch = { maxTouchPoints: 5 };
 const page = { visibilityState: 'visible' as DocumentVisibilityState, wasDiscarded: false };
 
 const storage = (store: Map<string, string>) => ({
@@ -18,9 +20,11 @@ beforeEach(() => {
   listeners.clear();
   page.visibilityState = 'visible';
   page.wasDiscarded = false;
+  touch.maxTouchPoints = 5;
   vi.stubGlobal('sessionStorage', storage(session));
   vi.stubGlobal('localStorage', storage(local));
   vi.stubGlobal('document', page);
+  vi.stubGlobal('navigator', touch);
   vi.stubGlobal('addEventListener', (type: string, listener: () => void) =>
     listeners.set(type, listener),
   );
@@ -48,6 +52,18 @@ describe('watchForCrashes', () => {
     const second = await nextLoad();
     expect(second.watchForCrashes()).toMatchObject({ stage: 'diving' });
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('at stage: diving'));
+  });
+
+  it('keeps a desktop load that ended on screen for ?debug but does not report it', async () => {
+    touch.maxTouchPoints = 0;
+    const first = await nextLoad();
+    first.watchForCrashes();
+    first.markStage('diving');
+
+    const second = await nextLoad();
+    expect(second.watchForCrashes()).toBeNull();
+    expect(console.error).not.toHaveBeenCalled();
+    expect(second.pastCrashes()).toMatchObject([{ stage: 'diving', desktop: true }]);
   });
 
   it('reports nothing after a normal close', async () => {
