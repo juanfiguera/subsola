@@ -31,7 +31,7 @@ export const PHILADELPHIA_FIELDS = [
 
 /** Every closure in the layer, cut to the allowlist, with its line in WGS84. */
 export const fetchPhiladelphia = async () =>
-  (await fetchLayer('Philadelphia', PHILADELPHIA_LAYER, PHILADELPHIA_FIELDS, 'objectid')).map(
+  (await fetchLayer('Philadelphia', PHILADELPHIA_LAYER, PHILADELPHIA_FIELDS)).map(
     ({ attributes, geometry }) => ({
       ...keepAllowed(attributes, PHILADELPHIA_FIELDS),
       paths:

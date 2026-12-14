@@ -7,12 +7,15 @@ import { retrying } from './store';
  * server, and a run throws rather than write a partial night.
  */
 
-// Every layer archived so far allows 2,000 a page.
-const PAGE_ROWS = 2_000;
+// Rows asked for by id in one request: short enough for a URL, well under every layer's cap.
+const IDS_PER_REQUEST = 500;
 const REQUEST_TIMEOUT_MS = 120_000;
 
 const errorSchema = z.object({ error: z.object({ code: z.number(), message: z.string() }) });
-const countSchema = z.object({ count: z.number() });
+const idsSchema = z.object({
+  objectIdFieldName: z.string(),
+  objectIds: z.array(z.number()).nullable(),
+});
 const featuresSchema = z.object({
   features: z.array(
     z.object({
@@ -35,50 +38,67 @@ const query = async <T extends z.ZodType>(
   params: Record<string, string>,
   schema: T,
 ): Promise<z.infer<T>> => {
-  const url = `${layer}/query?${new URLSearchParams({ where: '1=1', f: 'json', ...params })}`;
+  const url = `${layer}/query`;
+  // Posted: 500 ids make a URL longer than ArcGIS Online serves (it answers 404).
+  const body = new URLSearchParams({ where: '1=1', f: 'json', ...params });
   const res = await retrying('ArcGIS query', () =>
-    fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+    fetch(url, { method: 'POST', body, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
   );
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const body: unknown = await res.json();
-  const failed = errorSchema.safeParse(body);
+  const answer: unknown = await res.json();
+  const failed = errorSchema.safeParse(answer);
   if (failed.success)
     throw new Error(`${url}: ArcGIS error ${failed.data.error.code} ${failed.data.error.message}`);
-  return schema.parse(body);
+  return schema.parse(answer);
 };
 
 export const roundDegrees = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
 
+const idsOf = async (url: string) => {
+  const { objectIdFieldName, objectIds } = await query(url, { returnIdsOnly: 'true' }, idsSchema);
+  return { idField: objectIdFieldName, ids: [...(objectIds ?? [])].sort((a, b) => a - b) };
+};
+
+const sameIds = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
 /**
- * Every feature of a layer with only `fields` asked for, in WGS84, ordered by `orderBy` (its
- * object id). Throws unless it got exactly the rows the layer promised before and after.
+ * Every feature of a layer with only `fields` asked for, in WGS84. It lists the layer's ids, reads
+ * the rows by id, and lists the ids again: a night is written only when the rows are exactly the
+ * ids listed and the list didn't change meanwhile. Paging by offset can't promise that: a row
+ * removed and another added mid-run leave the count the same while the offsets shift past a row
+ * that never left. Throws otherwise, so the night is skipped rather than written short.
  */
 export const fetchLayer = async (
   label: string,
   url: string,
   fields: readonly string[],
-  orderBy: string,
 ): Promise<ArcgisFeature[]> => {
-  const { count } = await query(url, { returnCountOnly: 'true' }, countSchema);
+  const { idField, ids } = await idsOf(url);
   const features: ArcgisFeature[] = [];
-  for (let offset = 0; offset < count; offset += PAGE_ROWS) {
+  const seen = new Set<number>();
+  for (let start = 0; start < ids.length; start += IDS_PER_REQUEST) {
+    const batch = ids.slice(start, start + IDS_PER_REQUEST);
     const page = await query(
       url,
       {
-        outFields: fields.join(','),
-        orderByFields: orderBy,
-        resultOffset: String(offset),
-        resultRecordCount: String(PAGE_ROWS),
+        objectIds: batch.join(','),
+        outFields: [...new Set([idField, ...fields])].join(','),
         outSR: '4326',
       },
       featuresSchema,
     );
-    features.push(...page.features);
-    if (page.features.length === 0) break;
+    for (const feature of page.features) {
+      const id = feature.attributes[idField];
+      if (typeof id === 'number') seen.add(id);
+      features.push(feature);
+    }
   }
-  // A refresh landing mid-run shifts the offsets, which shows up as a count that doesn't match.
-  const { count: after } = await query(url, { returnCountOnly: 'true' }, countSchema);
-  if (features.length !== count || after !== count)
-    throw new Error(`${label}: promised ${count} rows, sent ${features.length}, now ${after}`);
+  const after = await idsOf(url);
+  const missing = ids.filter((id) => !seen.has(id)).length;
+  if (missing > 0 || features.length !== ids.length || !sameIds(ids, after.ids))
+    throw new Error(
+      `${label}: listed ${ids.length} ids, read ${features.length} rows (${missing} missing), ${after.ids.length} ids after`,
+    );
   return features;
 };
