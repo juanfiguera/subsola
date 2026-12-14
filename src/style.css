@@ -2929,6 +2929,22 @@ svg {
   background: var(--hover);
 }
 
+/* The city map's other cities: names only, since the heading already says where they go. */
+.city-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.city-pill {
+  padding: 6px 12px;
+  background: var(--panel-2);
+}
+
+.city-pill:hover {
+  background: var(--hover);
+}
+
 /* Quiet on purpose: a text link under the report, for people who'd rather ask an assistant. */
 .ai-link {
   display: inline-flex;

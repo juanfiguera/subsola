@@ -982,7 +982,16 @@ export const cityCard = (
     <p class="hero-line">Zoom in on any street to see what's under it.</p>`
     }
     ${current ? `<button class="pill report-cta" data-action="street">Back to ${escapeHtml(current)}</button>` : ''}
-    ${others.map((other) => `<button class="pill" data-action="other-city" data-region="${other.id}">Go to ${escapeHtml(other.name)}</button>`).join('')}
+    ${
+      others.length
+        ? `<section class="card-section"><h2>Other cities</h2><div class="city-list">${others
+            .map(
+              (other) =>
+                `<button class="pill city-pill" data-action="other-city" data-region="${other.id}">${escapeHtml(other.name)}</button>`,
+            )
+            .join('')}</div></section>`
+        : ''
+    }
     <p class="fine">Map from ${sourceLink('OpenFreeMap', 'https://openfreemap.org/')}, built on OpenStreetMap.</p>`;
 };
 
