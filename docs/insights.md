@@ -25,20 +25,23 @@ The nightly also attaches `data/insights.json` to the run's `stats` artifact.
 
 - `permits.<city>.reopening`: repeat digs within 1 and 3 years, median days between digs, digs
   within 90 days of another utility, and the most-visited blocks. Only NYC, DC, SF, Seattle,
-  Denver, Chicago, Dallas and San Jose are charted; LA and San Diego file one permit per job, often for a whole street.
+  Denver, Chicago, Dallas, San Jose and Miami are charted; LA and San Diego file one permit per job, often for a whole street.
 - `permits.nyc.topHolders` and `streetOpenings`: New York's largest permit holders. The page
   combines a company's old names (KeySpan and Brooklyn Union Gas into National Grid) and leaves out
   the group of names that may be a person's.
 - `pipes.<source>`: miles, median install year and material shares for LA sewers, San Diego water
-  and sewers, Seattle water and sewers, Denver and San Jose sanitary sewers and storm drains, SF sewers and
+  and sewers, Seattle water and sewers, Denver and San Jose sanitary sewers and storm drains, Miami
+  storm drains, SF sewers and
   DC's 16 in and larger water mains.
 - `leadServiceLines.<city>.summary`: one shape per city (`unit`, `total`, `lead`, `galvanized`,
   `unknown` and their shares) from `pipeline/insights/lead.ts`. DC's galvanized is null, since DC
   Water files galvanized pipe under lead, as does Denver Water; Denver's, Chicago's, Dallas's and
-  San Jose's figures are optional in the schema, so a file from before any of them joined still
+  San Jose's and Miami's figures are optional in the schema, so a file from before any of them
+  joined still
   loads. San Jose Water's inventory is paused, so San Jose has permit and pipe figures only.
   Chicago publishes no pipes and no inventory, so it has permit figures only; Dallas publishes no
-  pipes, so it has permit and lead line figures. A city whose inventory didn't download has a total of 0
+  pipes, so it has permit and lead line figures; Miami has permit, storm drain and lead line
+  figures. A city whose inventory didn't download has a total of 0
   and is left off the chart.
 - `models.licenses`: the name, publisher, license and link of each dataset, for the sources list.
 - `cellsBuiltAt`: the "Figures as of" date.

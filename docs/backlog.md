@@ -29,6 +29,7 @@ Ideas not yet scheduled, newest first.
 
 ## Done
 
+- **Eleventh city: Miami** (done 2026-12-13). See [regions/mia.md](regions/mia.md).
 - **Tenth city: San Jose** (done 2026-11-22). See [regions/sj.md](regions/sj.md).
 - **Ninth city: Dallas** (done 2026-11-19). See [regions/dal.md](regions/dal.md).
 - **Seventh and eighth cities: Denver, then Chicago** (done 2026-11-11). See

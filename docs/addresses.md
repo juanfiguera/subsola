@@ -3,7 +3,7 @@
 The search box's suggestions for street addresses come from Subsola's own index instead of each
 city's lookup service. Typing a house number and the start of a street ("233 Broa") downloads one
 small file per city and matches it in the browser, so what's typed never leaves the page, and an
-address is found in any of the ten cities from any map. Corners ("9th Ave & W 35th St") come
+address is found in any of the eleven cities from any map. Corners ("9th Ave & W 35th St") come
 from a corner index built the same way (below). Landmarks ("Times Square") still ask the city's
 lookup, and picking a suggestion still geocodes it once with the city's own
 service, so lots, service lines and reports load exactly as before.
@@ -70,9 +70,10 @@ them pairs that meet more than once. The whole index for all ten cities was esti
 | Chicago       | Cook County Address Points `78yw-iddh`                                      | `geocode_muni='CHICAGO'`                       | Public domain.                                                                                                                                                                                                           |
 | Dallas        | `AddressPoints/FeatureServer/0`                                             | none                                           | No license stated, credited to the city as published.                                                                                                                                                                    |
 | San Jose      | `OPN/OPN_OpenDataService/MapServer/36`                                      | `Status='Active'`                              | CC BY.                                                                                                                                                                                                                   |
+| Miami         | Miami-Dade County `GeoAddress_gdb/FeatureServer/0`                          | `MUNIC_NAME='MIAMI'`                           | No license stated; the county's "as is" disclaimer. The folio, property and address ids are never read.                                                                                                                  |
 
-For the four cities whose geocoder already queries address points (Chicago, Dallas, Denver and
-San Jose), the build reuses that geocoder's suggestion parser, so the index spells an address
+For the five cities whose geocoder already queries address points (Chicago, Dallas, Denver, San
+Jose and Miami), the build reuses that geocoder's suggestion parser, so the index spells an address
 exactly the way the lookup reads it back. The other six build the street from their own fields:
 New York from its full street name, and the five locator cities from the parts their locators
 use.

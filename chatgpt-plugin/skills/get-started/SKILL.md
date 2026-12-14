@@ -6,7 +6,7 @@ description: How to look up what public records say is under a street address wi
 # Using Subsola
 
 Subsola answers from public records for street addresses in New York City, Washington, DC, San
-Francisco, Los Angeles, San Diego, Seattle, Denver, Chicago, Dallas and San Jose.
+Francisco, Los Angeles, San Diego, Seattle, Denver, Chicago, Dallas, San Jose and Miami.
 
 - Use `whats_under` when someone asks what is under the street at an address: which utilities,
   how deep, whether the water service line is lead, or what a planned dig might meet.

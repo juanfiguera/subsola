@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/juanfiguera/subsola/actions/workflows/deploy.yml"><img alt="deploy status" src="https://img.shields.io/github/actions/workflow/status/juanfiguera/subsola/deploy.yml?branch=main&style=flat-square&label=deploy&labelColor=1b2230&color=e6e9ef"></a>
   <a href="LICENSE"><img alt="license AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-e6e9ef?style=flat-square&labelColor=1b2230"></a>
-  <a href="#try-it-in-your-browser"><img alt="10 US cities" src="https://img.shields.io/badge/cities-10_US-e6e9ef?style=flat-square&labelColor=1b2230"></a>
+  <a href="#try-it-in-your-browser"><img alt="11 US cities" src="https://img.shields.io/badge/cities-11_US-e6e9ef?style=flat-square&labelColor=1b2230"></a>
   <a href="#ask-your-ai-assistant"><img alt="MCP server" src="https://img.shields.io/badge/MCP-subsola.com%2Fmcp-e6e9ef?style=flat-square&labelColor=1b2230"></a>
   <a href="#run-your-own-copy"><img alt="self-host with Docker" src="https://img.shields.io/badge/self--host-docker_compose_up-e6e9ef?style=flat-square&labelColor=1b2230"></a>
 </p>
@@ -27,8 +27,8 @@
 Hi, and welcome. Subsola gathers what cities and utilities already publish (excavation permits,
 pipe maps, lead service line inventories, hydrants and catch basins) and turns it into a 3D
 street with each utility on record drawn at its expected depth. Pick an address in New York City,
-Washington DC, San Francisco, Los Angeles, San Diego, Seattle, Denver, Chicago, Dallas or San
-Jose, and in a few seconds you'll know which lines run out front, who has dug there and when, and,
+Washington DC, San Francisco, Los Angeles, San Diego, Seattle, Denver, Chicago, Dallas, San Jose
+or Miami, and in a few seconds you'll know which lines run out front, who has dug there and when, and,
 where the city publishes it, whether the water line to the building is lead.
 
 It's for anyone about to dig or build: engineers doing site research, contractors scoping and
@@ -61,6 +61,7 @@ straight to one of these:
 | Chicago        | [233 S Wacker Dr](https://subsola.com/?q=233%20S%20Wacker%20Dr%2C%20Chicago%2C%20IL)                                   | Street opening permits since 2012 (beta)            |
 | Dallas         | [1500 Marilla St](https://subsola.com/?q=1500%20Marilla%20St%2C%20Dallas%2C%20TX)                                      | Right of way permits and lead line records (beta)   |
 | San Jose       | [1109 Lincoln Ave](https://subsola.com/?q=1109%20Lincoln%20Ave%2C%20San%20Jose%2C%20CA)                                | Sewers and storm drains at measured depths (beta)   |
+| Miami          | [801 Brickell Ave](https://subsola.com/?q=801%20Brickell%20Ave%2C%20Miami%2C%20FL)                                     | Public Works permits and storm drains (beta)        |
 
 A few things to try once you're there: drag to move and right-drag to tilt, tap any line for
 where it came from, press **Check a location** and tap where you plan to dig to see what may be in the way, and open the **lot
@@ -122,7 +123,7 @@ What's happening behind the scenes:
 - **`web`** serves the map, the MCP server and those files, on the same Cloudflare runtime that
   runs subsola.com.
 
-**Want a different city?** Set `CITY` to `nyc`, `dc`, `sf`, `la`, `sd`, `sea`, `den`, `chi`, `dal` or `sj`:
+**Want a different city?** Set `CITY` to `nyc`, `dc`, `sf`, `la`, `sd`, `sea`, `den`, `chi`, `dal`, `sj` or `mia`:
 
 ```bash
 CITY=sf docker compose up
@@ -207,7 +208,7 @@ How much to trust each line:
   every answer.
 - **Positions are approximate unless an owner publishes them.** San Francisco's and Los Angeles's
   sewers, Seattle's water, sewer and electric, San Diego's sewer and water, and Denver's and
-  San Jose's sewers follow the owners' maps. Everywhere else, a line means permits show that utility on that block,
+  San Jose's sewers, and Miami's storm drains, follow the owners' maps. Everywhere else, a line means permits show that utility on that block,
   and it's drawn at a standard spot in the street.
 - **Depths are code minimums unless measured.** They come from installation standards, drawn at
   the shallowest depth a digger could meet the line. Electric, telecom and steam owners publish no
@@ -250,6 +251,7 @@ Subsola stands on public records. These are the publishers, and the credit each 
 | Chicago        | City of Chicago data portal (CDOT permits), Cook County address points                                       | Chicago's disclaimer, word for word                                                                    |
 | Dallas         | City of Dallas GIS (ROW permits, DWU service lines, address points), Dallas Open Data (streets), FEMA        | None stated; Subsola credits the City of Dallas, and FEMA's buildings under CC BY 4.0                  |
 | San Jose       | City of San Jose open data (sewers, storm drains, streets, assets), Public Works permits, Santa Clara County | City of San Jose open data, Creative Commons Attribution; Subsola credits the city and the county      |
+| Miami          | City of Miami GIS (Public Works permits, storm structures), Miami-Dade County (streets, storm lines, WASD)   | None stated; Subsola credits the City of Miami and Miami-Dade County                                   |
 
 The app shows these credits for you, on every city's card, in lot reports and in MCP answers.
 They're all on [subsola.com/credits](https://subsola.com/credits) and in `src/attribution.ts`.
@@ -291,6 +293,8 @@ allow charging for access.
 | San Jose       | Public Works utility permits (geo.sanjoseca.gov); not in the city's catalog, no license or terms stated              | Not stated                                                                                       | Not stated                                                                                                                                     | Not required; Subsola credits the City of San Jose                                                                                                                    |
 | San Jose       | County of Santa Clara building footprints (lidar); provided as is, no use limitations stated                         | Not stated; nothing bars it                                                                      | Not stated                                                                                                                                     | Courtesy: County of Santa Clara (and the USGS, for the lidar)                                                                                                         |
 | San Jose       | San Jose Water service line inventory (sjwater.com terms of use)                                                     | **No**: "not to reproduce, modify... distribute... republish" without SJW's authorization        | **No**                                                                                                                                         | None                                                                                                                                                                  |
+| Miami          | City of Miami GIS map services (Public Works permits, stormwater inlets and manholes); "© City of Miami", no license | Not stated; nothing found bars it                                                                | Not stated                                                                                                                                     | Not required; Subsola credits the City of Miami                                                                                                                       |
+| Miami          | Miami-Dade County ArcGIS Online (streets, buildings, storm lines, lights, signals, addresses, WASD service lines)    | Not stated; the county's disclaimer gives the data "as is" and bans no reuse                     | Not stated                                                                                                                                     | Not required; Subsola credits Miami-Dade County and repeats that the data is approximate                                                                              |
 | All            | OpenStreetMap, ODbL 1.0                                                                                              | Yes, share-alike                                                                                 | Yes, but OSM-derived data must stay free to download                                                                                           | **Required**: "© OpenStreetMap contributors" linked to openstreetmap.org/copyright, in the map and inside the cell files                                              |
 | All            | OpenFreeMap basemap (OpenMapTiles schema, CC BY 4.0)                                                                 | Yes                                                                                              | Yes                                                                                                                                            | **Required**: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" (MapLibre shows it from the tiles)                                                                 |
 | Some cities    | USGS NAIP imagery                                                                                                    | Yes, public domain                                                                               | Yes                                                                                                                                            | Courtesy: "U.S. Geological Survey"                                                                                                                                    |
