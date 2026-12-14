@@ -49,7 +49,7 @@ export const withoutCrewContact = (text: unknown) =>
 
 /** Every permit in the layer, cut to the allowlist. */
 export const fetchSanAntonio = async () =>
-  (await fetchLayer('San Antonio', SAN_ANTONIO_LAYER, SAN_ANTONIO_FIELDS, 'OBJECTID')).map(
+  (await fetchLayer('San Antonio', SAN_ANTONIO_LAYER, SAN_ANTONIO_FIELDS)).map(
     ({ attributes, geometry }) => {
       // The layer writes a missing business as the word None.
       const business = attributes.BUSINESS_NAME === 'None' ? null : attributes.BUSINESS_NAME;

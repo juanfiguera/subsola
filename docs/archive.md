@@ -183,8 +183,13 @@ Each file is the full pull, gzipped JSON Lines, one permit a line, sorted (Bosto
 diff line by line. Nothing is merged or removed; history is rebuilt later from the stack of
 nights. In November 2026 a night was about 1.1 MB for Boston (29,660 permits) and 0.7 MB for
 Cambridge (9,433), about 650 MB a year together. Dates are UTC days. A run stops for that city
-without writing if the row count changes between the first and last page, the rows don't add up
-to the count, or the source sends none.
+without writing, and the last night written stands, if the source sends none, or (Cambridge) the
+row count changes between the first and last page or the rows don't add up to it. The ArcGIS
+sources (Boston, San Antonio, Philadelphia) are read by id, not by offset: the layer's ids are
+listed, the rows are read 500 ids at a time, and the ids are listed again. The night is written
+only when every listed id came back and the list didn't change (`pipeline/archive/arcgis.ts`).
+Counting alone missed a row removed and another added mid-run: the count held while the offsets
+shifted past a row that never left.
 
 ### Fields
 

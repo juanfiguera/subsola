@@ -38,7 +38,7 @@ export const BOSTON_FIELDS = [
 
 /** Every row of one layer, cut to the allowlist. Throws unless it got exactly the rows promised. */
 export const fetchBostonLayer = async (layer: BostonLayer) =>
-  (await fetchLayer(`Boston ${layer}`, BOSTON_LAYERS[layer], BOSTON_FIELDS, 'ObjectId')).map(
+  (await fetchLayer(`Boston ${layer}`, BOSTON_LAYERS[layer], BOSTON_FIELDS)).map(
     ({ attributes, geometry }) => ({
       layer,
       ...keepAllowed(attributes, BOSTON_FIELDS),
