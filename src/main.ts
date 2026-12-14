@@ -1102,12 +1102,16 @@ const onShareButton: CopyFeedback = (text, ms) => {
   setTimeout(() => delete ui.share.dataset.copied, ms);
 };
 
+/** Where a card action's words are, beside its icon; the button itself if it has no icon. */
+const labelOf = (button: HTMLElement) => button.querySelector<HTMLElement>('.cta-label') ?? button;
+
 const inLabel =
   (button: HTMLElement): CopyFeedback =>
   (text, ms) => {
-    const label = button.textContent;
-    button.textContent = text;
-    setTimeout(() => (button.textContent = label), ms);
+    const words = labelOf(button);
+    const label = words.textContent;
+    words.textContent = text;
+    setTimeout(() => (words.textContent = label), ms);
   };
 
 const copyLink = async (feedback: CopyFeedback = onShareButton, from = 'top bar') => {
@@ -1154,7 +1158,7 @@ const saveImage = async (button: HTMLElement) => {
   if (!address || !sceneLoaded || button.getAttribute('aria-busy') === 'true') return;
   const street = address.label.split(',')[0]!;
   // Kept from the first tap, so the button reads the same once it's done.
-  const label = (button.dataset.label ??= button.textContent ?? '');
+  const label = (button.dataset.label ??= labelOf(button).textContent ?? '');
   const share = phone.matches && typeof navigator.canShare === 'function';
   try {
     let file = pendingImage;
@@ -1198,16 +1202,16 @@ const saveImage = async (button: HTMLElement) => {
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
       trackEvent('image_saved', { city: state.region.id, how: 'download' });
     }
-    button.textContent = label;
+    labelOf(button).textContent = label;
   } catch (error) {
     // Closing the share sheet rejects too; that one isn't a failure.
     if (error instanceof DOMException && error.name === 'AbortError') {
-      button.textContent = label;
+      labelOf(button).textContent = label;
     } else if (error instanceof DOMException && error.name === 'NotAllowedError') {
-      button.textContent = 'Image ready. Tap to share';
+      labelOf(button).textContent = 'Image ready. Tap to share';
     } else {
       console.error('[subsola] save image failed', error);
-      button.textContent = "Couldn't make the image. Try again";
+      labelOf(button).textContent = "Couldn't make the image. Try again";
     }
   } finally {
     button.removeAttribute('aria-busy');

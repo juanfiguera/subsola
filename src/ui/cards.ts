@@ -139,6 +139,20 @@ export interface LiveWork {
   detail: string;
 }
 
+const icon = (paths: string) =>
+  `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${paths}"/></svg>`;
+const REPORT_ICON = icon('M4 1.8h5.5L12.5 5v9.2H4zM9.5 1.8V5h3M6 8.2h4.5M6 10.8h4.5');
+const ENVELOPE_ICON = icon('M2 3.8h12v8.7H2zM2.3 4.3 8 8.6l5.7-4.3');
+const DOWNLOAD_ICON = icon('M8 2v8M4.8 6.9 8 10.1l3.2-3.2M2.5 13.5h11');
+// The same link as the top bar's Copy link, since both copy the street's link.
+const LINK_ICON = icon(
+  'M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.9-.9',
+);
+
+/** One of the address card's actions. The words sit in their own span so feedback can swap them. */
+const cardAction = (action: string, svg: string, label: string, extra = '') =>
+  `<button class="pill report-cta" data-action="${action}"${extra}>${svg}<span class="cta-label">${label}</span></button>`;
+
 // A spade, blade down: it digs.
 const SHOVEL = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 3.2 7.2 8.8M11.3 1.7l3 3M5.4 7.6l3 3-2.2 2.9c-.5.6-1.4.9-2.2.7L2 14l-.2-2c-.2-.8.1-1.7.7-2.2z"/></svg>`;
 
@@ -293,10 +307,10 @@ export const homeCard = ({
 
   return `${heading}
     ${digButton}
-    <button class="pill report-cta" data-action="report">View lot report</button>
-    ${pdfOffer ? '<button class="pill report-cta" data-action="pdf">Email me the block PDF</button>' : ''}
-    ${pipes.length ? '<button class="pill report-cta" data-action="save-image">Save image</button>' : ''}
-    ${start ? '' : '<button class="pill report-cta" data-action="share-street" aria-live="polite">Share this street</button>'}
+    ${cardAction('report', REPORT_ICON, 'View lot report')}
+    ${pdfOffer ? cardAction('pdf', ENVELOPE_ICON, 'Email me the block PDF') : ''}
+    ${pipes.length ? cardAction('save-image', DOWNLOAD_ICON, 'Save image') : ''}
+    ${start ? '' : cardAction('share-street', LINK_ICON, 'Share this street', ' aria-live="polite"')}
     <a class="ai-link" href="/mcp" data-mcp-link="address card">${CHAT_ICON}Ask your AI assistant about this address</a>
     ${liveSection(active)}
     <section class="card-section">
