@@ -53,7 +53,7 @@ Answers what the lot report says for that address:
 - how each line was placed (the utility's own surveyed map, excavation permits, or inferred from
   the rest of the street) and the confidence label the map shows for it;
 - the water service line's lead status where the utility publishes it by lot and allows reuse
-  (NYC DEP, Seattle Public Utilities, Dallas Water Utilities; DC, San Diego, Denver and San Jose
+  (NYC DEP, Seattle Public Utilities, Dallas Water Utilities, Miami-Dade WASD; DC, San Diego, Denver and San Jose
   are held back for their terms, see `PAUSED_SOURCES`), and what is known about the house sewer;
 - digging permitted today on the block, the newest permits out front (each with its street and
   its distance from the address, measured as `recent_digs` does), the latest crew location note
@@ -461,12 +461,12 @@ What each portal step takes:
 3. **Listing**:
    - Name: `Subsola`
    - One-liner (200 max): `What public records say is under city streets: utility lines and
-their expected depths, lead service lines, and recent excavation permits, in 10 US cities.`
+their expected depths, lead service lines, and recent excavation permits, in 11 US cities.`
    - Description (2,000 max):
 
      > Subsola reads city and utility public records to answer what is likely under the street at
      > an address in New York City, Washington DC, San Francisco, Los Angeles, San Diego, Seattle,
-     > Denver, Chicago, Dallas and San Jose.
+     > Denver, Chicago, Dallas, San Jose and Miami.
      >
      > Ask about an address and Subsola returns each utility likely in the street in front (water,
      > sewer, storm drain, gas, electric, telecom, steam), how far it runs from the lot line, its
