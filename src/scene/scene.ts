@@ -111,7 +111,7 @@ import { scenePalette, type ScenePalette } from './palette';
 setLoaderOptions({ core: { worker: false } });
 
 export type Ground = 'plan' | 'photo';
-export type Preset = 'above' | 'angled' | 'underground' | 'exploded';
+export type Preset = 'above' | 'angled' | 'exploded';
 export type { ProbeView, WorkZone };
 
 export interface SceneState {
@@ -376,7 +376,6 @@ const PRESETS: Record<Preset, Partial<OrbitViewState>> = {
   // street. Just above LOW_TILT_START, so the roadbed stays light.
   angled: { rotationX: EXPLODED_TILT, zoom: 2.7 },
   // Just under the street, looking up and along the pipes.
-  underground: { rotationX: -18, zoom: 3.5 },
   exploded: { rotationX: EXPLODED_TILT, zoom: 1.5 },
 };
 
@@ -395,13 +394,18 @@ const presetFor = (preset: Preset, width: number): Partial<OrbitViewState> =>
         ? { ...PRESETS.exploded, zoom: NARROW_EXPLODED_ZOOM }
         : PRESETS[preset];
 
+/** The dig check's side view: just under street level, so buildings sit above the shaft. */
+const DIG_TILT = -6;
+
 const INITIAL_VIEW: OrbitViewState = {
   target: [0, 0, 0],
   zoom: 1.6,
   rotationX: 90,
   // North up until a search turns it to the street grid.
   rotationOrbit: 0,
-  minRotationX: -80,
+  // Level with the street, or just under it for the dig check's side view. Further under, the
+  // view mirrors east and west and the deepest pipe comes nearest, which read as confusing.
+  minRotationX: DIG_TILT,
   maxRotationX: 90,
   minZoom: 0.5,
   // About 500 px per meter: close enough to make out a service line's curb valve and box.
@@ -2315,7 +2319,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       ? poseView(options.to)
       : {
           target: [target[0], target[1], 0],
-          ...viewFor(options.preset ?? 'underground'),
+          ...viewFor(options.preset ?? 'angled'),
         };
     if (!options.motion) {
       motion.revealPending = false;
@@ -2359,7 +2363,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
    * above ground (buildings) higher on screen than everything below it, so nothing hides the shaft.
    */
   const lookAtDig = (point: Vec2) =>
-    transitionTo({ target: [point[0], point[1], 0], rotationX: -6, zoom: 4.4 }, 900);
+    transitionTo({ target: [point[0], point[1], 0], rotationX: DIG_TILT, zoom: 4.4 }, 900);
 
   /** The point the camera orbits, at street level. */
   /** How long until the dive lands, in ms; 0 when there's no dive under way. */

@@ -77,16 +77,18 @@ buttons on the right open the city map and the layer list, turn north up and swi
 aerial photo; the camera tabs float above the sheet.
 
 Drag to move around, like Google Maps. Right-drag or Ctrl-drag rotates and tilts, scroll zooms.
-`D` checks a spot before digging. `1` `2` `3` switch the camera between Top down, 3D and
-Underground, `4` turns the aerial photo on and off, `5` opens the city map, `Q` / `E` rotate,
+`D` checks a spot before digging. `1` `2` `6` switch the camera between Top down, 3D and
+Exploded, `4` turns the aerial photo on and off, `5` opens the city map, `Q` / `E` rotate,
 `N` turns north up, `⌘K` searches, `Esc` goes back.
 
 The Aerial photo switch lays the state's aerial photo under the pipes from any camera angle.
 Whenever the photo is on, the white building blocks are hidden so the real roofs show.
 
-The compass in the toolbar turns with the map. When the camera goes under the street, the
-background turns soil-colored and the toolbar shows "Below street". From below, east and west
-swap sides on screen; the compass's east dot shows that.
+The compass in the toolbar turns with the map. The camera stops level with the street: the
+view from underneath, which mirrored east and west and put the deepest pipe nearest, confused
+more people than it helped (12 of about 250 view changes in the month before it went), and
+Exploded shows the depth order better. Only the dig check's side view sits just under street
+level, where the background turns soil-colored.
 
 At street level the roadbed turns into a dark see-through slab with the street's name on it,
 and the sidewalks on either side into a lighter one, so the slab runs building line to building

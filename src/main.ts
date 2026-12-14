@@ -219,8 +219,6 @@ const ui = {
   stretch: byId<HTMLButtonElement>('stretch'),
   stretchValue: byId('stretch-value'),
   compass: byId<HTMLButtonElement>('compass'),
-  side: byId<HTMLButtonElement>('side'),
-  sideLabel: byId('side-label'),
   tooltip: byId('tooltip'),
   report: byId('report'),
   city: byId('city'),
@@ -576,10 +574,6 @@ const sceneHandlers: SceneHandlers = {
     ui.compass.style.setProperty('--east', `${east}deg`);
     if (document.body.dataset.side === (below ? 'below' : 'above')) return;
     document.body.dataset.side = below ? 'below' : 'above';
-    ui.sideLabel.textContent = below ? 'Below street' : 'Above street';
-    ui.side.title = below
-      ? 'You are under the street looking up, so east and west are swapped. Click to go back above.'
-      : 'You are above the street. Click to look up from below.';
   },
   obstacles: () =>
     Array.from(
@@ -3205,9 +3199,6 @@ ui.compass.addEventListener(
   'click',
   withScene((loaded) => loaded.northUp()),
 );
-ui.side.addEventListener('click', () =>
-  goTo(document.body.dataset.side === 'below' ? 'angled' : 'underground'),
-);
 document.querySelectorAll<HTMLButtonElement>('[data-rotate]').forEach((button) =>
   button.addEventListener(
     'click',
@@ -3273,7 +3264,6 @@ document.addEventListener('keydown', (event) => {
   if (key === 'n') scene.northUp();
   if (key === '1') goTo('above');
   if (key === '2') goTo('angled');
-  if (key === '3') goTo('underground');
   if (key === '4') toggleAerialPhoto();
   if (key === '6') goTo('exploded');
 });

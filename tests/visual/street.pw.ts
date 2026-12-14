@@ -191,16 +191,6 @@ test('street features in the 3D view', async ({ page }) => {
   await expect(page).toHaveScreenshot('features.png', SLOW_SCENE);
 });
 
-// Where a search lands: under the street, with only the pipes and active work on.
-test('looking up from under the street', async ({ page }) => {
-  await openStreet(page);
-  await page.keyboard.press('3');
-  await settle(page);
-  // Every pipe drawn from below in software rendering: on CI two matching captures in a row
-  // have taken from one to two minutes, right at the default limit.
-  await expect(page).toHaveScreenshot('underground.png', { timeout: 240_000 });
-});
-
 test('lot report', async ({ page }) => {
   await openStreet(page);
   await page.getByRole('button', { name: 'View lot report' }).click();
@@ -222,14 +212,6 @@ test('DC street view with the home card', async ({ page }) => {
   await expect(page).toHaveScreenshot('dc-street.png', SLOW_SCENE);
 });
 
-// Where DC's sewers once sat level with its water mains, with basin leads through them.
-test('DC from under the street', async ({ page }) => {
-  await openStreet(page, DC_STREET);
-  await page.keyboard.press('3');
-  await settle(page);
-  await expect(page).toHaveScreenshot('dc-underground.png');
-});
-
 test('DC lot report', async ({ page }) => {
   await openStreet(page, DC_STREET);
   await page.getByRole('button', { name: 'View lot report' }).click();
@@ -242,14 +224,6 @@ test('SF street view with the home card', async ({ page }) => {
   await openStreet(page, SF_STREET);
   await to3d(page);
   await expect(page).toHaveScreenshot('sf-street.png', SLOW_SCENE);
-});
-
-// The city's own sewers, each at the depth measured at its manholes.
-test('SF from under the street', async ({ page }) => {
-  await openStreet(page, SF_STREET);
-  await page.keyboard.press('3');
-  await settle(page);
-  await expect(page).toHaveScreenshot('sf-underground.png', { timeout: 240_000 });
 });
 
 test('LA street view with the home card', async ({ page }) => {
