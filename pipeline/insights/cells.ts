@@ -67,6 +67,7 @@ const MAIN_CITY: Record<BuiltMainRow['source'] & string, City> = {
   denStormDrains: 'den',
   sjSewers: 'sj',
   sjStormDrains: 'sj',
+  miaStormDrains: 'mia',
 };
 
 /**

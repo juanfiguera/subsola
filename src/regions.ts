@@ -10,6 +10,7 @@ import {
   CHI_DEPTH_STANDARDS,
   DAL_DEPTH_STANDARDS,
   SJ_DEPTH_STANDARDS,
+  MIA_DEPTH_STANDARDS,
   type DepthStandards,
 } from './depth';
 import {
@@ -32,13 +33,15 @@ const denGeocoder = () => import('./sources/denGeocode');
 const chiGeocoder = () => import('./sources/chiGeocode');
 const dalGeocoder = () => import('./sources/dalGeocode');
 const sjGeocoder = () => import('./sources/sjGeocode');
+const miaGeocoder = () => import('./sources/miaGeocode');
 
 /**
  * The cities Subsola maps. Everything drawn comes from the same cell bundles; what differs by
  * city is who answers an address, whose aerial photo sits under the street, whose depth rules
  * apply, and where to call before digging.
  */
-export type RegionId = 'nyc' | 'dc' | 'sf' | 'la' | 'sd' | 'sea' | 'den' | 'chi' | 'dal' | 'sj';
+export type RegionId =
+  'nyc' | 'dc' | 'sf' | 'la' | 'sd' | 'sea' | 'den' | 'chi' | 'dal' | 'sj' | 'mia';
 
 export interface Region {
   id: RegionId;
@@ -368,7 +371,42 @@ export const SJ: Region = {
   beta: 'San Jose publishes street permits only from 2019 on, and its water companies publish no mains, so water, gas, electric and telecom lines are placed from a few years of permits.',
 };
 
-export const REGIONS: Region[] = [NYC, DC, SF, LA, SD, SEA, DEN, CHI, DAL, SJ];
+export const MIA: Region = {
+  id: 'mia',
+  name: 'Miami',
+  short: 'MIA',
+  timeZone: 'America/New_York',
+  // The city with a little margin, Little River down to Coconut Grove and out to Virginia Key. It
+  // takes in Coral Gables, part of Miami Beach and the county's other towns; the address points
+  // asked know only the city's own.
+  bounds: [-80.33, 25.7, -80.13, 25.86],
+  depths: MIA_DEPTH_STANDARDS,
+  geocode: async (text, signal) => (await miaGeocoder()).geocodeMia(text, signal),
+  suggest: async (text, limit, signal) => (await miaGeocoder()).suggestMia(text, limit, signal),
+  reverseGeocode: async (lngLat, signal) => (await miaGeocoder()).reverseGeocodeMia(lngLat, signal),
+  // NAIP, public domain. The county's sharper photos state no open license.
+  photoServer:
+    'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage',
+  photoCredit: 'USGS and USDA, National Agriculture Imagery Program',
+  markout: {
+    center: 'Sunshine 811',
+    url: 'https://www.sunshine811.com/',
+    // Fla. Stat. §556.105(1)(a): not less than 2 full business days before the dig.
+    notice: 'two full business days',
+    law: 'Florida law',
+  },
+  privateOwners: 'FPL, TECO Peoples Gas, AT&T and Comcast',
+  // Not Miami Beach, Miami Gardens, Miami Lakes, Miami Shores, Miami Springs, North, South or West
+  // Miami, or a Miami Avenue; the city's own ZIP codes run 33125 to 33150, less Miami Beach's,
+  // South Miami's and Key Biscayne's.
+  says: /(?<!(north|south|west) )\bmiami\b(?! (beach|gardens|lakes|shores|springs|ave(nue)?)\b)|\b331(2[5-9]|3[0-8]|4[2457]|50)\b/i,
+  // Permits are recent, the permit table stopped naming companies in September 2026, and WASD
+  // publishes no mains, so most lines are placed from a few years of permits. Only the storm
+  // drains are mapped.
+  beta: 'Miami publishes street permits only from late 2018 on, and Miami-Dade Water and Sewer publishes no water or sewer mains, so most lines are placed from a few years of permits.',
+};
+
+export const REGIONS: Region[] = [NYC, DC, SF, LA, SD, SEA, DEN, CHI, DAL, SJ, MIA];
 
 export const regionAt = ([lng, lat]: Position): Region | null =>
   REGIONS.find(
@@ -391,10 +429,9 @@ export const lotName = (bbl: string | null, region: Region) => {
     const [parcel] = bbl.split('#');
     return /^(meter|service) /.test(bbl) || !parcel ? null : `Parcel ${parcel}`;
   }
-  // Denver Water and Dallas Water Utilities name no parcel, and Chicago and San Jose have no lot
-  // records here at all.
-  if (region.id === 'den' || region.id === 'chi' || region.id === 'dal' || region.id === 'sj')
-    return null;
+  // Denver Water, Dallas Water Utilities and WASD name no parcel, and Chicago and San Jose have no
+  // lot records here at all.
+  if (['den', 'chi', 'dal', 'sj', 'mia'].includes(region.id)) return null;
   const { block, lot } = splitBbl(bbl);
   return `Tax block ${Number(block)}, lot ${Number(lot)}`;
 };

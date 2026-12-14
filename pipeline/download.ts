@@ -205,6 +205,21 @@ interface PageTask {
   path: string;
 }
 
+/** A grouped query's parameters: the groups and their statistics, and nothing as stored. */
+const statisticsParams = ({
+  groupBy,
+  out,
+}: NonNullable<NonNullable<DatasetSpec['arcgis']>['statistics']>) => ({
+  groupByFieldsForStatistics: groupBy.join(','),
+  outStatistics: JSON.stringify(
+    out.map(({ type, field, as }) => ({
+      statisticType: type,
+      onStatisticField: field,
+      outStatisticFieldName: as,
+    })),
+  ),
+});
+
 const pagePath = (name: string, page: number) =>
   join(dataDir, 'raw', name, `${String(page).padStart(4, '0')}.json.gz`);
 
@@ -213,17 +228,20 @@ const pageText = async ({ spec, page }: PageTask) => {
   if (spec.arcgis && start !== undefined) {
     const from = start + page * spec.pageRows;
     const range = `${spec.arcgis.orderBy} >= ${from} AND ${spec.arcgis.orderBy} < ${from + spec.pageRows}`;
+    const { statistics } = spec.arcgis;
     return fetchArcgisRows(
       arcgisUrl(
         {
           ...spec.arcgis,
           where: spec.arcgis.where ? `(${spec.arcgis.where}) AND ${range}` : range,
         },
-        {
-          outFields: spec.select,
-          returnGeometry: String(Boolean(spec.arcgis.geometry)),
-          outSR: '4326',
-        },
+        statistics
+          ? statisticsParams(statistics)
+          : {
+              outFields: spec.select,
+              returnGeometry: String(Boolean(spec.arcgis.geometry)),
+              outSR: '4326',
+            },
       ),
     );
   }

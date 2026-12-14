@@ -38,6 +38,9 @@ describe('cityIdOf', () => {
     ['San Jose', 'sj'],
     ['San José', 'sj'],
     ['sj', 'sj'],
+    ['Miami', 'mia'],
+    ['City of Miami', 'mia'],
+    ['MIA', 'mia'],
     ['CHI', 'chi'],
   ])('reads %j as %s', (text, id) => {
     expect(cityIdOf(text)).toBe(id);

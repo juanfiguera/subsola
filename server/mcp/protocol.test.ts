@@ -355,6 +355,7 @@ describe('handleMcp methods', () => {
         'chi',
         'dal',
         'sj',
+        'mia',
       ]);
     }
   });

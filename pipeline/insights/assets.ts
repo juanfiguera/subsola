@@ -63,6 +63,12 @@ const ASSETS: Record<City, Record<string, string[]>> = {
     signals: ['sjSignals'],
     sewerManholes: ['sjSewerManholes'],
   },
+  // WASD's hydrants and sewer manholes aren't public; the city's manholes are all storm.
+  mia: {
+    catchBasins: ['miaInlets'],
+    lights: ['miaLights'],
+    signals: ['miaSignals'],
+  },
 };
 
 export const assetInsights = async (streetMiles: Record<City, Figure<number>>) => {

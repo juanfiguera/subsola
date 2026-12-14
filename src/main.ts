@@ -124,6 +124,7 @@ import {
   CHI,
   DAL,
   SJ,
+  MIA,
   DEN,
   LA,
   NYC,
@@ -720,7 +721,7 @@ const renderCard = ({ missed = false } = {}) => {
       loading: !state.permitsLoaded,
       failed: state.permitsFailed,
       hydrants:
-        state.region === CHI || state.region === DAL || state.region === SJ
+        state.region === CHI || state.region === DAL || state.region === SJ || state.region === MIA
           ? null
           : state.assets.filter((a) => a.properties.kind === 'hydrant' && nearPlace(a.geometry))
               .length,
@@ -2654,6 +2655,7 @@ const markBuiltStatuses = () => {
   if (state.region === CHI) return markBuiltChiStatuses();
   if (state.region === DAL) return markBuiltDalStatuses();
   if (state.region === SJ) return markBuiltSjStatuses();
+  if (state.region === MIA) return markBuiltMiaStatuses();
   if (state.region !== NYC) return markBuiltDcStatuses();
   const ground = state.groundData;
   const records = state.permitGroups.flatMap((group) => group.properties.permits);
@@ -2884,6 +2886,29 @@ const markBuiltSjStatuses = () => {
     sjInlets: fromSource('sjInlets'),
     sjLights: fromSource('sjLights'),
     sjSignals: fromSource('sjSignals'),
+  };
+  for (const [key, count] of Object.entries(counts))
+    setStatus(key as SourceKey, { state: 'ok', count });
+};
+
+/** Miami's sources card: permits, the ground, storm drains, street assets and WASD's inventory. */
+const markBuiltMiaStatuses = () => {
+  const records = state.permitGroups.flatMap((group) => group.properties.permits).length;
+  const fromSource = (key: SourceKey) =>
+    state.assets.filter((asset) => asset.properties.sourceKey === key).length;
+  const counts: Partial<Record<SourceKey, number>> = {
+    miaPermits: records,
+    miaPermitLines: records,
+    miaPermitAreas: records,
+    miaBoundary: 1,
+    miaStreets: state.streets.length,
+    miaBuildings: state.groundData?.buildings.features.length ?? 0,
+    miaStormDrains: state.mains.filter((main) => main.source === 'miaStormDrains').length,
+    miaInlets: fromSource('miaInlets'),
+    miaStormManholes: fromSource('miaStormManholes'),
+    miaLights: fromSource('miaLights'),
+    miaSignals: fromSource('miaSignals'),
+    miaServiceLines: state.serviceLots.length,
   };
   for (const [key, count] of Object.entries(counts))
     setStatus(key as SourceKey, { state: 'ok', count });

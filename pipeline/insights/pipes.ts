@@ -9,6 +9,9 @@ import { seaServiceLine } from '../sea/services';
 import type { denServiceSchema } from '../den/datasets';
 import type { dalServiceSchema } from '../dal/datasets';
 import { dalServiceLine } from '../dal/services';
+import type { miaServiceSchema } from '../mia/datasets';
+import { miaServiceLine } from '../mia/services';
+import { miaCityTest } from '../mia/build';
 import { denLeadCategory } from '../den/services';
 import { readRows } from '../raw';
 import type { BuiltMain } from './cells';
@@ -72,6 +75,8 @@ const SOURCE_FILTER: Record<string, string> = {
     'San Jose sanitary gravity mains as built; depth from manhole rim (or terrain ground) less invert, less pipe height',
   sjStormDrains:
     'San Jose storm gravity mains as built; depth from storm manhole or inlet rim (or terrain ground) less invert, less pipe height',
+  miaStormDrains:
+    'Miami-Dade County stormwater pipes, exfiltration trenches and grate channels in the City of Miami; no depth or year recorded',
 };
 
 /** The value below which `quantile` of the total weight falls. */
@@ -265,6 +270,17 @@ export const leadServiceInsights = async () => {
     dalServices += 1;
     tally(dal, dalServiceLine(row).material);
   }
+  // WASD serves the county; its points inside the city's outline stand for the city.
+  const city = await miaCityTest(readRows(specOf('miaBoundary')));
+  const mia = new Map<string, number>();
+  let miaServices = 0;
+  for await (const row of readRows(specOf('miaServiceLines')) as AsyncIterable<
+    z.infer<typeof miaServiceSchema>
+  >) {
+    if (!city([row.geometry.x, row.geometry.y])) continue;
+    miaServices += 1;
+    tally(mia, miaServiceLine(row).material);
+  }
   const shares = (counts: Map<string, number>, whole: number) =>
     Object.fromEntries(
       topEntries(counts, 10).map(([key, value]) => [
@@ -374,6 +390,23 @@ export const leadServiceInsights = async () => {
         datasets: ['dalServiceLines'],
         filter:
           'as material: lead, galvanized requiring replacement, and unknown, of every service in the inventory',
+      }),
+    },
+    mia: {
+      services: figure(miaServices, {
+        datasets: ['miaServiceLines'],
+        filter:
+          "WASD service line inventory, one row per service, inside the City of Miami's outline",
+      }),
+      material: figure(shares(mia, miaServices), {
+        datasets: ['miaServiceLines'],
+        filter:
+          'the worse of the county and customer sides; galvanized counts as not lead, since WASD lists no lead upstream of it',
+      }),
+      summary: figure(leadSummary('water services', miaServices, materialLeadCounts(mia)), {
+        datasets: ['miaServiceLines'],
+        filter:
+          'as material: lead, galvanized requiring replacement, and unknown, of every service',
       }),
     },
   };

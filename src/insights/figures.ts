@@ -90,6 +90,8 @@ export const pageFigures = (insights: Insights): Record<string, string> => {
     'dal-total': leadCount('dal', 'total'),
     'dal-lead': leadCount('dal', 'lead'),
     'dal-galvanized': leadCount('dal', 'galvanized'),
+    'mia-total': leadCount('mia', 'total'),
+    'mia-lead': leadCount('mia', 'lead'),
     'built-date': formatDate(insights.cellsBuiltAt),
   };
 };

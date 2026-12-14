@@ -41,6 +41,7 @@ const SOURCE_DATASETS: Record<City, string[]> = {
   chi: ['chiPermits'],
   dal: ['dalPermits'],
   sj: ['sjPermits', 'sjPermitPoints', 'sjPermitParcels'],
+  mia: ['miaPermits', 'miaPermitLines', 'miaPermitAreas'],
 };
 
 const BUILT = 'utility permits as the nightly build classified and placed them (data/cells)';

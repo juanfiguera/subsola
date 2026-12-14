@@ -530,6 +530,19 @@ const mainCardBody = (main: SurveyedMain) => {
         ? 'No inlet or cleanout with a recorded rim sits at either end, so it is drawn at the usual depth of the city’s sewers.'
         : 'Depth from the invert recorded at its ends and the rim of the inlet or cleanout there, less the pipe’s own height.'
     } Route, size, material and year from ${sourceLink(source.name, source.url)}, ${escapeHtml(source.publisher)}, as published by SanGIS.</p>`;
+  if (main.source === 'miaStormDrains')
+    return `
+    ${backButton}
+    <span class="hood" style="--hood:${style.color}">Storm drain</span>
+    <h1 class="card-title">${escapeHtml([size, main.material?.toLowerCase()].filter(Boolean).join(' ') || 'Storm drain')}</h1>
+    ${confidenceTag('surveyed')}
+    <p class="hero-line">A storm drain, a pipe or a perforated exfiltration trench that lets rain soak into the rock below or carries it to the bay and the Miami River without treatment. Miami keeps it apart from the sanitary sewers. Drawn on the route the county maps for it.</p>
+    ${factList([
+      ['Size', size ?? 'Not recorded'],
+      ['Material', main.material ?? 'Not recorded'],
+      ['Depth', 'Not recorded'],
+    ])}
+    <p class="fine">No depth is recorded, so it is drawn at the usual depth of the county’s sewers; Miami’s storm drains often run shallower, under 6 ft. Route, size and material from ${sourceLink(source.name, source.url)}, ${escapeHtml(source.publisher)}.</p>`;
   if (main.source === 'sjStormDrains')
     return `
     ${backButton}
@@ -799,7 +812,9 @@ const serviceCardBody = (line: ServiceLine, permits: ConnectionPermit[]) => {
         ? "Drawn straight from the nearest water main to where the inventory places this address, at the main's depth. The actual line may bend and typically rises toward the building; the meter, where the city's side ends, is not placed."
         : lot.source === 'dalServiceLines'
           ? "Drawn straight from the nearest water main on record to where the inventory places this address, at the main's depth. Dallas Water Utilities publishes no map of its mains, so that main is placed from excavation permits, and the meter, where its side ends, is not placed."
-          : "Drawn straight from the nearest water main to the lot line, at the main's depth. The actual line may bend and typically rises toward the building.";
+          : lot.source === 'miaServiceLines'
+            ? "Drawn straight from the nearest water main on record to where the inventory places this address, at the main's depth. Miami-Dade Water and Sewer publishes no map of its mains, so that main is placed from excavation permits, and the meter, where its side ends, is not placed."
+            : "Drawn straight from the nearest water main to the lot line, at the main's depth. The actual line may bend and typically rises toward the building.";
     return `
     ${backButton}
     <span class="hood" style="--hood:${UTILITY_STYLES.water.color}">Water service</span>

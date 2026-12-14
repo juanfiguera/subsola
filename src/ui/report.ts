@@ -31,6 +31,8 @@ import {
   DAL_NO_HOUSE_SEWER,
   DAL_NO_SERVICE,
   SJ_NO_HOUSE_SEWER,
+  MIA_NO_HOUSE_SEWER,
+  MIA_NO_SERVICE,
   DEN_NO_SERVICE,
   denServiceText,
   serviceNeedsAction,
@@ -250,6 +252,29 @@ const dalSewerBlock = () => `
       <h3>${swatch(UTILITY_STYLES.sewer.color)}House sewer</h3>
       <p class="report-verdict">Not published</p>
       <p>${DAL_NO_HOUSE_SEWER}</p>
+    </div>`;
+
+const miaWaterBlock = (report: LotReport) => {
+  const lot = report.water?.lot;
+  if (lot?.source !== 'miaServiceLines' || !lot.sides)
+    return `<div class="report-line"><h3>${swatch(UTILITY_STYLES.water.color)}Water service</h3><p>${MIA_NO_SERVICE}</p></div>`;
+  const { summary, note, facts: rows } = sidedServiceText({ ...lot, sides: lot.sides });
+  const needsAction = lot.material === 'lead' || lot.material === 'galvanized';
+  return `
+    <div class="report-line">
+      <h3>${swatch(UTILITY_STYLES.water.color)}Water service</h3>
+      <p class="report-verdict${needsAction ? ' report-verdict-warn' : ''}">${escapeHtml(serviceLabel(lot))}</p>
+      <p>${summary}</p>
+      ${facts([...rows, ['Size and route', 'Not published']])}
+      <p class="report-note">${note}</p>
+    </div>`;
+};
+
+const miaSewerBlock = () => `
+    <div class="report-line">
+      <h3>${swatch(UTILITY_STYLES.sewer.color)}House sewer</h3>
+      <p class="report-verdict">Not published</p>
+      <p>${MIA_NO_HOUSE_SEWER}</p>
     </div>`;
 
 const dcSewerBlock = () => `
@@ -745,6 +770,9 @@ const dalSources = () =>
 const sjSources = () =>
   `utility permits from ${sourceLink(SOURCES.sjPermits.name, SOURCES.sjPermits.url)}, City of San Jose Public Works, with the utility read from the permit number's letter and the permit's description. Sanitary sewers and storm drains from ${sourceLink(SOURCES.sjSewers.name, SOURCES.sjSewers.url)} and ${sourceLink(SOURCES.sjStormDrains.name, SOURCES.sjStormDrains.url)}, City of San Jose open data, Creative Commons Attribution. San Jose Water and Great Oaks Water publish no map of their mains, so water, gas, electric and telecom lines here come from permits. Streets and street assets from the city's open data; buildings from the ${sourceLink(SOURCES.sjBuildings.name, SOURCES.sjBuildings.url)}, County of Santa Clara.`;
 
+const miaSources = () =>
+  `Public Works permits from ${sourceLink(SOURCES.miaPermits.name, SOURCES.miaPermits.url)}, City of Miami Department of Resilience and Public Works, with the utility from the company the permit names and the kinds of work it lists; since September 2026 the city publishes only where a permit is, so newer permits are shown as street work. Storm drains from Miami-Dade County's ${sourceLink(SOURCES.miaStormDrains.name, SOURCES.miaStormDrains.url)} and inlets and manholes from the city's ${sourceLink(SOURCES.miaInlets.name, SOURCES.miaInlets.url)}. Miami-Dade Water and Sewer publishes no map of its mains, so water, sewer, gas, electric and telecom lines here come from permits. Water service material from WASD's ${sourceLink(SOURCES.miaServiceLines.name, SOURCES.miaServiceLines.url)}. Streets, buildings, street lights and signals from Miami-Dade County, provided as is.`;
+
 export const lotReportHtml = (
   report: LotReport,
   heading: ReportHeading,
@@ -788,7 +816,9 @@ export const lotReportHtml = (
                           ? `<div class="report-lines">${dalWaterBlock(report)}${dalSewerBlock()}</div>`
                           : city === 'sj'
                             ? `<div class="report-lines">${sjWaterBlock()}${sjSewerBlock()}</div>`
-                            : `<div class="report-lines">${waterBlock(report)}${sewerBlock(report)}</div>${connectionTable(report)}`
+                            : city === 'mia'
+                              ? `<div class="report-lines">${miaWaterBlock(report)}${miaSewerBlock()}</div>`
+                              : `<div class="report-lines">${waterBlock(report)}${sewerBlock(report)}</div>${connectionTable(report)}`
         }
       </section>
 
@@ -824,7 +854,7 @@ export const lotReportHtml = (
       </section>
 
       <footer class="report-sources">
-        <p>Sources: ${city === 'dc' ? dcSources() : city === 'sf' ? sfSources() : city === 'la' ? laSources() : city === 'sd' ? sdSources() : city === 'sea' ? seaSources() : city === 'den' ? denSources() : city === 'chi' ? chiSources() : city === 'dal' ? dalSources() : city === 'sj' ? sjSources() : nycSources()} Prepared by Subsola from public data only. This is not a utility locate. Call 811 before you dig.</p>
+        <p>Sources: ${city === 'dc' ? dcSources() : city === 'sf' ? sfSources() : city === 'la' ? laSources() : city === 'sd' ? sdSources() : city === 'sea' ? seaSources() : city === 'den' ? denSources() : city === 'chi' ? chiSources() : city === 'dal' ? dalSources() : city === 'sj' ? sjSources() : city === 'mia' ? miaSources() : nycSources()} Prepared by Subsola from public data only. This is not a utility locate. Call 811 before you dig.</p>
         <p>${linkCredit(CITY_CREDITS[city], escapeHtml)} ${linkCredit(OSM_CREDIT, escapeHtml)} ${escapeHtml(NOT_ENDORSED)} <a href="/credits#credits-${city}">All data credits</a></p>
         <p class="report-print-only">Live map of this street: <a href="${escapeHtml(heading.link)}">${escapeHtml(heading.link)}</a></p>
       </footer>

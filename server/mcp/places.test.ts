@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { namesAnotherPlace } from './places';
-import { CHI, DAL, DC, DEN, LA, NYC, SD, SEA, SJ } from '../../src/regions';
+import { CHI, DAL, DC, DEN, LA, MIA, NYC, SD, SEA, SJ } from '../../src/regions';
 
 describe('namesAnotherPlace', () => {
   it('flags an address in another state that a city geocoder matched anyway', () => {
@@ -24,6 +24,8 @@ describe('namesAnotherPlace', () => {
     expect(namesAnotherPlace('1500 Marilla St, Dallas, TX 77002', DAL)).toBe(true);
     expect(namesAnotherPlace('200 E Santa Clara St, San Jose, CA 95113', SJ)).toBe(false);
     expect(namesAnotherPlace('200 E Santa Clara St, San Jose, CA 94113', SJ)).toBe(true);
+    expect(namesAnotherPlace('801 Brickell Ave, Miami, FL 33131', MIA)).toBe(false);
+    expect(namesAnotherPlace('801 Brickell Ave, Miami, FL 43131', MIA)).toBe(true);
   });
 
   it('reads Washington as DC and LA or SD as the city, not another state', () => {

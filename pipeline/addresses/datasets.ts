@@ -6,6 +6,7 @@ import { parseChiSuggestions } from '../../src/sources/chiGeocode';
 import { parseDalSuggestions } from '../../src/sources/dalGeocode';
 import { parseDenSuggestions } from '../../src/sources/denGeocode';
 import { parseSjSuggestions } from '../../src/sources/sjGeocode';
+import { parseMiaSuggestions } from '../../src/sources/miaGeocode';
 import type { DatasetSpec } from '../datasets';
 
 /**
@@ -59,6 +60,14 @@ const sjSchema = z.object({
   StreetName: text,
   St_PosTypUSPS: text,
   St_PosDir: text,
+});
+// The county's layer also carries folio, property and address ids, which are never read.
+const miaSchema = z.object({
+  HSE_NUM: number,
+  PRE_DIR: text,
+  ST_NAME: text,
+  ST_TYPE: text,
+  SUF_DIR: text,
 });
 
 // The five cities whose type-ahead was a locator have no suggestion parser to reuse, so their
@@ -284,6 +293,12 @@ export const ADDRESS_SOURCES: Partial<Record<RegionId, AddressSource>> = {
   sj: {
     spec: arcgisSpec('sjAddresses', sjSchema, { where: "Status = 'Active'" }),
     toAddresses: (row) => fromSuggestions(parseSjSuggestions(esri(row))),
+  },
+  mia: {
+    // By offset: the county's ids run across every town, so paging by id took 308 requests for
+    // the rows 39 hold by offset.
+    spec: arcgisSpec('miaAddresses', miaSchema, { where: "MUNIC_NAME = 'MIAMI'", byId: false }),
+    toAddresses: (row) => fromSuggestions(parseMiaSuggestions(esri(row))),
   },
 };
 

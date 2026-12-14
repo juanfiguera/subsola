@@ -63,6 +63,7 @@ export const builtMainRowSchema = z.object({
       'denStormDrains',
       'sjSewers',
       'sjStormDrains',
+      'miaStormDrains',
     ])
     .default('dcMains'),
   the_geom: multiLineSchema,
@@ -96,6 +97,7 @@ const STORM_DRAIN_SOURCES = new Set<SourceKey>([
   'laStormDrains',
   'denStormDrains',
   'sjStormDrains',
+  'miaStormDrains',
 ]);
 export const isStormDrain = (main: { source: SourceKey } | undefined | null) =>
   main ? STORM_DRAIN_SOURCES.has(main.source) : false;

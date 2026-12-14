@@ -86,6 +86,15 @@ export const CITY_CREDITS: Record<RegionId, Credit> = {
       { label: 'Creative Commons Attribution', url: CC_BY_OD },
     ],
   },
+  // Neither the city's map services nor the county's layers state a license; the county's carry
+  // an "as is" disclaimer. Both are credited as publishers.
+  mia: {
+    text: `Records from the City of Miami (Department of Resilience and Public Works permits and stormwater structures, © City of Miami) and Miami-Dade County (streets, buildings, stormwater lines, street lights, signals, addresses, and the Water and Sewer Department's service line inventory), provided as is; modified by Subsola. Miami-Dade County's data is approximate and not accurate to surveying or engineering standards.`,
+    links: [
+      { label: 'City of Miami GIS', url: 'https://gis.miami.gov/' },
+      { label: 'Miami-Dade County open data', url: 'https://gis-mdc.opendata.arcgis.com/' },
+    ],
+  },
 };
 
 export const OSM_CREDIT: Credit = {

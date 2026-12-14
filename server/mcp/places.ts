@@ -17,6 +17,7 @@ const STATE_OF: Record<RegionId, string> = {
   chi: 'IL',
   dal: 'TX',
   sj: 'CA',
+  mia: 'FL',
 };
 
 const STATES: Record<string, string> = {
@@ -85,6 +86,7 @@ const ZIP_PREFIXES: Record<RegionId, RegExp> = {
   chi: /^60[67]/,
   dal: /^75[23]/,
   sj: /^951/,
+  mia: /^331/,
 };
 
 /** The two-letter code when a comma-separated part is only a state: "NY", "N.Y.", "California". */

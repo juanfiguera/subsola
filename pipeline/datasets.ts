@@ -32,6 +32,7 @@ import { DEN_DATASETS } from './den/datasets';
 import { CHI_DATASETS } from './chi/datasets';
 import { DAL_DATASETS } from './dal/datasets';
 import { SJ_DATASETS } from './sj/datasets';
+import { MIA_DATASETS } from './mia/datasets';
 import { addressDatasets } from './addresses/datasets';
 
 export interface DatasetSpec {
@@ -58,6 +59,17 @@ export interface DatasetSpec {
     byId?: boolean;
     /** Only features crossing this [west, south, east, north] box, for a layer that spans a county. */
     within?: [number, number, number, number];
+    /**
+     * Rows come down grouped on the server instead of as stored: one row per distinct value of
+     * `groupBy` within each page, each with the statistics asked for. For a table whose rows repeat
+     * a permit once per contact, and whose contact fields must never leave the server. Each
+     * statistic may be a SQL expression. Needs `byId`, so a group split between two pages comes
+     * down as two rows for the build to merge.
+     */
+    statistics?: {
+      groupBy: string[];
+      out: { type: 'min' | 'max' | 'avg' | 'count' | 'sum'; field: string; as: string }[];
+    };
   };
   /**
    * Set for a dataset a portal publishes only as one CSV file. The rows whose columns match each
@@ -131,6 +143,7 @@ const BY_CITY: Record<RegionId, DatasetSpec[]> = {
   chi: CHI_DATASETS,
   dal: DAL_DATASETS,
   sj: SJ_DATASETS,
+  mia: MIA_DATASETS,
 };
 
 /** Each city's datasets, so one city can be downloaded and built alone (CITY=sea). */

@@ -21,7 +21,7 @@ Fremont:CA;Fresno:CA;Glendale:CA,AZ;Grand Rapids:MI;Greensboro:NC;Hartford:CT;He
 Hoboken:NJ;Honolulu:HI;Houston:TX;Indianapolis:IN;Inglewood:CA;Irvine:CA;Jacksonville:FL;
 Jersey City:NJ;Kansas City:MO,KS;Knoxville:TN;Lakewood:CO,CA,NJ,OH,WA;Las Vegas:NV;
 Lexington:KY;Lincoln:NE;Little Rock:AR;Long Beach:CA;Louisville:KY;Madison:WI;Memphis:TN;
-Mesa:AZ;Miami:FL;Milwaukee:WI;Minneapolis:MN;Nashville:TN;New Haven:CT;New Orleans:LA;
+Mesa:AZ;Miami Beach:FL;Coral Gables:FL;Hialeah:FL;Doral:FL;Milwaukee:WI;Minneapolis:MN;Nashville:TN;New Haven:CT;New Orleans:LA;
 Newark:NJ,DE;Norfolk:VA;Oak Park:IL;Oakland:CA;Oklahoma City:OK;Omaha:NE;Orlando:FL;
 Pasadena:CA,TX;Philadelphia:PA;Phoenix:AZ;Pittsburgh:PA;Portland:OR,ME;Providence:RI;Provo:UT;
 Raleigh:NC;Redmond:WA;Reno:NV;Richmond:VA,CA;Riverside:CA;Rochester:NY,MN;Sacramento:CA;

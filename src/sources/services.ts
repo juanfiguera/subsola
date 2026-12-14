@@ -34,7 +34,8 @@ export interface ServiceLot {
     | 'sdServiceLines'
     | 'seaServiceLines'
     | 'denServiceLines'
-    | 'dalServiceLines';
+    | 'dalServiceLines'
+    | 'miaServiceLines';
   sides?: { public: ServiceSide; private: ServiceSide };
   /** Where the line leaves the main, where the utility maps it (Seattle). */
   tap?: [number, number];
@@ -82,6 +83,7 @@ export const builtServiceLotRowSchema = serviceLotRowSchema.extend({
       'seaServiceLines',
       'denServiceLines',
       'dalServiceLines',
+      'miaServiceLines',
     ])
     .optional(),
   public_side: sideSchema.optional(),

@@ -3,6 +3,7 @@ import {
   CHI_DEPTH_STANDARDS,
   DAL_DEPTH_STANDARDS,
   SJ_DEPTH_STANDARDS,
+  MIA_DEPTH_STANDARDS,
   DC_DEPTH_STANDARDS,
   NYC_DEPTH_STANDARDS,
   depthStandards,
@@ -27,6 +28,9 @@ describe('depth standards', () => {
     ...Object.entries(SJ_DEPTH_STANDARDS).map(
       ([utility, standard]) => [`San Jose ${utility}`, standard] as const,
     ),
+    ...Object.entries(MIA_DEPTH_STANDARDS).map(
+      ([utility, standard]) => [`Miami ${utility}`, standard] as const,
+    ),
   ])('%s is a sane range within the chart', (_, standard) => {
     expect(standard.shallowestFt).toBeGreaterThan(0);
     expect(standard.shallowestFt).toBeLessThan(standard.deepestFt);
@@ -50,6 +54,7 @@ describe('depth standards', () => {
       ...Object.values(DC_DEPTH_STANDARDS),
       ...Object.values(DAL_DEPTH_STANDARDS),
       ...Object.values(SJ_DEPTH_STANDARDS),
+      ...Object.values(MIA_DEPTH_STANDARDS),
     ]) {
       if (standard.basis === 'unknown') expect(standard.source).toBeNull();
       else expect(standard.source?.url).toMatch(/^https:\/\//);
@@ -71,6 +76,20 @@ describe('Dallas water', () => {
     const water = DAL_DEPTH_STANDARDS.water!;
     expect([water.shallowestFt, drawnDepthFt(water), water.deepestFt]).toEqual([4, 4, 7]);
     expect(water.source?.name).toContain('Table 2.5.2');
+  });
+});
+
+describe('Miami water and sewer', () => {
+  it("counts from WASD's 4 ft cover and its slab under 2 ft 6 in", () => {
+    const water = MIA_DEPTH_STANDARDS.water!;
+    expect([water.shallowestFt, drawnDepthFt(water), water.deepestFt]).toEqual([2.5, 4, 6]);
+    expect(water.source?.url).toContain('miamidade.gov');
+  });
+
+  it('draws the sewers below the water mains', () => {
+    expect(
+      drawnDepthFt(MIA_DEPTH_STANDARDS.sewer!) - drawnDepthFt(MIA_DEPTH_STANDARDS.water!),
+    ).toBeGreaterThanOrEqual(1.5);
   });
 });
 

@@ -459,6 +459,44 @@ export const SJ_DEPTH_STANDARDS: DepthStandards = {
   steam: UNKNOWN_SHALLOW,
 };
 
+// WASD's checklist for the engineers who design its mains, a summary of its standard
+// specifications: read 2026-12-13.
+const WASD_GUIDELINES =
+  'https://www.miamidade.gov/water/library/guidelines/eor-minimum-guidelines-2023.pdf';
+
+export const MIA_DEPTH_STANDARDS: DepthStandards = {
+  // Florida adopts the federal gas rules (Fla. Admin. Code 25-12), and TECO Peoples Gas publishes
+  // no depth of its own.
+  gas: NYC_DEPTH_STANDARDS.gas,
+  water: {
+    shallowestFt: 2.5,
+    drawnFt: 4,
+    deepestFt: 6,
+    basis: 'city-standard',
+    summary:
+      'Miami-Dade Water and Sewer lays new water mains with at least 4 ft of cover, and a main with less than 2 ft 6 in needs a concrete slab over it. Older mains may differ, and WASD publishes no map of them.',
+    source: {
+      name: 'WASD Minimum Guidelines for Engineers of Record (2023), items 86 and 87',
+      url: WASD_GUIDELINES,
+    },
+  },
+  sewer: {
+    shallowestFt: 4,
+    drawnFt: 7,
+    deepestFt: 15,
+    basis: 'city-standard',
+    summary:
+      'Miami-Dade Water and Sewer gives new sewer mains at least 4 ft of cover; gravity sewers deeper than 14 ft must be ductile iron, and a slab covers anything under 2 ft 6 in. WASD publishes no map of its sewers. Storm drains are mapped by the county and run shallower.',
+    source: {
+      name: 'WASD Minimum Guidelines for Engineers of Record (2023), items 151 to 153',
+      url: WASD_GUIDELINES,
+    },
+  },
+  electric: UNKNOWN_SHALLOW,
+  telecom: UNKNOWN_SHALLOW,
+  steam: UNKNOWN_SHALLOW,
+};
+
 export const drawnDepthFt = (standard: DepthStandard) => standard.drawnFt ?? standard.shallowestFt;
 
 let current: DepthStandards = NYC_DEPTH_STANDARDS;

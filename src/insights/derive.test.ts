@@ -197,6 +197,7 @@ describe('digs', () => {
       'chi',
       'dal',
       'sj',
+      'mia',
     ]);
   });
 
@@ -243,6 +244,22 @@ describe('digs', () => {
     });
     expect(reopeningRows(older).map((row) => row.city)).not.toContain('sj');
     expect(mostDugBlocks(older).map((block) => block.city)).not.toContain('sj');
+  });
+
+  it('reads a file from before Miami joined, and leaves Miami out', () => {
+    const withoutMiami = <T extends object>(byCity: T) =>
+      Object.fromEntries(Object.entries(byCity).filter(([city]) => city !== 'mia'));
+    const current = fixture();
+    const older = insightsSchema.parse({
+      ...current,
+      permits: withoutMiami(current.permits),
+      cities: withoutMiami(current.cities),
+      leadServiceLines: withoutMiami(current.leadServiceLines),
+      models: { licenses: withoutMiami(current.models.licenses) },
+    });
+    expect(reopeningRows(older).map((row) => row.city)).not.toContain('mia');
+    expect(leadRows(older).map((row) => row.city)).not.toContain('mia');
+    expect(mostDugBlocks(older).map((block) => block.city)).not.toContain('mia');
   });
 
   it('reads a file from before Denver joined, and leaves Denver out', () => {

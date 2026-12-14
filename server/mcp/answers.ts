@@ -28,6 +28,8 @@ import {
   CHI_NO_HOUSE_SEWER,
   DAL_NO_HOUSE_SEWER,
   SJ_NO_HOUSE_SEWER,
+  MIA_NO_HOUSE_SEWER,
+  MIA_NO_SERVICE,
   DAL_NO_SERVICE,
   CHI_NO_SERVICE,
   DEN_NO_SERVICE,
@@ -348,9 +350,9 @@ const leadServiceLine = (
       detail: [summary, ...facts.map(([fact, text]) => `${fact}: ${text}.`), note].join(' '),
     };
   }
-  // DC Water, San Diego and Dallas record the city's side and the owner's side apart, and SPU
-  // its two pieces of the line.
-  if (region.id === 'dc' || region.id === 'sd' || region.id === 'sea' || region.id === 'dal') {
+  // DC Water, San Diego, Dallas and WASD record the utility's side and the owner's side apart,
+  // and SPU its two pieces of the line.
+  if (['dc', 'sd', 'sea', 'dal', 'mia'].includes(region.id)) {
     if (!lot?.sides)
       return {
         published: true,
@@ -363,7 +365,9 @@ const leadServiceLine = (
               ? "The city's service line inventory has no entry for this address. It lists about 281,000 services with a location, and no lead ones."
               : region.id === 'dal'
                 ? DAL_NO_SERVICE
-                : SEA_NO_SERVICE,
+                : region.id === 'mia'
+                  ? MIA_NO_SERVICE
+                  : SEA_NO_SERVICE,
       };
     const { summary, facts } = sidedServiceText({ ...lot, sides: lot.sides });
     return {
@@ -455,6 +459,8 @@ const houseSewer = (report: LotReport, region: Region): WhatsUnder['houseSewer']
       return { status: 'Not published', detail: DAL_NO_HOUSE_SEWER };
     case 'sj':
       return { status: 'Not published', detail: SJ_NO_HOUSE_SEWER };
+    case 'mia':
+      return { status: 'Not published', detail: MIA_NO_HOUSE_SEWER };
   }
 };
 

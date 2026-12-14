@@ -10,6 +10,7 @@ import {
   SEA,
   SF,
   SJ,
+  MIA,
   geocodeAnywhere,
   lotName,
   regionAt,
@@ -29,6 +30,7 @@ describe('regions', () => {
     expect(regionAt([-87.63, 41.88])).toBe(CHI);
     expect(regionAt([-96.797, 32.776])).toBe(DAL);
     expect(regionAt([-121.8859, 37.3375])).toBe(SJ);
+    expect(regionAt([-80.1904, 25.7657])).toBe(MIA);
     expect(regionAt([-90.2, 38.63])).toBeNull();
   });
 
@@ -67,8 +69,9 @@ describe('regions', () => {
     vi.spyOn(CHI, 'geocode').mockRejectedValue(new Error('No Chicago address'));
     vi.spyOn(DAL, 'geocode').mockRejectedValue(new Error('No Dallas address'));
     vi.spyOn(SJ, 'geocode').mockRejectedValue(new Error('No San Jose address'));
+    vi.spyOn(MIA, 'geocode').mockRejectedValue(new Error('No Miami address'));
     await expect(geocodeAnywhere('1 Main St')).rejects.toThrow(
-      'New York City, Washington, DC, San Francisco, Los Angeles, San Diego, Seattle, Denver, Chicago, Dallas, or San Jose',
+      'New York City, Washington, DC, San Francisco, Los Angeles, San Diego, Seattle, Denver, Chicago, Dallas, San Jose, or Miami',
     );
   });
 
@@ -109,6 +112,23 @@ describe('regions', () => {
     expect((await geocodeAnywhere('200 E Santa Clara St, San Jose, CA 95113')).region).toBe(SJ);
     expect(nyc).not.toHaveBeenCalled();
     expect(lotName('anything', SJ)).toBeNull();
+  });
+
+  it('asks Miami first for an address that names it, and names no lot', async () => {
+    const nyc = vi.spyOn(NYC, 'geocode');
+    vi.spyOn(MIA, 'geocode').mockResolvedValue(found([-80.1904, 25.7657]));
+    expect((await geocodeAnywhere('801 Brickell Ave, Miami, FL 33131')).region).toBe(MIA);
+    expect(nyc).not.toHaveBeenCalled();
+    expect(lotName('service 12', MIA)).toBeNull();
+  });
+
+  it("asks Miami first only for the City of Miami, not the county's other Miamis", () => {
+    expect(MIA.says?.test('1 SE 3rd Ave, Miami')).toBe(true);
+    expect(MIA.says?.test('1 SE 3rd Ave 33131')).toBe(true);
+    expect(MIA.says?.test('1700 Convention Center Dr, Miami Beach')).toBe(false);
+    expect(MIA.says?.test('12000 Biscayne Blvd, North Miami')).toBe(false);
+    expect(MIA.says?.test('300 Miami Ave, Indialantic')).toBe(false);
+    expect(MIA.says?.test('1200 Ocean Dr 33139')).toBe(false);
   });
 
   it("asks San Francisco, not San Jose, first for San Francisco's San Jose Avenue", async () => {

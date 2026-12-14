@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.9.0',
+    date: '2026-12-13',
+    changes: [
+      "Miami joins the cities covered: the city's Public Works permits, with the utility from the company each names and the kinds of work it lists, the county's storm drains and the city's inlets and manholes, and WASD's service line inventory. The city's permit table stopped naming companies on September 1, 2026, so newer permits come back as street work with no utility named, and WASD publishes no water or sewer mains, so those lines come from permits.",
+    ],
+  },
+  {
     version: '1.8.1',
     date: '2026-12-12',
     changes: [

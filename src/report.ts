@@ -85,7 +85,7 @@ export interface LotReportInput {
 const FRONT_REACH_M = 25;
 // Denver Water places a line by a point on the building, about 20 m back from the street, so the
 // street out front reaches that much farther from it. Dallas Water Utilities' points sit the same
-// way, about 27 m back.
+// way, about 27 m back, and WASD's in Miami about 26 m.
 const DEN_FRONT_REACH_M = 45;
 // Crew notes this close to the lot line describe digs in front of it.
 const DIG_SPOT_REACH_M = 40;
@@ -114,7 +114,9 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
     : (input.frontage ?? { point: input.origin ?? [0, 0], from: 'address' });
   const lotLine: Vec2 = lotLineFrom.point;
   const reach =
-    water?.lot.source === 'denServiceLines' || water?.lot.source === 'dalServiceLines'
+    water?.lot.source === 'denServiceLines' ||
+    water?.lot.source === 'dalServiceLines' ||
+    water?.lot.source === 'miaServiceLines'
       ? DEN_FRONT_REACH_M
       : FRONT_REACH_M;
 

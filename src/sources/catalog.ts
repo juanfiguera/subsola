@@ -224,6 +224,21 @@ const sjPermitLayer = (layer: number, name: string) =>
     SJ_PERMIT_LICENSE,
   );
 
+const MIA_GIS = 'https://gis.miami.gov/gis/rest/services';
+const MDC_AGOL = 'https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services';
+// The city's map services carry only a copyright line and aren't in an open data catalog.
+const MIA_LICENSE = 'City of Miami map service; no license stated, provided as is';
+// Every Miami-Dade County layer used carries the same disclaimer and no license.
+const MDC_LICENSE = 'Miami-Dade County GIS data; no license stated, provided "as is"';
+
+/** A City of Miami layer; `id` is its full query URL. */
+const miaLayer = (layer: string, name: string, publisher: string, confidence: Confidence) =>
+  cityLayer(`${MIA_GIS}/${layer}`, name, publisher, confidence, MIA_LICENSE);
+
+/** A Miami-Dade County layer on its ArcGIS Online organization; `id` is its full query URL. */
+const mdcLayer = (service: string, name: string, publisher: string, confidence: Confidence) =>
+  cityLayer(`${MDC_AGOL}/${service}/FeatureServer/0`, name, publisher, confidence, MDC_LICENSE);
+
 const SF_SEWERS = 'https://gis.sf.gov/svc/rest/services/boe/SEWER_ASSETS_ALL_STATUS/FeatureServer';
 const SF_AGOL = 'https://services.arcgis.com/Zs2aNLFN00jrS4gG/arcgis/rest/services';
 
@@ -782,6 +797,78 @@ export const SOURCES = {
     'City of San Jose Transportation',
     'surveyed',
   ),
+  // Public Works permits, one row per contact and kind of work, from October 2018 until the city
+  // stopped updating the table on 2026-09-01. Only grouped counts by permit come down: the
+  // contacts' names, phones, emails and addresses, and the company as typed, stay on the server
+  // (pipeline/mia/datasets.ts).
+  miaPermits: miaLayer(
+    'SmartCities/PW_Permits/MapServer/0',
+    'Utility permits',
+    'City of Miami Department of Resilience and Public Works',
+    'block-level',
+  ),
+  // Where each permit's work is, by application number, drawn by the city and still kept up. Its
+  // points layer holds only closures, cafes, newsracks, banners and pay phones.
+  miaPermitLines: miaLayer(
+    'Maps/iPWPermits/MapServer/1',
+    'Right of way permits (lines)',
+    'City of Miami Department of Resilience and Public Works',
+    'block-level',
+  ),
+  miaPermitAreas: miaLayer(
+    'Maps/iPWPermits/MapServer/2',
+    'Right of way permits (areas)',
+    'City of Miami Department of Resilience and Public Works',
+    'block-level',
+  ),
+  miaInlets: miaLayer(
+    'PublicWorks/RPW_swStru_4Ref_in_Cartegraph/MapServer/0',
+    'Stormwater inlets',
+    'City of Miami Department of Resilience and Public Works',
+    'surveyed',
+  ),
+  miaStormManholes: miaLayer(
+    'PublicWorks/RPW_swStru_4Ref_in_Cartegraph/MapServer/1',
+    'Stormwater manholes',
+    'City of Miami Department of Resilience and Public Works',
+    'surveyed',
+  ),
+  miaBoundary: mdcLayer(
+    'Municipalitypoly_gdb',
+    'Municipal boundaries',
+    'Miami-Dade County',
+    'context',
+  ),
+  miaStreets: mdcLayer('GeoStreets_gdb', 'Street centerlines', 'Miami-Dade County', 'context'),
+  miaBuildings: mdcLayer(
+    'BuildingFootprint2D_gdb',
+    'Building footprints 2D',
+    'Miami-Dade County',
+    'context',
+  ),
+  miaStormDrains: mdcLayer(
+    'StormWaterLine_gdb',
+    'Stormwater lines',
+    'Miami-Dade County',
+    'surveyed',
+  ),
+  miaLights: mdcLayer(
+    'StreetLightInventory_gdb',
+    'Street light inventory',
+    'Miami-Dade County',
+    'surveyed',
+  ),
+  miaSignals: mdcLayer('TrafficSignals_gdb', 'Traffic signals', 'Miami-Dade County', 'surveyed'),
+  // WASD's inventory for the EPA's lead rule. Only the address and each side's material are
+  // read, never the account, premise, meter or folio numbers.
+  miaServiceLines: {
+    id: `${MDC_AGOL}/ServiceLineInventory_Survey/FeatureServer/0`,
+    name: 'Service line inventory',
+    publisher: 'Miami-Dade Water and Sewer Department',
+    url: `${MDC_AGOL}/ServiceLineInventory_Survey/FeatureServer/0`,
+    confidence: 'lot-level',
+    license: MDC_LICENSE,
+  },
   // The county's lidar footprints, since the city publishes none of its own.
   sjBuildings: {
     id: 'https://maps.santaclaracounty.gov/server/rest/services/opendata/SCCGISHUB/MapServer/40',
@@ -815,6 +902,7 @@ export const SOURCES = {
     'context',
   ),
   sjAddresses: sjLayer(36, 'Site addresses', 'City of San Jose', 'context'),
+  miaAddresses: mdcLayer('GeoAddress_gdb', 'Address points', 'Miami-Dade County', 'context'),
   dcAddresses: dcGis(
     'DCGIS_DATA/Location_WebMercator/MapServer/0',
     'Address Points (Master Address Repository)',
