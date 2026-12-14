@@ -1198,21 +1198,6 @@ svg {
   fill: var(--ink-3);
 }
 
-.side-eye {
-  fill: currentColor;
-  stroke: none;
-  transition: transform 200ms;
-}
-
-[data-side='below'] .toolbar > .side {
-  color: var(--on-ink);
-  background: var(--ink);
-}
-
-[data-side='below'] .side-eye {
-  transform: translateY(9px);
-}
-
 .toolbar-rule {
   width: 1px;
   height: 20px;
@@ -2473,8 +2458,7 @@ svg {
 
 /* Between the side panels there's room for the toolbar's icons, not all its words. */
 @media (max-width: 1180px) {
-  .toolbar .control-label,
-  .toolbar #side-label {
+  .toolbar .control-label {
     display: none;
   }
 }
@@ -2750,8 +2734,7 @@ svg {
   /* A thumb turns the map with two fingers, and the card has its own "Check a spot". */
   .toolbar > .toolbar-dig,
   .toolbar > .toolbar-rule,
-  .toolbar > [data-rotate],
-  .toolbar > .side {
+  .toolbar > [data-rotate] {
     display: none;
   }
 
