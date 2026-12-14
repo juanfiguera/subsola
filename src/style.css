@@ -419,6 +419,7 @@ svg {
   border-radius: 8px;
   color: var(--ink-2);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .city-button svg {
@@ -475,10 +476,26 @@ svg {
 }
 
 .views button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   padding: 7px 12px;
   border-radius: 8px;
   color: var(--ink-2);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Drawn like the card's action icons: a plan, a block in 3D, layers lifted apart. */
+.views svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .views button:hover {
@@ -494,6 +511,8 @@ svg {
 
 .search {
   flex: 1;
+  /* Narrow enough to fit the bar just above phone widths, wide enough for a street name. */
+  min-width: 160px;
   max-width: 380px;
   display: flex;
   align-items: center;
@@ -2459,6 +2478,22 @@ svg {
 /* Between the side panels there's room for the toolbar's icons, not all its words. */
 @media (max-width: 1180px) {
   .toolbar .control-label {
+    display: none;
+  }
+}
+
+/* The top bar runs out of room before the panels do: the camera tabs drop their icons first. */
+@media (max-width: 1240px) {
+  .views svg {
+    display: none;
+  }
+}
+
+/* Then City map and Copy link keep only their icons, and 811 says just that. */
+@media (max-width: 1100px) {
+  .city-button .control-label,
+  .share-button:not([data-copied]) .share-label,
+  .topbar .call-811 .control-label {
     display: none;
   }
 }
