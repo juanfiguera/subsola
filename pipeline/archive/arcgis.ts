@@ -2,8 +2,7 @@ import { z } from 'zod';
 import { retrying } from './store';
 
 /**
- * Pages through every row of an ArcGIS layer for the nightly snapshots (Boston, San Antonio,
- * Philadelphia). Only the allowlisted fields are requested, so the rest never leave the city's
+ * Pages through every row of an ArcGIS layer for the nightly snapshots. Only the allowlisted fields are requested, so the rest never leave the city's
  * server, and a run throws rather than write a partial night.
  */
 
@@ -16,15 +15,18 @@ const idsSchema = z.object({
   objectIdFieldName: z.string(),
   objectIds: z.array(z.number()).nullable(),
 });
+// Salt Lake City writes "NaN" for a permit it couldn't geocode: no point, not a bad answer.
+const coordinate = z.union([z.number(), z.literal('NaN').transform(() => undefined)]).optional();
 const featuresSchema = z.object({
   features: z.array(
     z.object({
       attributes: z.record(z.string(), z.unknown()),
       geometry: z
         .object({
-          x: z.number().optional(),
-          y: z.number().optional(),
+          x: coordinate,
+          y: coordinate,
           paths: z.array(z.array(z.array(z.number()))).optional(),
+          rings: z.array(z.array(z.array(z.number()))).optional(),
         })
         .nullish(),
     }),

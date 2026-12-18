@@ -29,10 +29,12 @@ const SEPARATOR = /\s[-–]\s?|[-–]\s|[()/,:]|\bdba\b/i;
 const SUFFIX_AFTER_COMMA = /,\s*(INC|INCORPORATED|LLC|L\.L\.C|CO|CORP|LTD|LP|LLP|PC|PBC)\b/gi;
 const DOING_BUSINESS_AS = /\bd\s?[./]?\s?b\s?[./]?\s?a\b\.?/gi;
 
-const readsAsCompany = (piece: string) => isCompanyName(piece) || MASSACHUSETTS_COMPANY.test(piece);
-
-/** Whether a company field's value can be kept: every piece reads as a firm, and no contacts. */
-export const isMassachusettsCompany = (name: string) => {
+/**
+ * A company check that knows a region's own utilities and trades (`local`) on top of the generic
+ * company words: a value is kept when every piece reads as a firm and it holds no contacts.
+ */
+export const companyCheck = (local: RegExp) => (name: string) => {
+  const readsAsCompany = (piece: string) => isCompanyName(piece) || local.test(piece);
   if (contactDetailsIn(name).length > 0) return false;
   const pieces = name
     .replace(SUFFIX_AFTER_COMMA, ' $1')
@@ -42,6 +44,9 @@ export const isMassachusettsCompany = (name: string) => {
     .filter((piece) => piece.length > 0);
   return pieces.length > 0 && pieces.every(readsAsCompany);
 };
+
+/** Whether a company field's value can be kept: every piece reads as a firm, and no contacts. */
+export const isMassachusettsCompany = companyCheck(MASSACHUSETTS_COMPANY);
 
 /**
  * The fields of one source row a snapshot keeps, in allowlist order. Anything the server sent

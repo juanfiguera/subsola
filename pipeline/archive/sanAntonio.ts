@@ -38,7 +38,9 @@ export const isSanAntonioCompany = (name: string) =>
 
 // Crews write a foreman's name and cell into the description ("FOREMAN JANE DOE PH 210-..."). A
 // phone or email already nulls the text; these words catch the name when the number is missing.
-const CREW_CONTACT = /\b(foreman|supervisor|superintendent|contact|cell|ph|call)\b/i;
+// Project managers and inspectors are named the same way ("SLCPU Project Manager is Jane").
+const CREW_CONTACT =
+  /\b(foreman|supervisor|superintendent|contact|cell|ph|call|manager|pm|inspector)\b/i;
 // Numbers typed straight onto a name ("JANE DOE210-555-0100") have no word boundary for the shared
 // phone pattern to find.
 const GLUED_PHONE = /\d{3}[-.\s)]\s?\d{3}[-.\s]\d{4}/;
