@@ -2,8 +2,8 @@
 
 Some cities only publish a rolling window of their records. Anything that drops out of the window
 before Subsola covers the city is gone, so a few sources are archived every night ahead of any
-map. Toronto's archive is merged night into night; Boston's, Cambridge's, San Antonio's and
-Philadelphia's are kept as whole nightly snapshots. All of it sits in a private bucket and nothing in it is served.
+map. Toronto's archive is merged night into night; Boston's, Cambridge's, San Antonio's,
+Philadelphia's and nine more cities' are kept as whole nightly snapshots. All of it sits in a private bucket and nothing in it is served.
 
 ## Toronto utility cut permits
 
@@ -101,35 +101,6 @@ Dropped:
 
 The addresses are where the cut is, in the public right of way, as the City publishes them; the
 City notes they are approximate.
-
-### San Antonio and Philadelphia
-
-Added on 2026-12-14, three weeks after the city survey flagged both as rolling windows, so their
-history starts then. The same script, store and rules as Boston and Cambridge; the ArcGIS paging
-the three share is in `pipeline/archive/arcgis.ts`.
-
-- **San Antonio:** [ROW Permitting](https://services.arcgis.com/g1fRTDLeMgspWrYp/arcgis/rest/services/ROW_Permitting/FeatureServer/0)
-  (Public Works), a rolling twelve months by creation date, refreshed daily. In December 2026 a
-  night was 16,929 permits, about 1.1 MB. Licence not stated. Kept: `RECORD_ID`,
-  `BUSINESS_NAME`, `STATUS`, `CREATE_DATE`, `Work_Start_Date`, `Work_End_Date`, `LOCATION`,
-  `DESCRIPTION_OF_WORK`, and the point as `lon`/`lat`. Left out: `APPLICANT`, `PHONE`, `EMAIL`,
-  and `APPLICATION_NAME`, which sometimes is the applicant's own name. `BUSINESS_NAME` goes
-  through `isSanAntonioCompany` (the generic company words plus the city's utilities and firms;
-  about 70 one-off names a night are withheld, and the literal `None` becomes null). Crews type a
-  foreman's name and cell into the description, so a description with a phone number (even one
-  glued onto a name), or words like foreman, contact, cell or call, is set to null: about a
-  quarter of them.
-  Key `snapshots/san-antonio/row-permits/YYYY-MM-DD.jsonl.gz`, sorted by `RECORD_ID`.
-- **Philadelphia:** [LaneClosure_Master](https://services.arcgis.com/fLeGjb7u4uXqeF9q/ArcGIS/rest/services/LaneClosure_Master/FeatureServer/0)
-  (Streets Department), current and future closures only, edited daily. In December 2026 a night
-  was 6,515 rows, about 0.2 MB; utility excavation is about 1,300 of them, beside non-excavation
-  utility work, water department (`PWD_CW`) work, parking and equipment. The layer names no person
-  or company, and its address is a block ("1400 block of FRANKFORD AVE"). Everything is kept but
-  the row number and line length, with the line as `paths` in WGS84. One permit covers several
-  street segments, so rows are keyed by `permitnumber` and `seg_id`. The City's data carries the
-  "City of Philadelphia License"; phila.gov's site terms bar commercial use without written
-  permission, and whether that covers open data is unconfirmed, so check before publishing.
-  Key `snapshots/philadelphia/lane-closures/YYYY-MM-DD.jsonl.gz`.
 
 ### Running it locally
 
@@ -256,10 +227,49 @@ the three share is in `pipeline/archive/arcgis.ts`.
   permission, and whether that covers open data is unconfirmed, so check before publishing.
   Key `snapshots/philadelphia/lane-closures/YYYY-MM-DD.jsonl.gz`.
 
+### Rolling feeds from the December 2026 survey
+
+Added on 2026-12-18. The city survey of 2026-12-15 found nine more cities whose permit or
+closure feeds keep only open, active or recent records, so their history starts then too. None is
+on the map. They are described rather than coded, one `LayerSpec` per ArcGIS layer in
+`pipeline/archive/rollingFeeds.ts`, read by `fetchSpec` in `pipeline/archive/layers.ts` with the
+same id-based reader, store and rules as above. Every row carries `layer`; points become
+`lon`/`lat`, lines `paths` and areas `rings`, in WGS84. Licences are unstated on all but
+Louisville's (PDDL), so check before publishing anything built on them.
+
+Who holds a permit is requested from the city's own field and written only as `company_name`,
+after `isUsCompany` (the generic company words plus these cities' utilities and trades; a piece
+that may be a person withholds the whole value). Free text an applicant typed goes through
+`withoutCrewContact`, which nulls it when it holds a phone, an email, or words like foreman,
+contact, cell, manager or inspector. `pipeline/archive/rollingFeeds.test.ts` fails if an allowlist
+gains a person field.
+
+| City (key)       | Source                                                             | A night in Dec 2026 | Left out                                                    |
+| ---------------- | ------------------------------------------------------------------ | ------------------- | ----------------------------------------------------------- |
+| `las-vegas`      | `CLV_BLDG_OFFSITE_ALLPERMITS` (off-site permits)                   | 6,350, 0.3 MB       | APNAME, COMMENTS (staff notes with emails), inspector, fees |
+| `salt-lake-city` | `EngROWPermits` layers 0 to 3 and `Accela_Permits_v2` 0            | 447, 0.05 MB        | Every `app*` field: applicant name, address, phone, email   |
+| `portland`       | PBOT `PBOT_ROW_Coordination` 4 (right-of-way uses, current)        | 1,033, 0.1 MB       | Parking and metering fields                                 |
+| `louisville`     | `Louisville_KY_ROW_Construction_Permits_new` 0                     | 238, 0.01 MB        | Nothing else; most descriptions name a contact, so are null |
+| `tampa`          | `ROWPermits` 0 and `RightOfWayInspections` 0, **weekly (Sundays)** | 190,969, 7.5 MB     | APPNAME, project managers, claimed by, inspectors, editors  |
+| `miami-beach`    | `gc_LaneClosures` 0 (active) and 1 (expired)                       | 422, 0.05 MB        | Staff accounts (`created_user`, `last_edited_user`)         |
+| `miami-dade`     | DTPW `DTPW_MOTPermits` 0 (about 15 months), no geometry            | 8,188, 0.4 MB       | Nothing else; about 1,100 applicant names withheld (people) |
+| `oklahoma-city`  | `OpenData/Transportation` 5 (work zones)                           | 130, 0.01 MB        | Nothing                                                     |
+| `memphis`        | `RoadClosures_public` 1 (closures)                                 | 293, 0.04 MB        | Nothing; the layer has no contact fields                    |
+
+Tampa isn't rolling: it holds every permit since 2015 and every inspection since 2016. Its permit
+layer stopped refreshing on 2026-09-18, so a weekly copy guards against it going away. Tampa's
+permit layer repeats about 55,000 identical rows and Miami-Dade's table reuses some GlobalIds;
+both are kept as published and counted in `meta.json`'s `duplicateKeys`. Salt Lake City writes
+`"NaN"` for a permit it couldn't geocode, which becomes a row with no point.
+
+Not archived: Fort Worth's water main breaks and leaks, which the survey listed, keep every work
+order since 2005 in their "All" layers, so nothing rolls off.
+
 ### Running it locally
 
 ```sh
-pnpm archive-snapshots --out /tmp/snapshots   # fetches the live sources, writes /tmp/snapshots
+pnpm archive-snapshots --out /tmp/snapshots                # fetches the live sources, writes /tmp/snapshots
+pnpm archive-snapshots --out /tmp/snapshots --only tampa   # one or more cities (comma separated), whatever the day
 ```
 
 `--out` never touches R2 and needs no credentials.
