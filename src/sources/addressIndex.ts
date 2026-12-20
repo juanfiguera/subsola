@@ -2,6 +2,8 @@ import { z } from 'zod';
 import type { AddressSuggestion } from './geocode';
 import { readGzipJson } from './gzipJson';
 import { cornerFileSchema, cornerFileUrl, type CornerFile } from './corners';
+import { streetListSchema, streetListUrl, type StreetList } from './streetList';
+import { prepareStreetList } from './streetSearch';
 
 /**
  * Subsola's own type-ahead: every street address in a city, cut into small files by the first
@@ -188,14 +190,76 @@ export const matchAddressFile = (
   return rows.slice(0, limit).map(({ line, place }) => ({ line, place }));
 };
 
+/** An address the index holds: its line ("233 BROADWAY") and the place it's filed under. */
+export type IndexedLine = Omit<AddressSuggestion, 'query'>;
+
+/**
+ * What the search box needs from the index. `lookup` and `corners` are all an older or a test
+ * index has; the rest come with street lists, and the suggest code checks for them.
+ */
+export interface AddressIndex {
+  lookup: (city: string, typed: string, limit: number) => Promise<IndexedLine[] | null>;
+  /** A city's corners filed under `key` (src/sources/corners.ts), or null when it has none. */
+  corners: (city: string, key: string) => Promise<CornerFile | null>;
+  /** Loads the manifest and these cities' street lists, once each. Never rejects. */
+  warm?: (cities: string[]) => Promise<void>;
+  /** Whether a city's street list is in memory. */
+  streetsLoaded?: (city: string) => boolean;
+  /** A city's street list if it's in memory, without waiting. */
+  streetList?: (city: string) => StreetList | null;
+  /** The address with this number on this street, from its file, or null when there's none. */
+  address?: (
+    city: string,
+    number: string,
+    street: string,
+    place: string,
+  ) => Promise<IndexedLine | null>;
+  /** The same from memory alone: undefined when the file isn't loaded yet. */
+  addressNow?: (
+    city: string,
+    number: string,
+    street: string,
+    place: string,
+  ) => IndexedLine | null | undefined;
+}
+
+/**
+ * The address with this number on this street in a loaded file. In a city filed by ZIP, the
+ * street is one row across its ZIPs, so the number may be filed under another ZIP than the row's.
+ */
+const findAddress = (
+  file: AddressFile,
+  number: string,
+  street: string,
+  place: string,
+): IndexedLine | null => {
+  const wanted = number.trim().toUpperCase();
+  const name = street.toUpperCase();
+  let found: IndexedLine | null = null;
+  for (const [fileStreet, placeIndex, numbers] of file.streets) {
+    if (fileStreet.toUpperCase() !== name || !numbers.includes(wanted)) continue;
+    const filedUnder = file.places[placeIndex] ?? '';
+    if (filedUnder === place) return { line: `${wanted} ${fileStreet}`, place: filedUnder };
+    if (/^\d{5}$/.test(filedUnder))
+      found ??= { line: `${wanted} ${fileStreet}`, place: filedUnder };
+  }
+  return found;
+};
+
 /**
  * The browser's side: the manifest once a visit, each file once, both kept in memory. `lookup`
  * answers null for a city with no index tonight, so the caller asks the city's own lookup
- * instead, and an empty list for a key with no addresses, without a request.
+ * instead, and an empty list for a key with no addresses, without a request. Street lists load
+ * on `warm`, when the search box gets focus, so typing after that is answered from memory.
  */
-export const createAddressIndex = (base: string, fetcher: typeof fetch = fetch) => {
+export const createAddressIndex = (
+  base: string,
+  fetcher: typeof fetch = fetch,
+): Required<AddressIndex> => {
   let manifest: Promise<AddressManifest | null> | null = null;
   const files = new Map<string, Promise<AddressFile | null>>();
+  // The same files once they've arrived, for answers that can't wait.
+  const loadedFiles = new Map<string, AddressFile>();
   const getJson = async (url: string, signal?: AbortSignal) => {
     const res = await fetcher(url, { signal });
     if (!res.ok) throw new Error(`${url} returned ${res.status}`);
@@ -216,7 +280,11 @@ export const createAddressIndex = (base: string, fetcher: typeof fetch = fetch) 
     let file = files.get(id);
     if (!file) {
       file = getJson(addressFileUrl(base, city, key))
-        .then((body) => addressFileSchema.parse(body))
+        .then((body) => {
+          const parsed = addressFileSchema.parse(body);
+          loadedFiles.set(id, parsed);
+          return parsed;
+        })
         .catch(() => {
           files.delete(id);
           return null;
@@ -240,12 +308,36 @@ export const createAddressIndex = (base: string, fetcher: typeof fetch = fetch) 
     }
     return file;
   };
+  const streetLists = new Map<string, Promise<void>>();
+  const loadedLists = new Map<string, StreetList>();
+  const loadStreetList = (city: string) => {
+    let loading = streetLists.get(city);
+    if (!loading) {
+      loading = loadManifest()
+        .then(async (known) => {
+          if (!known) throw new Error('no manifest');
+          // A city with no list tonight stays unloaded, and the search falls back for it.
+          if (!known.streets?.includes(city)) return;
+          const list = streetListSchema.parse(await getJson(streetListUrl(base, city)));
+          // Splitting New York's names into words takes a moment: better now than on a keystroke.
+          prepareStreetList(city, list);
+          loadedLists.set(city, list);
+        })
+        .catch((error: unknown) => {
+          // Tried again on the next warm. The name only: a message could carry the URL.
+          streetLists.delete(city);
+          console.info(
+            `[subsola] street list failed: ${error instanceof Error ? error.name : 'error'}`,
+          );
+        });
+      streetLists.set(city, loading);
+    }
+    return loading;
+  };
+  const keyFor = (number: string, street: string) =>
+    indexKey(normalizeAddress(`${number.trim()} ${street} `));
   return {
-    lookup: async (
-      city: string,
-      typed: string,
-      limit: number,
-    ): Promise<Omit<AddressSuggestion, 'query'>[] | null> => {
+    lookup: async (city, typed, limit) => {
       const key = indexKey(normalizeAddress(typed));
       const known = (await loadManifest())?.cities[city];
       if (!known) return null;
@@ -253,13 +345,28 @@ export const createAddressIndex = (base: string, fetcher: typeof fetch = fetch) 
       const file = await loadFile(city, key);
       return file ? matchAddressFile(file, typed, limit) : null;
     },
-    /** A city's corners filed under `key` (src/sources/corners.ts), or null when it has none. */
-    corners: async (city: string, key: string): Promise<CornerFile | null> => {
+    corners: async (city, key) => {
       const known = (await loadManifest())?.corners?.[city];
       if (!known?.includes(key)) return null;
       return loadCornerFile(city, key);
     },
+    warm: async (cities) => {
+      await Promise.all([...new Set(cities)].map(loadStreetList));
+    },
+    streetsLoaded: (city) => loadedLists.has(city),
+    streetList: (city) => loadedLists.get(city) ?? null,
+    address: async (city, number, street, place) => {
+      const key = keyFor(number, street);
+      const known = (await loadManifest())?.cities[city];
+      if (!key || !known?.includes(key)) return null;
+      const file = await loadFile(city, key);
+      return file ? findAddress(file, number, street, place) : null;
+    },
+    addressNow: (city, number, street, place) => {
+      const key = keyFor(number, street);
+      if (!key) return null;
+      const file = loadedFiles.get(`${city}/${key}`);
+      return file ? findAddress(file, number, street, place) : undefined;
+    },
   };
 };
-
-export type AddressIndex = ReturnType<typeof createAddressIndex>;
