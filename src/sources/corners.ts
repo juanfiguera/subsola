@@ -12,7 +12,7 @@ import { ADDRESS_INDEX_VERSION, keyFile } from './indexFiles';
  */
 
 // "Ninth" and "9th" are one street, and cities file it as "9".
-const ORDINAL_WORDS: Record<string, string> = {
+export const ORDINAL_WORDS: Record<string, string> = {
   FIRST: '1',
   SECOND: '2',
   THIRD: '3',
@@ -73,7 +73,7 @@ const SHORT: Record<string, string> = {
 };
 
 /** Long forms, so a half-typed "Stre" still finds "ST". */
-const LONG: Record<string, string[]> = {};
+export const LONG: Record<string, string[]> = {};
 for (const [long, short] of Object.entries(SHORT))
   if (long.length > short.length) (LONG[short] ??= []).push(long);
 
@@ -244,7 +244,7 @@ export const streetScore = (typed: string[], street: string, partial = false): n
 // New York's avenues change names along the way, and people use either: 6th Avenue is Avenue
 // of the Americas in Manhattan's records, 9th becomes Columbus above 59th Street. Keyed by the
 // typed street's words.
-const NYC_ALIASES: Record<string, string[]> = {
+export const NYC_ALIASES: Record<string, string[]> = {
   '6 AVE': ['AVE OF THE AMERICAS', 'LENOX AVE'],
   'AVE OF THE AMERICAS': ['6 AVE'],
   '7 AVE': ['ADAM CLAYTON POWELL JR BLVD'],
