@@ -4,9 +4,10 @@ The search box's suggestions for street addresses come from Subsola's own index 
 city's lookup service. Typing a house number and the start of a street ("233 Broa") downloads one
 small file per city and matches it in the browser, so what's typed never leaves the page, and an
 address is found in any of the eleven cities from any map. Corners ("9th Ave & W 35th St") come
-from a corner index built the same way (below). Landmarks ("Times Square") still ask the city's
-lookup, and picking a suggestion still geocodes it once with the city's own
-service, so lots, service lines and reports load exactly as before.
+from a corner index built the same way (below), and streets and places ("Broadway", "w 4th",
+"Times Square") from a street list per city and a short list of places (below). A city's own
+lookup is asked only when nothing local answers, and picking a suggestion still geocodes it once
+with the city's own service, so lots, service lines and reports load exactly as before.
 
 ## How it's built
 
@@ -25,6 +26,40 @@ service, so lots, service lines and reports load exactly as before.
 
 Sizes from the first full build (2026-11-25): about 4.6 million addresses in 12,300 files, 15 MB
 gzipped. The largest file is about 10 KB; the median is under 1 KB.
+
+## Streets and places
+
+Once a city's street list is in memory, every keystroke is answered from it in about a
+millisecond, with no request, from the first letter.
+
+- **Built** by `pnpm build-addresses` from the same address rows, one file per city at
+  `data/addresses/v1/{city}/streets/all.json.gz` (src/sources/streetList.ts): each street once per
+  borough (or city), how many addresses it has, and one real house number from the middle of its
+  range. Picking a street loads that address through the city's geocoder, as any row does, so the
+  list carries no coordinates. LA and San Diego file addresses by ZIP, so there a street is one
+  row across its ZIPs. The manifest lists the cities that have one under `streets`; clients
+  from before ignore it.
+- **Places** are a hand-checked list in src/sources/places.ts: about 50 landmarks and
+  neighborhoods in New York and five or so in each other city, each pinned to a street address
+  that its city's geocoder finds. Public places only, never a business.
+- **Loaded** by `warm(cities)` on the client (src/sources/addressIndex.ts), meant for when the
+  search box gets focus, and by the async suggest path for the cities it needs.
+- **Matched** by src/sources/streetSearch.ts: each typed word is the start of a word in the name,
+  in any order, in either spelling ("w 4th st", "west 4 street", "fifth av", "saint marks");
+  a house number may come first or last, and an apartment or unit after it is ignored; a city,
+  borough, state or ZIP anywhere narrows the search ("broadway brooklyn", "elm st, dallas", "fulton
+  10038") unless the street's own name has it ("Queens Blvd"). Only when nothing matches cleanly
+  are typos forgiven: one from four letters, two from eight, the first letter right, a swapped
+  pair counting as one (Algolia's defaults). Ranked by how many typed words name the street,
+  then whole words over word starts over typos, the city in view, a name typed whole over longer
+  ones, the borough nearest the map, the street with more addresses, and the shorter name.
+- **Two entry points** in src/sources/suggest.ts: `suggestInstant`, synchronous and from memory
+  only, which answers null until the lists it needs are loaded, and `suggestAddresses`, which
+  loads them, confirms a typed house number against the street's address file (a street row
+  becomes an address row) and falls back to a city's own lookup as described above.
+
+Sizes from a build on 2026-12-20: New York 9,387 streets in 75 KB gzipped, Dallas 9,095 in 81 KB,
+DC 1,775 in 17 KB.
 
 ## Corners
 
