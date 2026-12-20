@@ -1,14 +1,15 @@
 /**
  * Writes the type-ahead index (src/sources/addressIndex.ts) from each city's downloaded address
- * points: data/addresses/v{version}/{city}/{key}.json.gz, which upload-cells sends to the bucket
- * under addresses/. A city whose addresses weren't downloaded tonight keeps no files, so its
+ * points: data/addresses/v{version}/{city}/{key}.json.gz, and each city's street list
+ * (src/sources/streetList.ts) at {city}/streets/all.json.gz, which upload-cells sends to the
+ * bucket under addresses/. A city whose addresses weren't downloaded tonight keeps no files, so its
  * search box falls back to the city's own lookup; see ADDRESS_SOURCES.
  *
  *   pnpm build-addresses
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import {
   ADDRESS_INDEX_VERSION,
@@ -19,6 +20,7 @@ import {
   type IndexedAddress,
 } from '../../src/sources/addressIndex';
 import type { RegionId } from '../../src/regions';
+import { buildStreetList, streetListPath } from '../../src/sources/streetList';
 import { buildsCity } from '../city';
 import { dataDir } from '../paths';
 import { readRows } from '../raw';
@@ -47,9 +49,15 @@ const buildCity = async (city: RegionId) => {
     bytes += gz.length;
     await writeFile(join(dir, `${keyFile(key)}.json.gz`), gz);
   }
+  const streets = buildStreetList(addresses);
+  const streetsGz = gzipSync(JSON.stringify(streets), { level: 9 });
+  const streetsPath = join(dataDir, streetListPath(city));
+  await mkdir(dirname(streetsPath), { recursive: true });
+  await writeFile(streetsPath, streetsGz);
   console.log(
     `${city}: ${addresses.length.toLocaleString()} addresses from ${counts.read.toLocaleString()} rows ` +
-      `(${counts.rejected} rejected), ${files.size.toLocaleString()} files, ${(bytes / 1e6).toFixed(1)} MB`,
+      `(${counts.rejected} rejected), ${files.size.toLocaleString()} files, ${(bytes / 1e6).toFixed(1)} MB; ` +
+      `${streets.streets.length.toLocaleString()} streets in ${(streetsGz.length / 1e3).toFixed(1)} KB`,
   );
 };
 
@@ -65,7 +73,12 @@ const fileKey = (file: string) =>
  */
 const writeManifest = async () => {
   const root = join(addressesDir, `v${ADDRESS_INDEX_VERSION}`);
-  const manifest: AddressManifest = { v: ADDRESS_INDEX_VERSION, cities: {}, corners: {} };
+  const manifest: AddressManifest = {
+    v: ADDRESS_INDEX_VERSION,
+    cities: {},
+    corners: {},
+    streets: [],
+  };
   const keysIn = async (dir: string) =>
     existsSync(dir)
       ? (await readdir(dir))
@@ -81,6 +94,8 @@ const writeManifest = async () => {
       if (keys.length) manifest.cities[city.name] = keys;
       const corners = await keysIn(join(root, city.name, 'corners'));
       if (corners.length) manifest.corners![city.name] = corners;
+      if (keys.length && existsSync(join(dataDir, streetListPath(city.name))))
+        manifest.streets!.push(city.name);
     }
   await mkdir(root, { recursive: true });
   await writeFile(join(dataDir, ADDRESS_MANIFEST), gzipSync(JSON.stringify(manifest)));
