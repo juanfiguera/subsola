@@ -89,6 +89,8 @@ export const addressManifestSchema = z.object({
   cities: z.record(z.string(), z.array(z.string())),
   /** Each city's corner files (src/sources/corners.ts), by key. */
   corners: z.record(z.string(), z.array(z.string())).optional(),
+  /** The cities with a street list (src/sources/streetList.ts). Older clients ignore it. */
+  streets: z.array(z.string()).optional(),
 });
 export type AddressManifest = z.infer<typeof addressManifestSchema>;
 
