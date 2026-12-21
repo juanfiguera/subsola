@@ -44,6 +44,9 @@ const SAME: Record<string, string> = {
   SQUARE: 'SQ',
   CIRCLE: 'CIR',
   PLAZA: 'PLZ',
+  // Safe for the file keys, which are only the first three characters: the house number and
+  // the street's first letter at most.
+  CONCOURSE: 'CONC',
 };
 
 /**

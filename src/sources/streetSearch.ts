@@ -43,6 +43,8 @@ export interface SearchHit extends SearchEntry {
   quality: number;
   /** Whether any typed word needed a typo forgiven. */
   typo: boolean;
+  /** Every word of the name was typed (allowing typos): "brodway" is all of BROADWAY. */
+  complete: boolean;
 }
 
 export interface SearchOptions {
@@ -227,6 +229,26 @@ const intersect = (a: PlaceFilter, b: PlaceFilter): PlaceFilter | null => {
   return { cities, ...(place && { place }) };
 };
 
+const STREET_TYPES = new Set([
+  'ST',
+  'AVE',
+  'BLVD',
+  'RD',
+  'PL',
+  'DR',
+  'LN',
+  'CT',
+  'TER',
+  'PKWY',
+  'HWY',
+  'SQ',
+  'CIR',
+  'PLZ',
+  'WAY',
+  'EXPY',
+  'CONC',
+]);
+
 /** The places named in the words, in order, none overlapping: "the bronx" is one. */
 const placeSpans = (tokens: Token[], zipCities?: (zip: string) => string[]): PlaceSpan[] => {
   const spans: PlaceSpan[] = [];
@@ -241,7 +263,10 @@ const placeSpans = (tokens: Token[], zipCities?: (zip: string) => string[]): Pla
     const found = PLACE_WORDS.find(({ words }) =>
       words.every((word, j) => tokens[i + j]?.raw === word),
     );
-    if (found) {
+    // A place name before a street type is the street's own name: "E Washington St" in Chicago,
+    // "Queens Blvd", "Brooklyn Ave".
+    const typeAfter = found && STREET_TYPES.has(tokens[i + found.words.length]?.word ?? '');
+    if (found && !typeAfter) {
       spans.push({
         start: i,
         end: i + found.words.length,
@@ -533,11 +558,12 @@ export const searchStreets = (
   if (!readings.length || options.limit <= 0) return [];
   let hits = options.extraTypos ? [] : searchOnce(tokens, readings, sources, options, false);
   if (!hits.length) hits = searchOnce(tokens, readings, sources, options, true);
-  return hits.map(({ source, entry, quality, typo, houseNumber }) => ({
+  return hits.map(({ source, entry, quality, typo, complete, houseNumber }) => ({
     ...sources[source]!.entries[entry]!,
     city: sources[source]!.city,
     ...(houseNumber && { houseNumber }),
     quality,
     typo,
+    complete,
   }));
 };
