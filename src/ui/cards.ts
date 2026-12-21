@@ -220,7 +220,7 @@ const startBlock = (guide: boolean, cityCount: number) => `
     <h2 id="guide-title">What's under your street?</h2>
     <p>Times Square is where the map starts. Search any address or street corner in the ${cityCount} cities Subsola covers.${guide ? ' Each color is a utility from public records; tap a line to see where it came from.' : ''}</p>
     <div class="guide-actions">
-      <button class="pill pill-ink" data-action="look-up">Look up your address</button>${
+      <button class="pill pill-ink" data-action="look-up">Look up an address</button>${
         guide
           ? `
       <button class="pill" data-action="explainer">What you're looking at</button>`
