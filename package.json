@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:visual": "playwright test",
+    "eval:typeahead": "tsx tests/typeahead/eval.ts",
     "upload-cells": "tsx --env-file-if-exists=.env.r2 pipeline/upload.ts",
     "download-osm": "tsx pipeline/osm.ts",
     "insights": "tsx pipeline/insights.ts",
