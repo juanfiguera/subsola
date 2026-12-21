@@ -3,3 +3,5 @@ pnpm-lock.yaml
 data
 pipeline/static
 server/report/fixtures/
+# One query per line reads better than one field per line.
+tests/typeahead/queries.json
