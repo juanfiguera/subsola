@@ -33,6 +33,8 @@ export interface RunReport {
     finalRows: ScoredRow[];
     enterOutcome: EnterOutcome | null;
     keystrokes: KeystrokeTiming[];
+    offlineMisses?: number;
+    warmMs?: number | null;
   })[];
 }
 
@@ -87,10 +89,20 @@ export const formatReport = (report: RunReport): string => {
     instantCalls.length
       ? `- Instant path (no debounce): cold ${spread(instantCalls.filter((call) => call.cold).map((call) => call.ms))}; warm ${spread(instantCalls.filter((call) => !call.cold).map((call) => call.ms))}`
       : '- Instant path: none on this branch',
+    `- Street lists loaded before typing (on focus in the browser; local files here, no network): ${spread(results.flatMap((result) => (typeof result.warmMs === 'number' ? [result.warmMs] : [])))}`,
     '',
     '**Network**',
     '',
-    `- This run: ${report.fetch.calls} fetches by the code under test; ${report.fetch.network} went over the network (${report.fetch.retries} retries, ${report.fetch.failures} failures), ${report.fetch.cached} from the cache, ${report.fetch.offlineMisses} answered empty offline.`,
+    `- This run: ${report.fetch.calls} fetches by the code under test; ${report.fetch.network} went over the network (${report.fetch.retries} retries, ${report.fetch.failures} failures), ${report.fetch.cached} from the cache, ${report.fetch.local ?? 0} to the local index proxy, ${report.fetch.offlineMisses} answered empty offline${
+      report.fetch.offlineMisses
+        ? ` (${Object.entries(report.fetch.offlineHosts ?? {})
+            .map(([host, count]) => `${host} ${count}`)
+            .join(', ')}; queries touched: ${results
+            .filter((result) => result.offlineMisses)
+            .map((result) => result.id)
+            .join(', ')})`
+        : ''
+    }.`,
     report.thisRunNetworkMs.length
       ? `- Fresh fetches this run: ${spread(report.thisRunNetworkMs, 0)}`
       : '- No fresh fetches this run.',

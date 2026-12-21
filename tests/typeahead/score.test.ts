@@ -65,6 +65,16 @@ describe('rowMatches', () => {
     );
   });
 
+  it('reads a street row as a street, and a place row by the address it loads', () => {
+    const third: Expectation = { city: 'nyc', street: '3 AVE' };
+    expect(rowMatches(row('3 AVE'), third)).toBe(false);
+    expect(rowMatches(row('3 AVE', { streetOnly: true }), third)).toBe(true);
+    const esb: Expectation = { city: 'nyc', street: ['5 AVE', 'W 34 ST'] };
+    const place = row('Empire State Building', { streetOnly: true });
+    expect(rowMatches(place, esb)).toBe(false);
+    expect(rowMatches({ ...place, loads: '350 5 AVE, Manhattan' }, esb)).toBe(true);
+  });
+
   it('matches a corner in either order', () => {
     const corner: Expectation = { city: 'nyc', corner: ['BROADWAY', 'W 42 ST'] };
     expect(rowMatches(row('', { corner: ['W 42 ST', 'BROADWAY'] }), corner)).toBe(true);

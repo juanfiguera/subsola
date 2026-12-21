@@ -115,6 +115,8 @@ const WORDS: Record<string, string> = {
   CONCOURSE: 'CONC',
   // PAD's own alias for Broadway (GeoSearch answers "233 B'WAY").
   BWAY: 'BROADWAY',
+  // And for Grand ("851 GD CONCOURSE").
+  GD: 'GRAND',
   SAINT: 'ST',
   DOCTOR: 'DR',
   FIRST: '1',
@@ -171,6 +173,13 @@ export interface ScoredRow {
   corner?: [string, string];
   /** Set by an engine that answers an uncovered place with a row saying so. */
   uncovered?: boolean;
+  /**
+   * The address a row loads when its line is a name, not an address ("Empire State Building"
+   * loads "350 5 AVE"). Picking the row lands there, so it is scored too.
+   */
+  loads?: string;
+  /** The line is a street name alone, so "3 AVE" is Third Avenue, not number 3 on AVE. */
+  streetOnly?: boolean;
 }
 
 const cornerMatches = (streets: [string, string], wanted: NonNullable<CoveredExpect['corner']>) => {
@@ -196,10 +205,17 @@ export const rowMatches = (row: ScoredRow, expect: Expectation): boolean => {
     const wanted = expect.street;
     return row.corner.some((street) => streetIn(canonicalStreet(street), wanted));
   }
-  const { number, street } = splitLine(row.line);
-  if (expect.number && number !== expect.number.toUpperCase()) return false;
-  if (expect.street && !streetIn(street, expect.street)) return false;
-  return true;
+  const lineMatches = (line: string, streetOnly = false) => {
+    const { number, street } = streetOnly
+      ? { number: null, street: canonicalStreet(line) }
+      : splitLine(line);
+    if (expect.number && number !== expect.number.toUpperCase()) return false;
+    if (expect.street && !streetIn(street, expect.street)) return false;
+    return true;
+  };
+  return (
+    lineMatches(row.line, row.streetOnly) || (row.loads !== undefined && lineMatches(row.loads))
+  );
 };
 
 /**
@@ -226,8 +242,10 @@ export type EnterOutcome =
       corner?: [string, string];
       /** outsideCoverage flagged it, so the UI shows the coverage miss instead. */
       coverageMiss: boolean;
+      /** Whether Enter loaded the top row or searched the typed text. */
+      via?: 'row' | 'text';
     }
-  | { kind: 'miss' };
+  | { kind: 'miss'; via?: 'row' | 'text' };
 
 /** Meters between two [lng, lat] points, flat-earth, which is plenty at city scale. */
 export const metersBetween = ([lng1, lat1]: [number, number], [lng2, lat2]: [number, number]) =>

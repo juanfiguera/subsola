@@ -28,8 +28,12 @@ export interface FetchStats {
   retries: number;
   /** Requests that still failed after every retry; not cached, so the next run tries again. */
   failures: number;
+  /** Requests sent straight to a passthrough host, uncached. */
+  local: number;
   /** Uncached requests answered as empty because of --offline. */
   offlineMisses: number;
+  /** The same, by host. */
+  offlineHosts: Record<string, number>;
   /** Network time of each fresh answer this run, by host. */
   coldTimings: { host: string; ms: number }[];
 }
@@ -44,6 +48,8 @@ export interface CachingFetchOptions {
   baseFetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   maxAttempts?: number;
+  /** Hosts fetched directly, never cached: a local server that keeps its own cache. */
+  passthroughHosts?: string[];
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -78,6 +84,7 @@ export const createCachingFetch = ({
   baseFetch = fetch,
   sleep = defaultSleep,
   maxAttempts = 6,
+  passthroughHosts = [],
 }: CachingFetchOptions) => {
   const stats: FetchStats = {
     calls: 0,
@@ -85,7 +92,9 @@ export const createCachingFetch = ({
     cached: 0,
     retries: 0,
     failures: 0,
+    local: 0,
     offlineMisses: 0,
+    offlineHosts: {},
     coldTimings: [],
   };
   const fast = createLimiter(2);
@@ -172,6 +181,7 @@ export const createCachingFetch = ({
       if (cached) return { ...cached, fromNetwork: false };
       if (offline) {
         stats.offlineMisses++;
+        stats.offlineHosts[host] = (stats.offlineHosts[host] ?? 0) + 1;
         memory.delete(url);
         return null;
       }
@@ -188,6 +198,10 @@ export const createCachingFetch = ({
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (init?.method && init.method !== 'GET') throw new Error(`[eval] only GET is cached: ${url}`);
     stats.calls++;
+    if (passthroughHosts.includes(new URL(url).host)) {
+      stats.local++;
+      return baseFetch(url, init);
+    }
     const loaded = await load(url);
     if (!loaded) return new Response(null, { status: 503, statusText: 'offline or failed' });
     if (!loaded.fromNetwork) {
