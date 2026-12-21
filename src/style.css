@@ -318,10 +318,14 @@ svg {
   transition: opacity 280ms ease;
 }
 
-[data-mode='city'] .layers,
-[data-mode='city'] .toolbar {
+[data-mode='city'] .layers {
   opacity: 0;
   pointer-events: none;
+}
+
+/* On the city map only the camera tabs stay: picking one goes back to the street in that view. */
+[data-mode='city'] .toolbar > :not(.views) {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -416,14 +420,13 @@ svg {
 .views {
   display: flex;
   gap: 2px;
-  margin-left: 10px;
 }
 
 .views button {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 12px;
+  padding: 7px 10px;
   border-radius: 8px;
   color: var(--ink-2);
   font-weight: 600;
@@ -455,15 +458,16 @@ svg {
 
 .search {
   flex: 1;
-  /* Narrow enough to fit the bar just above phone widths, wide enough for a street name. */
+  /* The bar's main control, centered in the room the camera tabs left when they moved down to
+     the toolbar; still narrow enough to fit just above phone widths. */
   min-width: 160px;
-  max-width: 380px;
+  max-width: 600px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 36px;
-  margin-left: auto;
-  padding: 0 12px;
+  gap: 10px;
+  height: 40px;
+  margin: 0 auto;
+  padding: 0 14px;
   border-radius: 9px;
   background: var(--panel-2);
   border: 1px solid transparent;
@@ -471,8 +475,8 @@ svg {
 }
 
 .search svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   color: var(--ink-3);
 }
 
@@ -483,7 +487,7 @@ svg {
   outline: 0;
   background: none;
   color: var(--ink);
-  font: 500 15px var(--body);
+  font: 500 16px var(--body);
 }
 
 .search input::placeholder {
@@ -2415,10 +2419,17 @@ svg {
   }
 }
 
-/* The top bar runs out of room before the panels do: the camera tabs drop their icons first.
+/* The toolbar between the side panels runs out of room: the camera tabs drop their icons first.
    Phones float the tabs on their own, where the icons fit. */
 @media (min-width: 901px) and (max-width: 1240px) and (min-height: 521px) {
   .views svg {
+    display: none;
+  }
+}
+
+/* Then the rotate arrows: a drag or Q and E still turn the street, and the compass stays. */
+@media (min-width: 901px) and (max-width: 1000px) and (min-height: 521px) {
+  .toolbar > [data-rotate] {
     display: none;
   }
 }
