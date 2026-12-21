@@ -430,7 +430,7 @@ let urlTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Whether the street on screen is the one the map opens on, before any search of the visitor's. */
 let onStart = false;
-const START_PLACEHOLDER = 'Your address or corner';
+const START_PLACEHOLDER = 'Search address or corner';
 
 const GUIDE_KEY = 'subsola:guide-seen';
 // Storage can be blocked (private windows, strict settings); then the guide shows each visit.
