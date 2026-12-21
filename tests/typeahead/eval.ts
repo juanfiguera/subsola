@@ -2,10 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NYC, REGIONS, geocodeAnywhere, type Region } from '../../src/regions';
+import { NYC, REGIONS, geocodeAnywhere, geocodeIn, type Region } from '../../src/regions';
 import * as suggestModule from '../../src/sources/suggest';
 import * as suggestionsUi from '../../src/ui/suggestions';
 import {
+  ADDRESS_MANIFEST,
   addressFileSchema,
   addressFileUrl,
   createAddressIndex,
@@ -55,6 +56,8 @@ const replayLatency = flag('--replay-latency');
 const skipEnter = flag('--no-enter');
 const verbose = flag('--verbose');
 const only = option('--only');
+// Expected cities to keep ("nyc,dal,dc"), to score only where a rollout has reached.
+const cities = option('--cities')?.split(',');
 const indexBase = (process.env.TYPEAHEAD_INDEX_URL ?? 'https://data.subsola.com').replace(
   /\/$/,
   '',
@@ -86,17 +89,26 @@ const DEBOUNCE_MS = suggestionsUi.DEBOUNCE_MS;
 const LIMIT = suggestModule.SUGGESTION_LIMIT;
 
 const toScored = (row: CityRow): ScoredRow => {
-  const extra = row as CityRow & { uncovered?: boolean };
+  const extra = row as CityRow & { uncovered?: boolean; kind?: string };
   return {
     city: row.region?.id ?? 'unknown',
     line: row.line,
     place: row.place ?? '',
     corner: row.corner?.streets,
     uncovered: extra.uncovered === true,
+    // A place row is named for the landmark and loads the address in its query.
+    ...(extra.kind === 'place' && { loads: row.query }),
+    ...((extra.kind === 'street' || extra.kind === 'place') && { streetOnly: true }),
   };
 };
 
-const cache = createCachingFetch({ dir: join(workDir, 'cache'), offline, replayLatency });
+const cache = createCachingFetch({
+  dir: join(workDir, 'cache'),
+  offline,
+  replayLatency,
+  // The local index proxy (tests/typeahead/indexProxy.ts) keeps its own cache of the live index.
+  passthroughHosts: indexBase.startsWith('http://localhost') ? [new URL(indexBase).host] : [],
+});
 // The cities' geocoders call the global fetch, so it is swapped for the caching one.
 globalThis.fetch = cache.fetch;
 
@@ -121,21 +133,40 @@ const timed = async <T>(task: () => T | Promise<T>) => {
 
 const regionById = (id: string | undefined) => REGIONS.find((region) => region.id === id) ?? null;
 
-/** What Enter on the typed text does today (main.ts loadStreet), without the screen. */
+// A branch whose search box takes a row on Enter exports the rule; older ones search the text.
+type EnterPick = (
+  view: { kind: 'rows'; rows: CityRow[] } | { kind: 'closed' },
+  highlighted: number,
+) => number | null;
+const enterPick = (suggestionsUi as unknown as { enterPick?: EnterPick }).enterPick;
+
+/**
+ * What Enter does with nothing highlighted, as main.ts would without the screen: load the row
+ * the branch's `enterPick` takes (as a pick, which skips the coverage check), or else search the
+ * typed text (loadStreet).
+ */
 const pressEnter = async (
   text: string,
   current: Region | null,
   index: AddressIndex,
   near: [number, number],
+  shown: CityRow[],
 ): Promise<EnterOutcome> => {
   let found: Awaited<ReturnType<typeof geocodeAnywhere>>;
   let corner: [string, string] | undefined;
+  const picked = enterPick && shown.length ? enterPick({ kind: 'rows', rows: shown }, -1) : null;
+  const row = picked === null ? undefined : shown[picked];
   try {
-    if (looksLikeCorner(text)) {
+    if (row?.corner) {
+      found = { address: cornerAddress(row.corner), region: row.corner.region };
+      corner = row.corner.streets;
+    } else if (row) {
+      found = await geocodeIn(row.region, row.query, undefined, row.magicKey);
+    } else if (looksLikeCorner(text)) {
       const named = REGIONS.filter((region) => region.says?.test(text));
       const regions = [...new Set([...named, current ?? NYC, NYC, ...REGIONS])];
       const [best] = await searchCorners(index, text, regions, { partial: false, near });
-      if (!best) return { kind: 'miss' };
+      if (!best) return { kind: 'miss', via: 'text' };
       found = { address: cornerAddress(best), region: best.region };
       corner = best.streets;
     } else {
@@ -146,7 +177,7 @@ const pressEnter = async (
     }
   } catch (error) {
     if (verbose) info(`[eval] enter: no city found "${text}": ${String(error)}`);
-    return { kind: 'miss' };
+    return { kind: 'miss', via: row ? 'row' : 'text' };
   }
   return {
     kind: 'found',
@@ -156,7 +187,9 @@ const pressEnter = async (
     borough: found.address.borough,
     lngLat: found.address.lngLat,
     corner,
-    coverageMiss: outsideCoverage(text, found) !== null,
+    // A picked row loads as a pick, which main.ts never checks against coverage.
+    coverageMiss: row ? false : outsideCoverage(text, found) !== null,
+    via: row ? 'row' : 'text',
   };
 };
 
@@ -164,6 +197,10 @@ interface QueryDetail extends QueryResult {
   finalRows: ScoredRow[];
   enterOutcome: EnterOutcome | null;
   keystrokes: KeystrokeTiming[];
+  /** Uncached calls answered empty under --offline while running this query. */
+  offlineMisses: number;
+  /** How long loading the street lists took before typing, or null without an instant path. */
+  warmMs: number | null;
 }
 
 const runQuery = async (query: EvalQuery): Promise<QueryDetail> => {
@@ -175,7 +212,11 @@ const runQuery = async (query: EvalQuery): Promise<QueryDetail> => {
   let lastAsked: string | null = null;
   let shown: CityRow[] = [];
   let keystrokesToCorrect: number | null = null;
+  const offlineBefore = cache.stats.offlineMisses;
+  // Timed apart from typing: in the browser this happens on focus, before the first keystroke.
+  const warmStarted = performance.now();
   if (suggestInstant && index.warm) await index.warm([...new Set([current?.id ?? 'nyc', 'nyc'])]);
+  const warmMs = suggestInstant ? performance.now() - warmStarted : null;
 
   for (let typed = 1; typed <= query.text.length; typed++) {
     // The UI trims before asking, and a trailing space asks nothing new.
@@ -213,7 +254,9 @@ const runQuery = async (query: EvalQuery): Promise<QueryDetail> => {
   }
 
   const finalRows = shown.map(toScored);
-  const enterOutcome = skipEnter ? null : await pressEnter(query.text.trim(), current, index, near);
+  const enterOutcome = skipEnter
+    ? null
+    : await pressEnter(query.text.trim(), current, index, near, shown);
   return {
     id: query.id,
     text: query.text,
@@ -227,6 +270,8 @@ const runQuery = async (query: EvalQuery): Promise<QueryDetail> => {
     finalRows: finalRows.slice(0, 5),
     enterOutcome,
     keystrokes,
+    offlineMisses: cache.stats.offlineMisses - offlineBefore,
+    warmMs,
   };
 };
 
@@ -280,6 +325,10 @@ const gitCommit = () => {
 };
 
 const main = async () => {
+  // An index that answers nothing scores as a broken engine, so a wrong URL stops the run here.
+  const probe = await cache.fetch(`${indexBase}/${ADDRESS_MANIFEST}`);
+  if (!probe.ok)
+    throw new Error(`${indexBase} has no manifest (${probe.status}); is the proxy up?`);
   const queries = querySetSchema.parse(
     JSON.parse(await readFile(join(here, 'queries.json'), 'utf8')),
   );
@@ -290,9 +339,9 @@ const main = async () => {
     process.exitCode = problems.length ? 1 : 0;
     return;
   }
-  const chosen = only
-    ? queries.filter((query) => query.id === only || query.category === only)
-    : queries;
+  const chosen = (
+    cities ? queries.filter((query) => cities.includes(query.expect.city)) : queries
+  ).filter((query) => !only || query.id === only || query.category === only);
   const started = performance.now();
   const details: QueryDetail[] = [];
   for (const [i, query] of chosen.entries()) {
