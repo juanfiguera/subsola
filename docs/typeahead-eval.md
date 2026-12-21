@@ -153,7 +153,7 @@ services p50 143 ms, p90 328 ms. Every run after that made zero requests and gav
   `enterPick` takes (loaded with `geocodeIn`, as a pick), else the typed text through
   `geocodeAnywhere`. Main has no `enterPick`, so its Enter is always the text.
 
-## After: the new type-ahead (feat/type-ahead at ebaaa5a, 2026-12-21)
+## After, step 1: the new type-ahead (feat/type-ahead at ebaaa5a, 2026-12-21)
 
 The new engine adds street lists answered from memory (`suggestInstant`, no debounce), word and
 typo matching, places, and an Enter that takes a confident top row. Street lists are not on
@@ -292,3 +292,85 @@ another city's address:
   address in its query ("Empire State Building" would count if it loaded 350 5th Ave). Enter
   replays the branch's `enterPick`; a highlighted row, recent searches and the miss state are
   not exercised.
+
+## After, step 2: fixes from the evaluation (feat/type-ahead-fixes, 2026-12-21)
+
+The misses and regressions listed under step 1, fixed in the engine and the Enter rule, then the
+same 166 queries run again through the same proxy, scorer and cache. Online and offline gave the
+same numbers; the online run made 11 new requests, all to New York's GeoSearch for the new
+landmark and Plaza rows, now cached, and none to data.subsola.com.
+
+What changed:
+
+- **A typed house number decides.** With a number typed, a row that confirms it comes before any
+  bare street, whichever city is in view, and a bare street is never confident while some row
+  has the number. More streets are checked for the number (24, not the 6 shown), so one in
+  another city isn't cut first. `100 Larkin St`, `400 Broad St`, `1515 Young St`.
+- **Places outside coverage** (src/sources/uncovered.ts): the largest uncovered US cities, the
+  towns next to covered ones and the uncovered states. Named after a comma, typed alone, before
+  a state at the end ("hoboken nj", "123 main st austin tx") or after a street type ("100 main
+  st boston"), they put a row saying so first, nothing after it is confident, no city's lookup
+  is asked, and Enter's coverage check (`outsideCoverage`) now ends in the uncovered message
+  even when a geocoder answered. A place name followed by a street type is the street's name
+  ("E Washington St", "Queens Blvd"), not a place.
+- **A typo with one clear correction** is marked `clearTypo` and Enter takes it: the best row is
+  the whole name, and no other street is as near (with a number typed, only streets that have
+  that number count, so "350 fith ave" is 5th Ave, not a tie with Fish Ave, which has no 350).
+  It is taken at once, not after the typed text misses: the geocoders rarely miss outright on a
+  typo, they answer elsewhere ("233 brodway" was 233 Broadway in San Francisco), so a fallback
+  after a miss would almost never run.
+- **A started word that fits two streets** ("1 Cent": CENTRAL and CENTRE) leaves the top row
+  not confident, so Enter searches the text, as main did. "Flatbu" stays confident: FLATBUSH
+  AVE EXT is the same word read further.
+- **Grand Concourse**: CONCOURSE and New York's CONC are one word in the engine, the corner
+  search and normalizeAddress. File keys are the first three characters, so no key moves.
+- **Landmarks**: Empire State Building, Rockefeller Center, Yankee Stadium and Barclays Center,
+  each geocoded through GeoSearch and checked against the map.
+- **Plaza**: GeoSearch finds "1 POLICE PLAZA" but nothing for the index's "1 POLICE PLZ", so
+  `indexQuery` spells PLZ out for New York (checked live for Police, Penn and Rockefeller Plaza).
+
+|                                       | hit@1   | hit@5    | Enter lands right | median keystrokes to correct |
+| ------------------------------------- | ------- | -------- | ----------------- | ---------------------------- |
+| (a) All 166, before                   | 61%     | 66%      | 70%               | 6.0                          |
+| (a) All 166, step 1                   | 86%     | 90%      | 82%               | 7.0                          |
+| (a) All 166, **step 2**               | **95%** | **96%**  | **95%**           | 6.0                          |
+| (b) NYC, Dallas, DC (114), before     | 57%     | 62%      | 75%               | 6.0                          |
+| (b) NYC, Dallas, DC (114), step 1     | 93%     | 95%      | 88%               | 6.0                          |
+| (b) NYC, Dallas, DC (114), **step 2** | **99%** | **100%** | **100%**          | 5.0                          |
+
+No query that was right before (main) or at step 1 is wrong now, on hit@1, hit@5 or Enter.
+
+**By category**, hit@5 (Enter in brackets), step 2:
+
+|                    | (a) before  | (a) step 2  | (b) before  | (b) step 2  |
+| ------------------ | ----------- | ----------- | ----------- | ----------- |
+| full_address       | 90% (79%)   | 100% (100%) | 84% (89%)   | 100% (100%) |
+| address_with_place | 73% (81%)   | 92% (92%)   | 73% (82%)   | 100% (100%) |
+| bare_street        | 100% (100%) | 100% (100%) | 100% (100%) | 100% (100%) |
+| partial_street     | 78% (33%)   | 100% (100%) | 75% (38%)   | 100% (100%) |
+| wrong_order        | 83% (67%)   | 100% (100%) | 83% (67%)   | 100% (100%) |
+| ordinal            | 40% (100%)  | 100% (100%) | 33% (100%)  | 100% (100%) |
+| abbreviation       | 60% (60%)   | 100% (100%) | 56% (56%)   | 100% (100%) |
+| typo               | 0% (18%)    | 100% (100%) | 0% (10%)    | 100% (100%) |
+| landmark           | 38% (69%)   | 100% (100%) | 45% (82%)   | 100% (100%) |
+| corner             | 93% (87%)   | 100% (93%)  | 91% (91%)   | 100% (100%) |
+| apartment          | 0% (100%)   | 100% (100%) | 0% (100%)   | 100% (100%) |
+| ambiguous          | 50% (42%)   | 58% (58%)   | 83% (83%)   | 100% (100%) |
+| uncovered          | 82% (64%)   | 100% (100%) | n/a         | n/a         |
+
+Latency is unchanged: the instant path is 0.7 ms p50 and 1.8 ms p90 per keystroke, though it
+now looks at 24 hits instead of 6.
+
+### Remaining misses
+
+All in cities with no street list yet:
+
+- `mission st`, `market st`, `sunset blvd`, `colfax ave` with the map in their city, and
+  `brickell ave`: those cities' streets aren't in memory, so New York's lead (Brickell gets a
+  typo row, BRIELLE AVE). A street list for each city fixes them.
+- `525 w santa clara st san jose ca 95113`, `601 biscayne blvd miami fl`: the city and state
+  after the street with no comma; the address files are matched on the whole text, and those
+  cities have no street list to read the place words off.
+- `michigan ave and randolph` (Chicago): a corner, and Enter takes DC's Michigan Ave NE &
+  Randolph St NE. Corners were outside this round.
+- `1 Cent` is right on Enter again, but 1 Central Park W is still the top row while typing.
