@@ -13,6 +13,7 @@ import {
   type SearchHit,
 } from './streetSearch';
 import { uniqueBy } from './suggestQuery';
+import { uncoveredPlace } from './uncovered';
 
 /** What a row is, for its icon. Every kind loads through `query` but a corner, which has `corner`. */
 export type SuggestionKind = 'address' | 'street' | 'corner' | 'place';
@@ -35,6 +36,16 @@ export interface CitySuggestion extends AddressSuggestion {
   typo?: boolean;
   /** From the person's recent searches (src/ui/recentSearches.ts), not from what was typed. */
   recent?: boolean;
+  /**
+   * The top row of a typo search whose correction is unambiguous (every equally good row is the
+   * same street), so Enter can take it though it isn't `confident`.
+   */
+  clearTypo?: boolean;
+  /**
+   * Set on a row that only says the text names a place Subsola doesn't cover ("Jersey City");
+   * it loads nothing. It leads the list, and no row after it is confident.
+   */
+  uncovered?: boolean;
 }
 
 /** Rows shown under the search box at most. */
@@ -108,9 +119,15 @@ export const streetPart = (text: string) => {
 // which find nothing for a bare street line. The rest read the line back as typed.
 const PLACE_IN_QUERY = new Set(['nyc', 'la', 'sd']);
 
+// GeoSearch finds "1 POLICE PLAZA" but nothing for the index's "1 POLICE PLZ" (checked live on
+// 2026-12-21 for Police, Penn and Rockefeller Plaza); the other short forms it reads.
+const spelledForNyc = (line: string) => line.replace(/\bPLZ\b/g, 'PLAZA');
+
 /** What to hand the city's geocoder for an address from the index. */
-export const indexQuery = (region: Region, line: string, place: string) =>
-  PLACE_IN_QUERY.has(region.id) && place ? `${line}, ${place}` : line;
+export const indexQuery = (region: Region, line: string, place: string) => {
+  const spelled = region.id === 'nyc' ? spelledForNyc(line) : line;
+  return PLACE_IN_QUERY.has(region.id) && place ? `${spelled}, ${place}` : spelled;
+};
 
 // The address files are cut by the start of the address, so they answer only text that starts
 // with a house number.
@@ -283,18 +300,132 @@ const confirmedFirst = (rows: CitySuggestion[]) =>
     rowKey,
   );
 
-/** The rows hits make from memory alone, an address only where its file is already loaded. */
-const instantRows = (hits: SearchHit[], index: AddressIndex) =>
-  confirmedFirst(
-    hits.map((hit) =>
-      hitRow(
-        hit,
-        hit.houseNumber && hit.kind === 'street'
-          ? index.addressNow?.(hit.city, hit.houseNumber, hit.name, hit.place)
-          : undefined,
-      ),
-    ),
+/** Each hit's address from memory alone: undefined where its file isn't loaded yet. */
+const foundNow = (hits: SearchHit[], index: AddressIndex) =>
+  hits.map((hit) =>
+    hit.houseNumber && hit.kind === 'street'
+      ? index.addressNow?.(hit.city, hit.houseNumber, hit.name, hit.place)
+      : undefined,
   );
+
+// Hits looked at past the rows shown: more streets to confirm a typed house number on, so one in
+// another city isn't cut before it is checked, and enough to see whether a typo is ambiguous.
+const WIDE = 24;
+
+/** What the best hit is worth to Enter, by the streets that compete with it. */
+export interface TopVerdict {
+  /**
+   * The street a typo search unambiguously corrects to: the best hit is a whole name (typos
+   * allowed), and every other whole-name hit as good has the same name, in whatever city or
+   * borough. "brodway" is BROADWAY; a typo as near to two streets is neither.
+   */
+  typoName: string | null;
+  /**
+   * The best hit's name when what was typed is only the start of it and, just as well, of another
+   * street's: "1 Cent" is 1 Central Park W and 1 Centre St alike, so Enter shouldn't choose.
+   */
+  ambiguousName: string | null;
+}
+
+/**
+ * Judges the best hit against its rivals. With a house number typed, only streets where that
+ * number is known to exist compete (`found`, per hit), so "350 fith ave" is 350 5th Ave, not
+ * a tie with Fish Ave, which has no 350.
+ */
+export const topVerdict = (
+  hits: SearchHit[],
+  found: (IndexedLine | null | undefined)[],
+  text = '',
+): TopVerdict => {
+  const numbered = hits.some((hit) => hit.houseNumber);
+  const pool = numbered ? hits.filter((_, i) => found[i]) : hits;
+  const [top, ...rest] = pool;
+  const verdict: TopVerdict = { typoName: null, ambiguousName: null };
+  if (!top) return verdict;
+  const other = (hit: SearchHit) => hit.name !== top.name;
+  if (top.typo) {
+    if (
+      top.complete &&
+      !rest.some((hit) => other(hit) && hit.complete && hit.quality <= top.quality)
+    )
+      verdict.typoName = top.name;
+    return verdict;
+  }
+  // The word the last typed letters start: CENTRAL and CENTRE for "cent" are two streets, but
+  // FLATBUSH AVE and FLATBUSH AVE EXT for "flatbu" are one name read further.
+  const last = /([a-z0-9]+)\s*$/i.exec(text)?.[1]?.toUpperCase();
+  const startedWord = (hit: SearchHit) =>
+    last ? hit.name.split(/\s+/).find((word) => word.startsWith(last)) : undefined;
+  const topWord = startedWord(top);
+  if (
+    !top.complete &&
+    topWord &&
+    rest.some((hit) => {
+      const word = startedWord(hit);
+      return (
+        other(hit) &&
+        !hit.complete &&
+        hit.kind === top.kind &&
+        hit.quality === top.quality &&
+        word !== undefined &&
+        word !== topWord
+      );
+    })
+  )
+    verdict.ambiguousName = top.name;
+  return verdict;
+};
+
+const rowNames = (row: CitySuggestion, name: string) =>
+  row.kind === 'address' ? row.line.endsWith(` ${name}`) : row.line === name;
+
+/**
+ * The last word on the rows, shared by both paths: with a house number typed, a row that confirms
+ * it comes before any bare street and leaves no bare street confident; a clear typo winner may
+ * be taken by Enter; and an uncovered place named leads with a row that says so, with nothing
+ * after it confident.
+ */
+export const finishRows = (
+  rows: CitySuggestion[],
+  text: string,
+  { numbered, typoName, ambiguousName }: { numbered: boolean } & TopVerdict,
+): CitySuggestion[] => {
+  let out = rows;
+  if (numbered && out.some((row) => row.kind === 'address')) {
+    out = [
+      ...out.filter((row) => row.kind === 'address'),
+      ...out
+        .filter((row) => row.kind !== 'address')
+        .map((row) => (row.kind === 'street' ? { ...row, confident: false } : row)),
+    ];
+  }
+  const top = out[0];
+  if (
+    typoName &&
+    top?.typo &&
+    rowNames(top, typoName) &&
+    // With a number typed, only an address that has it.
+    (!numbered || top.kind === 'address')
+  )
+    out = [{ ...top, clearTypo: true }, ...out.slice(1)];
+  else if (ambiguousName && top && rowNames(top, ambiguousName))
+    out = [{ ...top, confident: false }, ...out.slice(1)];
+  const place = uncoveredPlace(text);
+  if (!place) return out;
+  const here = out[0]?.region ?? NYC;
+  return [
+    {
+      kind: 'place',
+      line: place.name,
+      place: place.state ? 'State not covered' : 'City not covered',
+      query: text,
+      region: here,
+      uncovered: true,
+      confident: false,
+    },
+    ...out.map((row) => ({ ...row, confident: false, clearTypo: false })),
+  ];
+};
 
 /**
  * Suggestions from memory alone, for the keystroke just typed: synchronous, no request. Null
@@ -317,7 +448,13 @@ export const suggestInstant = (
   const here = current ?? NYC;
   const needed = [here.id, ...citiesNamed(text, zipCities)];
   if (!needed.every((city) => index.streetsLoaded(city))) return null;
-  return instantRows(searchLocal(text, here, index, limit, near), index).slice(0, limit);
+  const hits = searchLocal(text, here, index, Math.max(limit, WIDE), near);
+  const found = foundNow(hits, index);
+  const rows = finishRows(confirmedFirst(hits.map((hit, i) => hitRow(hit, found[i]))), text, {
+    numbered: hits.some((hit) => hit.houseNumber),
+    ...topVerdict(hits, found, text),
+  });
+  return rows.slice(0, limit);
 };
 
 /**
@@ -364,20 +501,19 @@ export const suggestAddresses = async (
   await index.warm([...new Set([...asked.map((region) => region.id), here.id, ...named])]);
   if (signal?.aborted) return [];
 
-  const hits = searchLocal(text, here, index, limit, near);
-  const local = confirmedFirst(
-    await Promise.all(
-      hits.map(async (hit) => {
-        if (!hit.houseNumber || hit.kind !== 'street' || !index.address) return hitRow(hit, null);
-        try {
-          return hitRow(hit, await index.address(hit.city, hit.houseNumber, hit.name, hit.place));
-        } catch (error) {
-          failed(REGION_BY_ID.get(hit.city)!.short, error, signal);
-          return hitRow(hit, null);
-        }
-      }),
-    ),
+  const hits = searchLocal(text, here, index, Math.max(limit, WIDE), near);
+  const confirmed = await Promise.all(
+    hits.map(async (hit): Promise<IndexedLine | null> => {
+      if (!hit.houseNumber || hit.kind !== 'street' || !index.address) return null;
+      try {
+        return await index.address(hit.city, hit.houseNumber, hit.name, hit.place);
+      } catch (error) {
+        failed(REGION_BY_ID.get(hit.city)!.short, error, signal);
+        return null;
+      }
+    }),
   );
+  const local = confirmedFirst(hits.map((hit, i) => hitRow(hit, confirmed[i])));
 
   // A house number typed first still reads the address files as before: "233" alone, before
   // any street, lists the addresses that start with it. Every city, since it sends nothing.
@@ -411,12 +547,22 @@ export const suggestAddresses = async (
       }
     }),
   );
-  const found = uniqueBy([...local, ...mergeSuggestions(byNumber, limit)], rowKey);
+  const found = finishRows(
+    uniqueBy([...local, ...mergeSuggestions(byNumber, limit)], rowKey),
+    text,
+    {
+      numbered: numbered || hits.some((hit) => hit.houseNumber),
+      ...topVerdict(hits, confirmed, text),
+    },
+  ).slice(0, limit);
 
   // A city's own lookup, only for the chosen cities, and only those that have nothing local
-  // tonight, or when nothing local answered at all.
-  const remote = asked.filter((region) => !found.length || noIndex.has(region));
-  if (!remote.length) return found.slice(0, limit);
+  // tonight, or when nothing local answered at all. Never for a place outside them all: it
+  // isn't theirs to answer, and the text needn't go anywhere.
+  const remote = found[0]?.uncovered
+    ? []
+    : asked.filter((region) => !found.length || noIndex.has(region));
+  if (!remote.length) return found;
   const lists = await Promise.all(
     remote.map(async (region): Promise<CitySuggestion[]> => {
       try {

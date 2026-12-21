@@ -2,6 +2,7 @@ import { REGIONS, type Region } from '../regions';
 import type { GeocodedAddress } from '../sources/geocode';
 import { knownPlace, namedPlaces, placeProblem } from '../../server/mcp/placeNames';
 import { namesAnotherPlace } from '../../server/mcp/places';
+import { uncoveredPlace } from '../sources/uncovered';
 import type { CoverageMiss } from './coverage';
 
 /**
@@ -13,6 +14,19 @@ import type { CoverageMiss } from './coverage';
  *
  * `found` is what a geocoder answered, or null when none did.
  */
+/**
+ * What the type-ahead's list of uncovered places catches that the checks above don't: a city
+ * without a comma ("hoboken nj", "123 main st austin tx") or typed alone ("atlanta"). A
+ * geocoder answering anyway, as New York's does, is the lookalike this exists to stop.
+ */
+const uncovered = (typed: string): CoverageMiss | null => {
+  const place = uncoveredPlace(typed);
+  if (!place) return null;
+  return place.state
+    ? { kind: 'other-state', typed }
+    : { kind: 'unknown-place', typed, place: place.name };
+};
+
 export const outsideCoverage = (
   typed: string,
   found: { address: GeocodedAddress; region: Region } | null,
@@ -22,11 +36,11 @@ export const outsideCoverage = (
     if (problem?.kind === 'other-state') return { kind: 'other-state', typed };
     if (problem?.kind === 'unknown-place')
       return { kind: 'unknown-place', typed, place: problem.place };
-    return null;
+    return uncovered(typed);
   }
   const unknown = namedPlaces(typed).find((place) => !knownPlace(place));
   if (unknown) return { kind: 'unknown-place', typed, place: unknown };
   if (REGIONS.every((region) => namesAnotherPlace(typed, region)))
     return { kind: 'other-state', typed };
-  return null;
+  return uncovered(typed);
 };

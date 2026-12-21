@@ -3275,8 +3275,11 @@ const searchBox = attachSuggestions({
       ...(row.kind && { kind: row.kind }),
       ...(row.recent && { recent: true }),
     });
-    // A recent corner keeps only its name, and searching the name finds the corner again.
-    void loadAddress(row.recent && row.kind === 'corner' ? row.line : row);
+    // A recent corner keeps only its name, and searching the name finds the corner again. A row
+    // saying the place isn't covered searches the text, which ends in the coverage message.
+    void loadAddress(
+      row.uncovered ? row.query : row.recent && row.kind === 'corner' ? row.line : row,
+    );
     ui.input.blur();
   },
   onLatency: (ms, source) => {
