@@ -431,6 +431,8 @@ let urlTimer: ReturnType<typeof setTimeout> | undefined;
 /** Whether the street on screen is the one the map opens on, before any search of the visitor's. */
 let onStart = false;
 const START_PLACEHOLDER = 'Search address';
+// Where the box beside the name and tagline is too narrow for the whole prompt.
+const narrowPhone = window.matchMedia('(max-width: 480px)');
 
 const GUIDE_KEY = 'subsola:guide-seen';
 // Storage can be blocked (private windows, strict settings); then the guide shows each visit.
@@ -2148,9 +2150,9 @@ const loadStreet = async (
   // the box is typing over a load they didn't ask for, like the default street on first open,
   // and keeps their text.
   if (document.activeElement !== ui.input) ui.input.value = '';
-  // On a phone the name and tagline share the bar with the box, so its prompt stays short.
+  // On a narrow phone the name and tagline leave the box little room, so its prompt stays short.
   ui.input.placeholder = onStart
-    ? phone.matches
+    ? narrowPhone.matches
       ? 'Search'
       : START_PLACEHOLDER
     : firstLine(address.label);
