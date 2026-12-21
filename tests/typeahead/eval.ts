@@ -68,16 +68,17 @@ const centerOf = (region: Region): [number, number] => {
   return [(west + east) / 2, (south + north) / 2];
 };
 
-// The engine under test is whatever this branch has. `suggestInstant`, if a branch adds it, is
-// called with suggestAddresses's arguments minus the signal; adjust here if its shape differs.
+// The engine under test is whatever this branch has. `suggestInstant` answers from memory only
+// (null until the street lists it needs are loaded), so each visit warms them first, as the search
+// box does on focus.
 type CityRow = suggestModule.CitySuggestion;
 type InstantSuggest = (
   text: string,
   current: Region | null,
+  index: AddressIndex,
   limit: number,
-  index?: AddressIndex,
   near?: [number, number],
-) => CityRow[] | Promise<CityRow[]>;
+) => CityRow[] | null;
 const suggestInstant = (suggestModule as unknown as { suggestInstant?: InstantSuggest })
   .suggestInstant;
 const MIN_CHARS = suggestionsUi.MIN_CHARS;
@@ -85,13 +86,13 @@ const DEBOUNCE_MS = suggestionsUi.DEBOUNCE_MS;
 const LIMIT = suggestModule.SUGGESTION_LIMIT;
 
 const toScored = (row: CityRow): ScoredRow => {
-  const extra = row as CityRow & { uncovered?: boolean; kind?: string };
+  const extra = row as CityRow & { uncovered?: boolean };
   return {
     city: row.region?.id ?? 'unknown',
     line: row.line,
     place: row.place ?? '',
     corner: row.corner?.streets,
-    uncovered: extra.uncovered === true || extra.kind === 'uncovered',
+    uncovered: extra.uncovered === true,
   };
 };
 
@@ -174,6 +175,7 @@ const runQuery = async (query: EvalQuery): Promise<QueryDetail> => {
   let lastAsked: string | null = null;
   let shown: CityRow[] = [];
   let keystrokesToCorrect: number | null = null;
+  if (suggestInstant && index.warm) await index.warm([...new Set([current?.id ?? 'nyc', 'nyc'])]);
 
   for (let typed = 1; typed <= query.text.length; typed++) {
     // The UI trims before asking, and a trailing space asks nothing new.
@@ -182,8 +184,8 @@ const runQuery = async (query: EvalQuery): Promise<QueryDetail> => {
       lastAsked = text;
       let instantRows: CityRow[] = [];
       if (suggestInstant) {
-        const run = await timed(() => suggestInstant(text, current, LIMIT, index, near));
-        instantRows = run.value;
+        const run = await timed(() => suggestInstant(text, current, index, LIMIT, near));
+        instantRows = run.value ?? [];
         keystrokes.push({ path: 'instant', chars: typed, ms: run.ms, cold: run.fetches > 0 });
         // Rows on screen before the debounce count too: that is the point of answering instantly.
         if (
