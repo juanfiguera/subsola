@@ -53,6 +53,11 @@ export interface SearchOptions {
   nearPlace?: string;
   /** The cities a five digit ZIP belongs to, for "10007" or "Broadway 10007". */
   zipCities?: (zip: string) => string[];
+  /**
+   * Typos forgiven on top of the usual, from three letters: for the closest rows offered when
+   * nothing matched, never for the rows themselves.
+   */
+  extraTypos?: number;
 }
 
 // The same word spelled other ways in city records: "ST" is Street and Saint ("ST MARKS PL"),
@@ -335,10 +340,11 @@ const TYPO = 2;
  * `typos`) the start of it but for a typo or two, the first letter always right. A typed number
  * never forgives a typo: 34 isn't 35.
  */
-const wordQualities = (token: Token, forms: string[][], typos: boolean): Uint8Array => {
+const wordQualities = (token: Token, forms: string[][], typos: boolean, extra = 0): Uint8Array => {
   const out = new Uint8Array(forms.length).fill(NO_MATCH);
   const typed = token.word;
-  const allowed = typos && /^[A-Z]+$/.test(typed) ? typosAllowed(typed) : 0;
+  const letters = /^[A-Z]+$/.test(typed);
+  const allowed = typos && letters ? typosAllowed(typed) + (typed.length >= 3 ? extra : 0) : 0;
   for (let id = 0; id < forms.length; id++) {
     const spellings = forms[id]!;
     let best = NO_MATCH;
@@ -456,7 +462,11 @@ const searchOnce = (
     const qualities = new Map<number, Uint8Array>();
     for (const reading of readable)
       for (const i of reading.street)
-        if (!qualities.has(i)) qualities.set(i, wordQualities(tokens[i]!, source.forms, typos));
+        if (!qualities.has(i))
+          qualities.set(
+            i,
+            wordQualities(tokens[i]!, source.forms, typos, typos ? options.extraTypos : 0),
+          );
     for (let e = 0; e < source.entries.length; e++) {
       const entry = source.entries[e]!;
       let best: Ranked | null = null;
@@ -518,7 +528,7 @@ export const searchStreets = (
 ): SearchHit[] => {
   const { tokens, readings } = parse(text, options.zipCities);
   if (!readings.length || options.limit <= 0) return [];
-  let hits = searchOnce(tokens, readings, sources, options, false);
+  let hits = options.extraTypos ? [] : searchOnce(tokens, readings, sources, options, false);
   if (!hits.length) hits = searchOnce(tokens, readings, sources, options, true);
   return hits.map(({ source, entry, quality, typo, houseNumber }) => ({
     ...sources[source]!.entries[entry]!,

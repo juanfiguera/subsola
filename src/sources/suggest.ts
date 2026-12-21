@@ -26,6 +26,15 @@ export interface CitySuggestion extends AddressSuggestion {
   corner?: FoundCorner;
   /** Other corners named as well, to keep on offer once this one loads. */
   cornerChoices?: FoundCorner[];
+  /**
+   * Every typed word was a whole word or the start of one in the row, with no typo forgiven, so
+   * Enter can take the row without it being highlighted. Unset on a city's own lookup's rows.
+   */
+  confident?: boolean;
+  /** A typo was forgiven to find it. */
+  typo?: boolean;
+  /** From the person's recent searches (src/ui/recentSearches.ts), not from what was typed. */
+  recent?: boolean;
 }
 
 /** Rows shown under the search box at most. */
@@ -166,6 +175,8 @@ const suggestWithoutStreets = async (
             kind: 'address',
             query: indexQuery(region, row.line, row.place),
             region,
+            // The index answers only addresses that start with what was typed.
+            confident: true,
           }));
         // Only the chosen cities' own lookups are asked; the rest are reached through the index.
         if (!asked.includes(region)) return [];
@@ -219,6 +230,7 @@ const searchLocal = (
   index: AddressIndex & Required<Pick<AddressIndex, 'streetList'>>,
   limit: number,
   near: [number, number] | undefined,
+  extraTypos = 0,
 ): SearchHit[] => {
   const lists = REGIONS.flatMap((region) => {
     const list = index.streetList(region.id);
@@ -230,14 +242,16 @@ const searchLocal = (
     // Only New York's streets are filed by borough; elsewhere the city in view already decides.
     ...(here === NYC && near && { nearPlace: nearestBorough(near) }),
     zipCities,
+    ...(extraTypos && { extraTypos }),
   });
 };
 
 /** A row for a hit: a place, a confirmed address, or the street, which loads at a real number. */
 const hitRow = (hit: SearchHit, found: IndexedLine | null | undefined): CitySuggestion => {
   const region = REGION_BY_ID.get(hit.city)!;
+  const match = hit.typo ? { confident: false, typo: true } : { confident: true };
   if (hit.kind === 'place')
-    return { kind: 'place', line: hit.name, place: hit.place, query: hit.number, region };
+    return { kind: 'place', line: hit.name, place: hit.place, query: hit.number, region, ...match };
   if (found)
     return {
       kind: 'address',
@@ -245,6 +259,7 @@ const hitRow = (hit: SearchHit, found: IndexedLine | null | undefined): CitySugg
       place: found.place,
       query: indexQuery(region, found.line, found.place),
       region,
+      ...match,
     };
   return {
     kind: 'street',
@@ -252,6 +267,7 @@ const hitRow = (hit: SearchHit, found: IndexedLine | null | undefined): CitySugg
     place: hit.place,
     query: indexQuery(region, `${hit.number} ${hit.name}`, hit.place),
     region,
+    ...match,
   };
 };
 
@@ -302,6 +318,21 @@ export const suggestInstant = (
   const needed = [here.id, ...citiesNamed(text, zipCities)];
   if (!needed.every((city) => index.streetsLoaded(city))) return null;
   return instantRows(searchLocal(text, here, index, limit, near), index).slice(0, limit);
+};
+
+/**
+ * The nearest streets and places to text that matched nothing, forgiving one typo more than the
+ * rows do, for the search box's miss message. From memory only, so empty until the lists load.
+ */
+export const suggestClosest = (
+  text: string,
+  current: Region | null,
+  index: AddressIndex | null | undefined,
+  limit = 3,
+): CitySuggestion[] => {
+  if (!index || !searchable(index) || !text.trim() || looksLikeCorner(text)) return [];
+  const hits = searchLocal(text, current ?? NYC, index, limit, undefined, 1);
+  return confirmedFirst(hits.map((hit) => ({ ...hitRow(hit, null), confident: false })));
 };
 
 /**
@@ -372,6 +403,7 @@ export const suggestAddresses = async (
           kind: 'address',
           query: indexQuery(region, row.line, row.place),
           region,
+          confident: true,
         }));
       } catch (error) {
         failed(region.short, error, signal);
