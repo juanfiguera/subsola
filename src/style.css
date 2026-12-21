@@ -456,6 +456,30 @@ svg {
   box-shadow: inset 0 -2px 0 var(--ink);
 }
 
+/* In the desktop toolbar the three views read as one choice: a segmented control, the picked
+   one raised on a recessed track. */
+@media (min-width: 901px) and (min-height: 521px) {
+  .toolbar .views {
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--panel-2);
+  }
+
+  .toolbar .views button {
+    padding: 5px 10px;
+    border-radius: 7px;
+  }
+
+  .toolbar .views button:hover {
+    background: none;
+  }
+
+  .toolbar .views button[aria-pressed='true'] {
+    background: var(--panel);
+    box-shadow: 0 1px 3px rgb(20 30 50 / 0.16);
+  }
+}
+
 .search {
   flex: 1;
   /* The bar's main control, centered in the room the camera tabs left when they moved down to
@@ -2412,10 +2436,22 @@ svg {
   }
 }
 
-/* Between the side panels there's room for the toolbar's icons, not all its words. */
+/* Between the side panels there's room for the toolbar's icons, not all its words: the aerial
+   photo switch shows its picture instead of its name. */
 @media (max-width: 1180px) {
   .toolbar .control-label {
     display: none;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1180px) and (min-height: 521px) {
+  .toolbar > .photo-toggle .photo-icon {
+    display: block;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
   }
 }
 
