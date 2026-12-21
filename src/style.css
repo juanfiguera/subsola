@@ -2156,21 +2156,10 @@ svg {
   background: var(--ink-hover);
 }
 
-.dig-cta svg,
-.toolbar-dig svg {
+.dig-cta svg {
   width: 16px;
   height: 16px;
   stroke-width: 1.8;
-}
-
-.toolbar > .toolbar-dig {
-  background: var(--ink);
-  color: var(--on-ink);
-}
-
-.toolbar > .toolbar-dig:hover {
-  background: var(--ink-hover);
-  color: var(--on-ink);
 }
 
 .verdict {
@@ -2729,8 +2718,7 @@ svg {
     display: contents;
   }
 
-  /* A thumb turns the map with two fingers, and the card has its own "Check a spot". */
-  .toolbar > .toolbar-dig,
+  /* A thumb turns the map with two fingers. */
   .toolbar > .toolbar-rule,
   .toolbar > [data-rotate] {
     display: none;

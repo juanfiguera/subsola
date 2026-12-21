@@ -214,7 +214,6 @@ const ui = {
   input: byId<HTMLInputElement>('search-input'),
   card: byId('card'),
   layers: byId('layers'),
-  dig: byId<HTMLButtonElement>('dig'),
   groundPhoto: byId<HTMLButtonElement>('ground-photo'),
   stretch: byId<HTMLButtonElement>('stretch'),
   stretchValue: byId('stretch-value'),
@@ -3076,7 +3075,6 @@ const cycleStretch = () => {
   renderScene();
 };
 
-ui.dig.addEventListener('click', startProbing);
 const toggleAerialPhoto = () => setGround(state.ground === 'photo' ? 'plan' : 'photo');
 ui.groundPhoto.addEventListener('click', toggleAerialPhoto);
 ui.stretch.addEventListener('click', cycleStretch);
