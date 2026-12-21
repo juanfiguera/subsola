@@ -2,15 +2,21 @@ import type { CitySuggestion } from '../sources/suggest';
 import { prettyAddress } from './dom';
 
 /**
- * Type-ahead under the search box, as an ARIA combobox: the input owns a listbox of addresses,
- * Up and Down move through it, Enter picks the highlighted row (or searches as before when none
- * is), Escape and leaving the box close it. The requests themselves live in
- * src/sources/suggest.ts; this is the list and its timing.
+ * The search box's type-ahead, without the page: what to show for each keystroke and when. The
+ * rows come from src/sources/suggest.ts; the list itself, an ARIA combobox, is drawn by
+ * src/ui/searchBox.ts. Rows answered from memory show on the keystroke itself; the network path
+ * waits for a pause in typing and replaces them only if the text is still the same.
  */
 
-/** Characters typed before anything is asked; fewer match too much to help. */
+/**
+ * Characters typed before the network is asked; fewer match too much to help. Memory answers
+ * from the first letter, since asking it costs nothing.
+ */
 export const MIN_CHARS = 3;
-/** Quiet time after a keystroke before asking, so a quick typist sends one request, not five. */
+/**
+ * Quiet time after a keystroke before asking the network, so a quick typist sends one request,
+ * not five. Memory's answer never waits for it.
+ */
 export const DEBOUNCE_MS = 220;
 
 /**
@@ -108,170 +114,203 @@ export const createSuggestionRequests = ({
 };
 
 /** "233 BROADWAY" as people write it, keeping a spelled-out "200 North Spring Street" readable. */
-const lineOf = (row: CitySuggestion) =>
-  // A corner's line is already written as people say it ("9th Ave & W 35th St").
-  row.corner ? row.line : prettyAddress(row.line.toUpperCase());
+export const lineOf = (row: CitySuggestion) =>
+  // A corner's line is already written as people say it ("9th Ave & W 35th St"), and a place's
+  // name is its own ("Times Square", not "Times Sq").
+  row.corner || row.kind === 'place' || row.kind === 'corner'
+    ? row.line
+    : prettyAddress(row.line.toUpperCase());
 
-const placeOf = (row: CitySuggestion) =>
+export const placeOf = (row: CitySuggestion) =>
   // New York's rows name the borough; the city itself goes without saying beside it.
   row.region.id === 'nyc' ? `${prettyAddress(row.place)}, NY` : row.region.name;
 
 /**
- * Wires the list to the search box. `onPick` loads the row; Enter with nothing highlighted is
- * left to the form's own submit.
+ * The parts of a row to bold, as [start, end) pairs: the start of each word that a typed word
+ * begins, in the row's order, since the search matches words in any order ("sq w union" bolds
+ * three words of "Union Sq W"). A row that starts with the whole typed text bolds that run.
  */
-export const attachSuggestions = ({
-  form,
-  input,
+export const matchedRanges = (line: string, typed: string): [number, number][] => {
+  const want = typed.trim().toLowerCase().replace(/\s+/g, ' ');
+  const whole = matchedLength(line, typed);
+  if (want && whole === want.length) return [[0, whole]];
+  const words = [...line.matchAll(/[a-z0-9]+/gi)].map((match) => ({
+    start: match.index,
+    text: match[0].toLowerCase(),
+  }));
+  const used = new Set<number>();
+  const ranges: [number, number][] = [];
+  for (const part of want.split(/[^a-z0-9]+/).filter(Boolean)) {
+    const at = words.findIndex((word, i) => !used.has(i) && word.text.startsWith(part));
+    if (at < 0) continue;
+    used.add(at);
+    ranges.push([words[at]!.start, words[at]!.start + part.length]);
+  }
+  return ranges.sort((a, b) => a[0] - b[0]);
+};
+
+/** What the list shows. */
+export type TypeaheadView =
+  /** Nothing: the box isn't in use, or a letter or two with nothing loaded to answer them. */
+  | { kind: 'closed' }
+  /** Focused and empty: recent searches, or streets to try. */
+  | { kind: 'start' }
+  | { kind: 'rows'; rows: CitySuggestion[]; text: string; source: 'instant' | 'async' }
+  /** Nothing matched, in memory or over the network: the message, and any near spellings. */
+  | { kind: 'miss'; text: string; closest: CitySuggestion[] };
+
+const rowKey = (row: CitySuggestion) => `${row.region.id}|${row.kind}|${row.line}|${row.place}`;
+
+/** Whether two lists are the same rows in the same order, so the second needn't be drawn. */
+export const sameRows = (a: CitySuggestion[], b: CitySuggestion[]) =>
+  a.length === b.length && a.every((row, i) => rowKey(row) === rowKey(b[i]!));
+
+/** A wait longer than this for the network shows a quiet spinner; shorter ones show nothing. */
+export const SPINNER_MS = 300;
+
+export interface Typeahead {
+  /** Call on every edit, with what's in the box. */
+  update: (text: string) => void;
+  /** Asks memory again for the same text, once more of it has loaded. */
+  refresh: () => void;
+  /** Stops anything pending and closes the list, for a pick, Enter or leaving the box. */
+  cancel: () => void;
+  /** What's on show now. */
+  view: () => TypeaheadView;
+  /** Whether the text now in the box had rows from memory, and from typo matching. */
+  found: () => { instantRows: boolean; typoRows: boolean };
+}
+
+/**
+ * Each keystroke asks memory first (`instant`, null when the street lists aren't loaded) and
+ * shows its rows at once; the network path (`ask`) is debounced and replaces them only for the
+ * same text. Rows on show stay until new ones are ready, so the list never blinks empty while
+ * typing; only when both paths come back empty does it say so, with the closest spellings.
+ */
+export const createTypeahead = ({
+  instant,
   ask,
-  onPick,
+  closest,
+  render,
+  loading,
+  minChars = MIN_CHARS,
+  debounceMs = DEBOUNCE_MS,
+  spinnerMs = SPINNER_MS,
 }: {
-  form: HTMLFormElement;
-  input: HTMLInputElement;
+  instant: (text: string) => CitySuggestion[] | null;
   ask: (text: string, signal: AbortSignal) => Promise<CitySuggestion[]>;
-  onPick: (row: CitySuggestion) => void;
-}) => {
-  const list = document.createElement('ul');
-  list.id = 'search-suggestions';
-  list.className = 'suggestions';
-  list.setAttribute('role', 'listbox');
-  list.setAttribute('aria-label', 'Suggested addresses');
-  list.hidden = true;
-  // Says how many rows came, for screen readers; the list itself isn't announced on its own.
-  const status = document.createElement('span');
-  status.className = 'suggestions-status';
-  status.setAttribute('role', 'status');
-  form.append(list, status);
+  closest: (text: string) => CitySuggestion[];
+  render: (view: TypeaheadView) => void;
+  loading: (waiting: boolean) => void;
+  minChars?: number;
+  debounceMs?: number;
+  spinnerMs?: number;
+}): Typeahead => {
+  let shown: TypeaheadView = { kind: 'closed' };
+  let current: string | null = null;
+  // Whether memory could answer this text at all, whether it had rows, and whether any of the
+  // rows seen for it needed a typo forgiven.
+  let instantLoaded = false;
+  let instantRows = false;
+  let typoRows = false;
+  let spinner: ReturnType<typeof setTimeout> | undefined;
+  let spinning = false;
 
-  input.setAttribute('role', 'combobox');
-  input.setAttribute('aria-autocomplete', 'list');
-  input.setAttribute('aria-controls', list.id);
-  input.setAttribute('aria-expanded', 'false');
-
-  let rows: CitySuggestion[] = [];
-  let highlighted = -1;
-
-  const optionId = (i: number) => `search-suggestion-${i}`;
-
-  const setHighlight = (next: number) => {
-    highlighted = next;
-    Array.from(list.children).forEach((option, i) =>
-      option.setAttribute('aria-selected', String(i === next)),
-    );
-    if (next < 0) input.removeAttribute('aria-activedescendant');
-    else {
-      input.setAttribute('aria-activedescendant', optionId(next));
-      list.children[next]?.scrollIntoView({ block: 'nearest' });
-    }
+  const stopSpinner = () => {
+    clearTimeout(spinner);
+    spinner = undefined;
+    if (spinning) loading(false);
+    spinning = false;
   };
 
-  const close = () => {
-    rows = [];
-    list.hidden = true;
-    list.replaceChildren();
-    input.setAttribute('aria-expanded', 'false');
-    setHighlight(-1);
-  };
-
-  const show = (next: CitySuggestion[], typed: string) => {
-    // An answer that comes after the box was left would open a list nobody is looking at.
-    if (!next.length || document.activeElement !== input) {
-      status.textContent = '';
-      return close();
-    }
-    rows = next;
-    // Built from text nodes: the rows are what a city's server sent, never trusted as markup.
-    list.replaceChildren(
-      ...next.map((row, i) => {
-        const option = document.createElement('li');
-        option.id = optionId(i);
-        option.setAttribute('role', 'option');
-        option.setAttribute('aria-selected', 'false');
-        const line = lineOf(row);
-        const bold = matchedLength(line, typed);
-        const address = document.createElement('span');
-        address.className = 'suggestion-line';
-        if (bold) {
-          const strong = document.createElement('strong');
-          strong.textContent = line.slice(0, bold);
-          address.append(strong);
-        }
-        address.append(line.slice(bold));
-        const place = document.createElement('span');
-        place.className = 'suggestion-place';
-        place.textContent = placeOf(row);
-        option.append(address, place);
-        return option;
-      }),
-    );
-    list.hidden = false;
-    input.setAttribute('aria-expanded', 'true');
-    setHighlight(-1);
-    const corners = next.length > 0 && next.every((row) => row.corner);
-    status.textContent = corners
-      ? `${next.length} suggested corner${next.length === 1 ? '' : 's'}`
-      : `${next.length} suggested address${next.length === 1 ? '' : 'es'}`;
-  };
-
-  const requests = createSuggestionRequests({ ask, show });
-
-  const pick = (i: number) => {
-    const row = rows[i];
-    if (!row) return;
-    input.value = lineOf(row);
-    requests.cancel();
-    close();
-    onPick(row);
-  };
-
-  input.addEventListener('input', () => requests.update(input.value));
-  // A fast typist can start before the app's script runs; those keystrokes fired no input event
-  // anyone heard, so look up whatever is already in the box.
-  if (input.value) requests.update(input.value);
-
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (list.hidden) return;
-      event.preventDefault();
-      setHighlight(moveHighlight(highlighted, event.key, rows.length));
+  const show = (view: TypeaheadView) => {
+    stopSpinner();
+    if (view.kind === 'rows' && shown.kind === 'rows' && sameRows(view.rows, shown.rows)) {
+      // The network confirming what memory already showed: the drawn list stays, and with it
+      // whichever row the arrows are on.
+      shown = { ...view, source: shown.source };
       return;
     }
-    if (event.key === 'Enter') {
-      if (list.hidden || highlighted < 0) {
-        // The form searches the typed text; a late answer mustn't open a list over that.
-        requests.cancel();
-        close();
-        return;
-      }
-      event.preventDefault();
-      pick(highlighted);
-      return;
+    shown = view;
+    render(view);
+  };
+
+  const answered = (rows: CitySuggestion[], text: string) => {
+    if (text !== current) return;
+    if (rows.length) {
+      typoRows ||= rows.some((row) => row.typo);
+      return show({ kind: 'rows', rows, text, source: 'async' });
     }
-    if (event.key === 'Escape' && !list.hidden) {
-      // Only the list closes; the page's own Escape (leave the box) waits for a second press.
-      event.preventDefault();
-      event.stopPropagation();
+    // Memory's rows stand when the network has nothing to add.
+    if (instantRows) return stopSpinner();
+    // Too short to ask the network, and nothing in memory yet to answer it.
+    if (!instantLoaded && text.length < minChars) return show({ kind: 'closed' });
+    const near = closest(text);
+    typoRows ||= near.length > 0;
+    show({ kind: 'miss', text, closest: near });
+  };
+
+  const requests = createSuggestionRequests({ ask, show: answered, minChars, debounceMs });
+
+  const askMemory = (text: string) => {
+    const rows = instant(text);
+    instantLoaded = rows !== null;
+    instantRows = !!rows?.length;
+    typoRows = !!rows?.some((row) => row.typo);
+    if (rows?.length) show({ kind: 'rows', rows, text, source: 'instant' });
+  };
+
+  const update = (raw: string) => {
+    const text = raw.trim();
+    // A space typed before the next word asks nothing new; the rows already shown still fit.
+    if (text === current) return;
+    current = text;
+    stopSpinner();
+    if (!text) {
       requests.cancel();
-      close();
+      instantLoaded = instantRows = typoRows = false;
+      return show({ kind: 'start' });
     }
-  });
+    askMemory(text);
+    if (!instantRows && text.length >= minChars)
+      spinner = setTimeout(() => {
+        spinning = true;
+        loading(true);
+      }, spinnerMs);
+    requests.update(text);
+  };
 
-  input.addEventListener('blur', () => {
-    requests.cancel();
-    close();
-  });
+  return {
+    update,
+    refresh: () => {
+      if (current) askMemory(current);
+    },
+    cancel: () => {
+      requests.cancel();
+      stopSpinner();
+      current = null;
+      shown = { kind: 'closed' };
+    },
+    view: () => shown,
+    found: () => ({ instantRows, typoRows }),
+  };
+};
 
-  // Keeps the focus in the box through a click or tap on a row, so blur doesn't close the list
-  // before the click lands.
-  list.addEventListener('pointerdown', (event) => event.preventDefault());
-  list.addEventListener('click', (event) => {
-    const option = (event.target as Element).closest('[role="option"]');
-    if (!option) return;
-    pick(Array.from(list.children).indexOf(option));
-  });
+/**
+ * The row Enter takes: the highlighted one, or with none, the top row when every typed word
+ * matched it cleanly. Null leaves Enter to search the typed text as before.
+ */
+export const enterPick = (view: TypeaheadView, highlighted: number): number | null => {
+  if (highlighted >= 0) return highlighted;
+  if (view.kind === 'rows' && view.rows[0]?.confident) return 0;
+  return null;
+};
 
-  form.addEventListener('submit', () => {
-    requests.cancel();
-    close();
-  });
+/**
+ * What the box holds while the arrows move: the highlighted row's text, so it can be edited
+ * from there (Baymard's finding), and what was typed, again, back on the box itself.
+ */
+export const fieldText = (rows: CitySuggestion[], highlighted: number, typed: string) => {
+  const row = rows[highlighted];
+  return row ? lineOf(row) : typed;
 };

@@ -17,6 +17,8 @@ export type AnalyticsEvent =
   | 'address_searched'
   | 'address_not_found'
   | 'suggestion_picked'
+  | 'search_miss_shape'
+  | 'suggest_latency'
   | 'street_loaded'
   | 'view_changed'
   | 'layer_toggled'
