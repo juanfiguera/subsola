@@ -67,7 +67,8 @@ or keep their system dark, not a new direction: same model, same APWA colors, sa
   no CSS-only `prefers-color-scheme` fallback: the boot script always sets `data-theme`, so the
   tokens stay defined once per surface. The pages outside the map share theirs in
   `src/pages/shell.css`.
-- `src/ui/themeToggle.ts` is the light/dark switch in the map's top bar. The pages outside the map
+- `src/ui/themeToggle.ts` is the light/dark switch in the map's top bar (on phones, a round button
+  with the others down the right edge). The pages outside the map
   render the same markup from `src/pages/shell.ts` and `public/shell.js` wires it (a same-origin
   file, so /mcp loads it under its nonce). Until it's first clicked the page follows the system
   setting; a click stores `light` or `dark`.

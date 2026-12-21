@@ -223,8 +223,6 @@ const ui = {
   report: byId('report'),
   city: byId('city'),
   streetLoading: byId('street-loading'),
-  cityTab: byId<HTMLButtonElement>('city-tab'),
-  share: byId<HTMLButtonElement>('share'),
   call811: byId<HTMLAnchorElement>('call-811'),
   sheet: byId('sheet'),
   sheetHandle: byId<HTMLButtonElement>('sheet-handle'),
@@ -1093,14 +1091,8 @@ function openPendingPick(): boolean {
   return true;
 }
 
-/** Says how the copy went: on the top bar's button, or in a card button's own label. */
+/** Says how the copy went, in the card button's own label. */
 type CopyFeedback = (text: string, ms: number) => void;
-
-const onShareButton: CopyFeedback = (text, ms) => {
-  ui.share.querySelector('.share-done')!.textContent = text;
-  ui.share.dataset.copied = 'true';
-  setTimeout(() => delete ui.share.dataset.copied, ms);
-};
 
 /** Where a card action's words are, beside its icon; the button itself if it has no icon. */
 const labelOf = (button: HTMLElement) => button.querySelector<HTMLElement>('.cta-label') ?? button;
@@ -1114,7 +1106,7 @@ const inLabel =
     setTimeout(() => (words.textContent = label), ms);
   };
 
-const copyLink = async (feedback: CopyFeedback = onShareButton, from = 'top bar') => {
+const copyLink = async (feedback: CopyFeedback, from: string) => {
   trackEvent('link_copied', {
     from,
     city: state.region.id,
@@ -1143,7 +1135,6 @@ const copyLink = async (feedback: CopyFeedback = onShareButton, from = 'top bar'
     feedback('Copy the link from the address bar', 3000);
   }
 };
-ui.share.addEventListener('click', () => void copyLink());
 
 // A picture the share sheet refused because the tap's permission ran out while it was made;
 // the next tap shares it as it was rather than making another.
@@ -2157,7 +2148,12 @@ const loadStreet = async (
   // the box is typing over a load they didn't ask for, like the default street on first open,
   // and keeps their text.
   if (document.activeElement !== ui.input) ui.input.value = '';
-  ui.input.placeholder = onStart ? START_PLACEHOLDER : firstLine(address.label);
+  // On a phone the name and tagline share the bar with the box, so its prompt stays short.
+  ui.input.placeholder = onStart
+    ? phone.matches
+      ? 'Search'
+      : START_PLACEHOLDER
+    : firstLine(address.label);
   pendingPick = shared?.pick ?? null;
   cameraPlaced = false;
   writeUrl();
@@ -3132,7 +3128,6 @@ function inCity() {
 const markCityMode = (shown: boolean) => {
   cityShown = shown;
   document.body.dataset.mode = shown ? 'city' : 'street';
-  ui.cityTab.setAttribute('aria-pressed', String(shown));
   presetButtons.forEach((button) =>
     button.setAttribute('aria-pressed', String(!shown && button.dataset.preset === landIn)),
   );
@@ -3196,8 +3191,6 @@ const backToStreet = (preset: Preset | null = null) => {
   landIn = preset;
   if (state.address) cityMap.flyTo(state.address.lngLat);
 };
-
-ui.cityTab.addEventListener('click', () => (inCity() ? backToStreet() : void enterCity()));
 
 ui.compass.addEventListener(
   'click',
