@@ -137,11 +137,18 @@ import {
   regionAt,
   type Region,
 } from './regions';
-import { SUGGESTION_LIMIT, suggestAddresses, type CitySuggestion } from './sources/suggest';
+import {
+  suggestAddresses,
+  suggestClosest,
+  suggestInstant,
+  type CitySuggestion,
+} from './sources/suggest';
 import { createAddressIndex } from './sources/addressIndex';
 import { cornerAddress, searchCorners, type FoundCorner } from './sources/cornerSearch';
 import { looksLikeCorner } from './sources/corners';
-import { attachSuggestions } from './ui/suggestions';
+import { attachSuggestions } from './ui/searchBox';
+import { browserStorage, createRecentSearches } from './ui/recentSearches';
+import { latencyBucket, missShape, sampledSession } from './ui/searchStats';
 import { framePicture, pictureBlob } from './ui/snapshot';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
@@ -1843,6 +1850,13 @@ const bboxAround = (frame: LocalFrame, meters: number): Bbox => {
 
 let controller: AbortController | null = null;
 
+// How the type-ahead fared on the text last searched with Enter, read when the search misses.
+let typedFound = { instantRows: false, typoRows: false };
+
+/** A typed search found nothing: its shape, never the text (docs/analytics.md). */
+const trackMissShape = (text: string) =>
+  trackEvent('search_miss_shape', { ...missShape(text, typedFound) });
+
 // The live permit query parses DOT's State Plane geometry with proj4, so it loads only for a
 // street outside the citywide build.
 const livePermits = () => import('./sources/permits');
@@ -2080,6 +2094,7 @@ const loadStreet = async (
       ...(city && { city }),
       ...(isCorner && { corner: true }),
     });
+    if (typed) trackMissShape(typed);
     if (arrival) {
       // Zoomed in on the city map where no address is near: a park, water, a freeway, or just
       // past the city line, such as Jersey City inside New York's box. The map stays up for the
@@ -2103,6 +2118,7 @@ const loadStreet = async (
       const from = searchSource(false, shared);
       trackEvent('address_searched', { from, found: false });
       trackEvent('address_not_found', { from });
+      trackMissShape(typed);
       return showCoverageMiss(outside, backTo, from);
     }
   }
@@ -2936,6 +2952,7 @@ const loadAddressFromBuild = async (
     from,
   });
   if (canDraw && sceneLoaded) void sampleFrames(state.region.id);
+  warmSearchWhenIdle();
   state.permitsLoaded = true;
   markBuiltStatuses();
   renderCard();
@@ -3210,30 +3227,89 @@ document.querySelectorAll<HTMLButtonElement>('[data-rotate]').forEach((button) =
   ),
 );
 
-attachSuggestions({
+/** The city being looked at: the city map's when it's up, else the loaded street's. */
+const regionInView = () => (inCity() ? cityMap.region() : state.region);
+
+// Streets that read well in an empty search box, taken from the street list itself so a pick
+// loads like any row. New York's, since it gets most visits.
+const SAMPLE_STREETS = [
+  { text: 'St Marks Place', place: 'Manhattan' },
+  { text: 'West 14th Street', place: 'Manhattan' },
+  { text: 'Union Square West', place: 'Manhattan' },
+];
+
+const sampleStreets = () =>
+  SAMPLE_STREETS.flatMap(({ text, place }) => {
+    const row = suggestInstant(text, NYC, addressIndex)?.find((found) => found.place === place);
+    return row ? [row] : [];
+  });
+
+// One session in ten reports type-ahead speed (docs/analytics.md, suggest_latency).
+const reportsLatency = sampledSession();
+
+const searchBox = attachSuggestions({
   form: ui.form,
   input: ui.input,
-  // The city being looked at: the city map's when it's up, else the loaded street's.
-  ask: (text, signal) =>
+  instant: (text, limit) =>
+    suggestInstant(text, regionInView(), addressIndex, limit, state.address?.lngLat),
+  ask: (text, signal, limit) =>
     suggestAddresses(
       text,
-      inCity() ? cityMap.region() : state.region,
+      regionInView(),
       signal,
-      SUGGESTION_LIMIT,
+      limit,
       addressIndex ?? undefined,
       state.address?.lngLat,
     ),
+  closest: (text) => suggestClosest(text, regionInView(), addressIndex),
+  samples: sampleStreets,
+  recents: createRecentSearches(browserStorage()),
+  limit: () => (phone.matches ? 5 : 6),
+  cities: REGIONS.map((region) => region.name),
+  onIntent: () => warmSearch(),
   onPick: (row) => {
-    // Which city, never what was picked: the address stays on the device.
-    trackEvent('suggestion_picked', { city: row.region.id, ...(row.corner && { corner: true }) });
-    void loadAddress(row);
+    // Which city and kind, never what was picked: the address stays on the device.
+    trackEvent('suggestion_picked', {
+      city: row.region.id,
+      ...(row.corner && { corner: true }),
+      ...(row.kind && { kind: row.kind }),
+      ...(row.recent && { recent: true }),
+    });
+    // A recent corner keeps only its name, and searching the name finds the corner again.
+    void loadAddress(row.recent && row.kind === 'corner' ? row.line : row);
     ui.input.blur();
   },
+  onLatency: (ms, source) => {
+    if (reportsLatency) trackEvent('suggest_latency', { bucket: latencyBucket(ms), source });
+  },
+  onMissLeft: (text) => trackEvent('search_miss_shape', { ...missShape(text, searchBox.found()) }),
 });
+
+/**
+ * Loads the street lists typing will need, the city in view's and New York's: when the box is
+ * about to be used, and once the browser is idle after the first street. Never on page load,
+ * before the scene is up: an iPhone reloads a tab that grows past its memory budget.
+ */
+function warmSearch() {
+  if (!addressIndex) return;
+  void addressIndex.warm([...new Set([regionInView().id, NYC.id])]).then(() => searchBox.refresh());
+}
+
+let warmedWhenIdle = false;
+
+/** After the first street is up, the street lists load in the browser's spare time. */
+function warmSearchWhenIdle() {
+  if (warmedWhenIdle) return;
+  warmedWhenIdle = true;
+  if ('requestIdleCallback' in window) requestIdleCallback(warmSearch, { timeout: 4000 });
+  else setTimeout(warmSearch, 2000);
+}
 
 ui.form.addEventListener('submit', (event) => {
   event.preventDefault();
   const text = ui.input.value.trim();
+  // How the type-ahead fared on this text, for the miss's shape if the search finds nothing.
+  typedFound = searchBox.found();
   if (text) void loadAddress(text);
   ui.input.blur();
 });
