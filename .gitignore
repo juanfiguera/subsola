@@ -16,3 +16,5 @@ playwright-report
 test-results
 .wrangler/
 selfhost-data
+# Type-ahead evaluation: the fetch cache and run results (tests/typeahead/eval.ts).
+.typeahead-eval
