@@ -4,8 +4,9 @@ import type { RegionId } from '../regions';
  * Landmarks and neighborhoods people type instead of an address ("Times Square", "Williamsburg"),
  * each pinned to a real street address at or in it that the city's own geocoder finds, so
  * picking one loads like any other row. Hand-checked: every query here was run through the
- * city's geocoder (geocodeIn) and its point read against the map. Public places only, never a
- * business. Keep the list short; a place earns its row by being searched for.
+ * city's geocoder (geocodeIn) and its point read against the map. Public places and the landmark
+ * buildings and arenas people navigate by (Empire State Building, Barclays Center), never a shop
+ * or a company as such. Keep the list short; a place earns its row by being searched for.
  */
 export interface KnownPlace {
   name: string;
@@ -67,6 +68,9 @@ export const KNOWN_PLACES: KnownPlace[] = [
   nyc('South Street Seaport', 'Manhattan', '19 FULTON ST'),
   nyc('The High Line', 'Manhattan', '820 WASHINGTON ST', ['High Line']),
   nyc('Lincoln Center', 'Manhattan', '1941 BROADWAY'),
+  nyc('Empire State Building', 'Manhattan', '350 5 AVE'),
+  // GeoSearch needs PLAZA spelled out; see indexQuery.
+  nyc('Rockefeller Center', 'Manhattan', '30 ROCKEFELLER PLAZA', ['Rockefeller Plaza']),
   // Manhattan's neighborhoods.
   nyc('SoHo', 'Manhattan', '560 BROADWAY'),
   nyc('Tribeca', 'Manhattan', '100 HUDSON ST'),
@@ -95,12 +99,14 @@ export const KNOWN_PLACES: KnownPlace[] = [
   nyc('Greenpoint', 'Brooklyn', '800 MANHATTAN AVE'),
   nyc('Bedford-Stuyvesant', 'Brooklyn', '1368 FULTON ST', ['Bed-Stuy']),
   nyc('Coney Island', 'Brooklyn', '1208 SURF AVE'),
+  nyc('Barclays Center', 'Brooklyn', '620 ATLANTIC AVE'),
   nyc('Astoria', 'Queens', '30-01 STEINWAY ST'),
   nyc('Long Island City', 'Queens', '45-40 VERNON BLVD', ['LIC']),
   nyc('Jackson Heights', 'Queens', '82-01 37 AVE'),
   nyc('Flushing', 'Queens', '41-17 MAIN ST'),
   nyc('Fordham', 'Bronx', '400 E FORDHAM RD'),
   nyc('Bronx Zoo', 'Bronx', '2300 SOUTHERN BLVD'),
+  nyc('Yankee Stadium', 'Bronx', '1 E 161 ST'),
   nyc('St. George', 'Staten Island', '10 RICHMOND TER', ['Staten Island Ferry']),
 
   dc('Union Station', '50 MASSACHUSETTS AVENUE NE'),
