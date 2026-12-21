@@ -236,6 +236,12 @@ describe('searchStreets: typos', () => {
   it('never forgives a typo in a number', () => {
     expect(names('w 49 st')).toEqual([]);
   });
+
+  it('reads a finished number as the whole number, a number still being typed as a start', () => {
+    expect(names('w 4th st')).not.toContain('W 47 ST|Manhattan');
+    expect(names('w 4 ')).not.toContain('W 47 ST|Manhattan');
+    expect(names('w 4')).toContain('W 47 ST|Manhattan');
+  });
 });
 
 describe('searchStreets: ranking', () => {

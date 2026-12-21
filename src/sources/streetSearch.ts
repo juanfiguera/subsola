@@ -345,6 +345,9 @@ const wordQualities = (token: Token, forms: string[][], typos: boolean, extra = 
   const typed = token.word;
   const letters = /^[A-Z]+$/.test(typed);
   const allowed = typos && letters ? typosAllowed(typed) + (typed.length >= 3 ? extra : 0) : 0;
+  // A finished number is the whole number: "w 4th st" names 4th Street, never 47th. Finished
+  // words of letters may still be a start ("Lex Ave"), since people shorten names the city spells out.
+  const startsCount = token.partial || letters;
   for (let id = 0; id < forms.length; id++) {
     const spellings = forms[id]!;
     let best = NO_MATCH;
@@ -353,7 +356,7 @@ const wordQualities = (token: Token, forms: string[][], typos: boolean, extra = 
         best = EXACT;
         break;
       }
-      if (form.startsWith(typed)) best = Math.min(best, PREFIX);
+      if (startsCount && form.startsWith(typed)) best = Math.min(best, PREFIX);
     }
     if (best === NO_MATCH && allowed)
       for (const form of spellings) {
