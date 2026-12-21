@@ -1,0 +1,229 @@
+[
+  { "id": "nyc-full-esb", "text": "350 5th Ave", "category": "full_address", "expect": { "city": "nyc", "number": "350", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-full-woolworth", "text": "233 Broadway", "category": "full_address", "expect": { "city": "nyc", "number": "233", "street": "BROADWAY", "place": "Manhattan" } },
+  { "id": "nyc-full-municipal", "text": "1 Centre St", "category": "full_address", "expect": { "city": "nyc", "number": "1", "street": ["CENTRE ST", "CENTER ST"], "place": "Manhattan" } },
+  { "id": "nyc-full-nyse", "text": "11 Wall St", "category": "full_address", "expect": { "city": "nyc", "number": "11", "street": "WALL ST", "place": "Manhattan" } },
+  { "id": "nyc-full-nypl", "text": "476 5th Ave", "category": "full_address", "expect": { "city": "nyc", "number": "476", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-full-met", "text": "1000 5th Ave", "category": "full_address", "expect": { "city": "nyc", "number": "1000", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-full-amnh", "text": "200 Central Park West", "category": "full_address", "expect": { "city": "nyc", "number": "200", "street": "CENTRAL PARK W", "place": "Manhattan" } },
+  { "id": "nyc-full-bkmuseum", "text": "200 Eastern Pkwy", "category": "full_address", "expect": { "city": "nyc", "number": "200", "street": "EASTERN PKWY", "place": "Brooklyn" } },
+  { "id": "nyc-full-bkhall", "text": "209 Joralemon St", "category": "full_address", "expect": { "city": "nyc", "number": "209", "street": "JORALEMON ST", "place": "Brooklyn" } },
+  { "id": "nyc-full-barclays", "text": "620 Atlantic Ave", "category": "full_address", "expect": { "city": "nyc", "number": "620", "street": "ATLANTIC AVE", "place": "Brooklyn" } },
+  { "id": "nyc-full-bxhall", "text": "851 Grand Concourse", "category": "full_address", "expect": { "city": "nyc", "number": "851", "street": "GRAND CONCOURSE", "place": "Bronx" } },
+  { "id": "nyc-full-sihall", "text": "10 Richmond Terrace", "category": "full_address", "expect": { "city": "nyc", "number": "10", "street": "RICHMOND TER", "place": "Staten Island" } },
+  { "id": "nyc-full-qhall", "text": "120-55 Queens Blvd", "category": "full_address", "expect": { "city": "nyc", "number": "120-55", "street": "QUEENS BLVD", "place": "Queens" } },
+  { "id": "nyc-full-sutphin", "text": "89-00 Sutphin Blvd", "category": "full_address", "expect": { "city": "nyc", "number": "89-00", "street": "SUTPHIN BLVD", "place": "Queens" } },
+  { "id": "nyc-full-momi", "text": "36-01 35th Ave", "category": "full_address", "expect": { "city": "nyc", "number": "36-01", "street": "35 AVE", "place": "Queens" } },
+  { "id": "nyc-full-bxzoo", "text": "2300 Southern Blvd", "category": "full_address", "expect": { "city": "nyc", "number": "2300", "street": "SOUTHERN BLVD", "place": "Bronx" } },
+
+  { "id": "nyc-place-esb", "text": "350 5th Ave, New York, NY 10118", "category": "address_with_place", "expect": { "city": "nyc", "number": "350", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-place-woolworth", "text": "233 Broadway, Manhattan", "category": "address_with_place", "expect": { "city": "nyc", "number": "233", "street": "BROADWAY", "place": "Manhattan" } },
+  { "id": "nyc-place-bkhall", "text": "209 Joralemon St, Brooklyn, NY", "category": "address_with_place", "expect": { "city": "nyc", "number": "209", "street": "JORALEMON ST", "place": "Brooklyn" } },
+  { "id": "nyc-place-bxhall", "text": "851 Grand Concourse, Bronx, NY 10451", "category": "address_with_place", "expect": { "city": "nyc", "number": "851", "street": "GRAND CONCOURSE", "place": "Bronx" } },
+  { "id": "nyc-place-municipal", "text": "1 Centre St New York NY", "category": "address_with_place", "expect": { "city": "nyc", "number": "1", "street": ["CENTRE ST", "CENTER ST"], "place": "Manhattan" } },
+  { "id": "nyc-place-qhall", "text": "120-55 Queens Blvd, Kew Gardens, NY 11415", "category": "address_with_place", "expect": { "city": "nyc", "number": "120-55", "street": "QUEENS BLVD", "place": "Queens" } },
+  { "id": "nyc-place-sihall", "text": "10 Richmond Ter, Staten Island", "category": "address_with_place", "expect": { "city": "nyc", "number": "10", "street": "RICHMOND TER", "place": "Staten Island" } },
+  { "id": "nyc-place-botanic", "text": "990 Washington Ave, Brooklyn 11225", "category": "address_with_place", "expect": { "city": "nyc", "number": "990", "street": "WASHINGTON AVE", "place": "Brooklyn" } },
+
+  { "id": "nyc-street-broadway", "text": "Broadway", "category": "bare_street", "expect": { "city": "nyc", "street": "BROADWAY" } },
+  { "id": "nyc-street-flatbush", "text": "Flatbush Avenue", "category": "bare_street", "expect": { "city": "nyc", "street": "FLATBUSH AVE", "place": "Brooklyn" } },
+  { "id": "nyc-street-concourse", "text": "Grand Concourse", "category": "bare_street", "expect": { "city": "nyc", "street": "GRAND CONCOURSE", "place": "Bronx" } },
+  { "id": "nyc-street-bedford", "text": "Bedford Ave", "category": "bare_street", "expect": { "city": "nyc", "street": "BEDFORD AVE", "place": "Brooklyn" } },
+  { "id": "nyc-street-canal", "text": "Canal St", "category": "bare_street", "expect": { "city": "nyc", "street": "CANAL ST", "place": "Manhattan" } },
+  { "id": "nyc-street-lex", "text": "Lexington Avenue", "category": "bare_street", "expect": { "city": "nyc", "street": "LEXINGTON AVE", "place": "Manhattan" } },
+  { "id": "nyc-street-queensblvd", "text": "Queens Blvd", "category": "bare_street", "expect": { "city": "nyc", "street": "QUEENS BLVD", "place": "Queens" } },
+  { "id": "nyc-street-atlantic", "text": "Atlantic Ave", "category": "bare_street", "expect": { "city": "nyc", "street": "ATLANTIC AVE" } },
+
+  { "id": "nyc-partial-woolworth", "text": "233 Broa", "category": "partial_street", "expect": { "city": "nyc", "number": "233", "street": "BROADWAY", "place": "Manhattan" } },
+  { "id": "nyc-partial-esb", "text": "350 5th Av", "category": "partial_street", "expect": { "city": "nyc", "number": "350", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-partial-municipal", "text": "1 Cent", "category": "partial_street", "expect": { "city": "nyc", "number": "1", "street": ["CENTRE ST", "CENTER ST"], "place": "Manhattan" } },
+  { "id": "nyc-partial-bkhall", "text": "209 Joral", "category": "partial_street", "expect": { "city": "nyc", "number": "209", "street": "JORALEMON ST", "place": "Brooklyn" } },
+  { "id": "nyc-partial-bxhall", "text": "851 grand co", "category": "partial_street", "expect": { "city": "nyc", "number": "851", "street": "GRAND CONCOURSE", "place": "Bronx" } },
+  { "id": "nyc-partial-flatbush", "text": "Flatbu", "category": "partial_street", "expect": { "city": "nyc", "street": "FLATBUSH AVE", "place": "Brooklyn" } },
+  { "id": "nyc-partial-concourse", "text": "Grand Conc", "category": "partial_street", "expect": { "city": "nyc", "street": "GRAND CONCOURSE", "place": "Bronx" } },
+  { "id": "nyc-partial-lex", "text": "Lexingt", "category": "partial_street", "expect": { "city": "nyc", "street": "LEXINGTON AVE", "place": "Manhattan" } },
+
+  { "id": "nyc-order-union", "text": "sq union", "category": "wrong_order", "expect": { "city": "nyc", "street": ["UNION SQ W", "UNION SQ E", "UNION SQ", "E 14 ST", "BROADWAY", "E 17 ST", "PARK AVE S"], "place": "Manhattan", "near": { "lngLat": [-73.9903, 40.7359], "meters": 300 } } },
+  { "id": "nyc-order-woolworth", "text": "Broadway 233", "category": "wrong_order", "expect": { "city": "nyc", "number": "233", "street": "BROADWAY", "place": "Manhattan" } },
+  { "id": "nyc-order-esb", "text": "5th ave 350", "category": "wrong_order", "expect": { "city": "nyc", "number": "350", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-order-washsq", "text": "square washington", "category": "wrong_order", "expect": { "city": "nyc", "street": ["WASHINGTON SQ N", "WASHINGTON SQ S", "WASHINGTON SQ E", "WASHINGTON SQ W", "WASHINGTON SQ", "WASHINGTON SQ VLG"], "place": "Manhattan", "near": { "lngLat": [-73.9973, 40.7308], "meters": 300 } } },
+  { "id": "nyc-order-lex", "text": "ave lexington", "category": "wrong_order", "expect": { "city": "nyc", "street": "LEXINGTON AVE", "place": "Manhattan" } },
+  { "id": "nyc-order-park", "text": "Park Ave 100", "category": "wrong_order", "expect": { "city": "nyc", "number": "100", "street": "PARK AVE", "place": "Manhattan" } },
+
+  { "id": "nyc-ord-5ave", "text": "5th ave", "category": "ordinal", "expect": { "city": "nyc", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-ord-fifth", "text": "fifth avenue", "category": "ordinal", "expect": { "city": "nyc", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-ord-esb-words", "text": "350 fifth avenue", "category": "ordinal", "expect": { "city": "nyc", "number": "350", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-ord-w34", "text": "W 34th Street", "category": "ordinal", "expect": { "city": "nyc", "street": "W 34 ST", "place": "Manhattan" } },
+  { "id": "nyc-ord-gct", "text": "89 east 42nd street", "category": "ordinal", "expect": { "city": "nyc", "number": "89", "street": "E 42 ST", "place": "Manhattan" } },
+  { "id": "nyc-ord-yankee", "text": "1 East 161st Street", "category": "ordinal", "expect": { "city": "nyc", "number": "1", "street": "E 161 ST", "place": "Bronx" } },
+  { "id": "nyc-ord-third", "text": "third avenue", "category": "ordinal", "expect": { "city": "nyc", "street": "3 AVE" } },
+  { "id": "nyc-ord-2ave", "text": "2nd ave", "category": "ordinal", "expect": { "city": "nyc", "street": "2 AVE" } },
+
+  { "id": "nyc-abbr-w4", "text": "w 4th st", "category": "abbreviation", "expect": { "city": "nyc", "street": "W 4 ST", "place": "Manhattan" } },
+  { "id": "nyc-abbr-moma", "text": "11 w 53 st", "category": "abbreviation", "expect": { "city": "nyc", "number": "11", "street": "W 53 ST", "place": "Manhattan" } },
+  { "id": "nyc-abbr-w34", "text": "2 w 34 st", "category": "abbreviation", "expect": { "city": "nyc", "number": "2", "street": "W 34 ST", "place": "Manhattan" } },
+  { "id": "nyc-abbr-e42", "text": "e 42nd", "category": "abbreviation", "expect": { "city": "nyc", "street": "E 42 ST", "place": "Manhattan" } },
+  { "id": "nyc-abbr-stmarks", "text": "st marks pl", "category": "abbreviation", "expect": { "city": "nyc", "street": "ST MARKS PL", "place": "Manhattan" } },
+  { "id": "nyc-abbr-cpw", "text": "200 cpw", "category": "abbreviation", "expect": { "city": "nyc", "number": "200", "street": ["CENTRAL PARK W", "CPW"], "place": "Manhattan" } },
+  { "id": "nyc-abbr-police", "text": "1 police plz", "category": "abbreviation", "expect": { "city": "nyc", "number": "1", "street": "POLICE PLZ", "place": "Manhattan" } },
+  { "id": "nyc-abbr-penn", "text": "4 penn plz", "category": "abbreviation", "expect": { "city": "nyc", "number": "4", "street": ["PENNSYLVANIA PLZ", "PENN PLZ"], "place": "Manhattan" } },
+  { "id": "nyc-abbr-6av", "text": "6th av", "category": "abbreviation", "expect": { "city": "nyc", "street": ["6 AVE", "AVE OF THE AMERICAS"], "place": "Manhattan" } },
+
+  { "id": "nyc-typo-brodway", "text": "brodway", "category": "typo", "expect": { "city": "nyc", "street": "BROADWAY" } },
+  { "id": "nyc-typo-mdison", "text": "mdison ave", "category": "typo", "expect": { "city": "nyc", "street": "MADISON AVE", "place": "Manhattan" } },
+  { "id": "nyc-typo-233brodway", "text": "233 brodway", "category": "typo", "expect": { "city": "nyc", "number": "233", "street": "BROADWAY", "place": "Manhattan" } },
+  { "id": "nyc-typo-fith", "text": "350 fith ave", "category": "typo", "expect": { "city": "nyc", "number": "350", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-typo-concorse", "text": "grand concorse", "category": "typo", "expect": { "city": "nyc", "street": "GRAND CONCOURSE", "place": "Bronx" } },
+  { "id": "nyc-typo-lexinton", "text": "lexinton ave", "category": "typo", "expect": { "city": "nyc", "street": "LEXINGTON AVE", "place": "Manhattan" } },
+  { "id": "nyc-typo-atlantc", "text": "620 atlantc ave", "category": "typo", "expect": { "city": "nyc", "number": "620", "street": "ATLANTIC AVE", "place": "Brooklyn" } },
+  { "id": "nyc-typo-canall", "text": "canall st", "category": "typo", "expect": { "city": "nyc", "street": "CANAL ST", "place": "Manhattan" } },
+  { "id": "nyc-typo-joralemon", "text": "209 joralmon st", "category": "typo", "expect": { "city": "nyc", "number": "209", "street": "JORALEMON ST", "place": "Brooklyn" } },
+
+  { "id": "nyc-land-times", "text": "times square", "category": "landmark", "expect": { "city": "nyc", "street": ["TIMES SQ", "BROADWAY", "7 AVE", "W 42 ST", "W 43 ST", "W 44 ST", "W 45 ST", "W 46 ST", "W 47 ST"], "place": "Manhattan", "near": { "lngLat": [-73.9855, 40.758], "meters": 400 } } },
+  { "id": "nyc-land-union", "text": "union square", "category": "landmark", "expect": { "city": "nyc", "street": ["UNION SQ W", "UNION SQ E", "UNION SQ", "E 14 ST", "BROADWAY", "E 17 ST", "PARK AVE S"], "place": "Manhattan", "near": { "lngLat": [-73.9903, 40.7359], "meters": 300 } } },
+  { "id": "nyc-land-wburg", "text": "williamsburg", "category": "landmark", "expect": { "city": "nyc", "place": "Brooklyn", "near": { "lngLat": [-73.9571, 40.7081], "meters": 2500 } }, "note": "A neighborhood: any Brooklyn row counts, which is lenient." },
+  { "id": "nyc-land-esb", "text": "empire state building", "category": "landmark", "expect": { "city": "nyc", "street": ["5 AVE", "W 34 ST"], "place": "Manhattan", "near": { "lngLat": [-73.9857, 40.7484], "meters": 200 } } },
+  { "id": "nyc-land-gct", "text": "grand central", "category": "landmark", "expect": { "city": "nyc", "street": ["E 42 ST", "PARK AVE", "VANDERBILT AVE", "LEXINGTON AVE"], "place": "Manhattan", "near": { "lngLat": [-73.9772, 40.7527], "meters": 300 } } },
+  { "id": "nyc-land-cpark", "text": "central park", "category": "landmark", "expect": { "city": "nyc", "street": ["CENTRAL PARK W", "CENTRAL PARK S", "CENTRAL PARK N", "5 AVE", "CENTRAL PARK"], "place": "Manhattan", "near": { "lngLat": [-73.9654, 40.7829], "meters": 2500 } } },
+  { "id": "nyc-land-rock", "text": "rockefeller center", "category": "landmark", "expect": { "city": "nyc", "street": ["ROCKEFELLER PLZ", "W 49 ST", "W 50 ST", "5 AVE", "6 AVE", "AVE OF THE AMERICAS"], "place": "Manhattan", "near": { "lngLat": [-73.9787, 40.7587], "meters": 300 } } },
+  { "id": "nyc-land-yankee", "text": "yankee stadium", "category": "landmark", "expect": { "city": "nyc", "street": ["E 161 ST", "RIVER AVE", "JEROME AVE", "E 164 ST"], "place": "Bronx", "near": { "lngLat": [-73.9262, 40.8296], "meters": 400 } } },
+  { "id": "nyc-land-barclays", "text": "barclays center", "category": "landmark", "expect": { "city": "nyc", "street": ["ATLANTIC AVE", "FLATBUSH AVE", "DEAN ST", "6 AVE"], "place": "Brooklyn", "near": { "lngLat": [-73.9754, 40.6826], "meters": 300 } } },
+  { "id": "nyc-land-astoria", "text": "astoria", "category": "landmark", "expect": { "city": "nyc", "place": "Queens", "near": { "lngLat": [-73.9235, 40.7644], "meters": 2500 } }, "note": "A neighborhood: any Queens row counts." },
+
+  { "id": "nyc-corner-b42", "text": "broadway and 42nd", "category": "corner", "expect": { "city": "nyc", "corner": ["BROADWAY", "W 42 ST"] } },
+  { "id": "nyc-corner-5-34", "text": "5th ave & 34th st", "category": "corner", "expect": { "city": "nyc", "corner": ["5 AVE", ["W 34 ST", "E 34 ST"]] } },
+  { "id": "nyc-corner-houston-laf", "text": "houston and lafayette", "category": "corner", "expect": { "city": "nyc", "corner": [["E HOUSTON ST", "W HOUSTON ST", "HOUSTON ST"], "LAFAYETTE ST"] } },
+  { "id": "nyc-corner-flatbush-atl", "text": "flatbush and atlantic", "category": "corner", "expect": { "city": "nyc", "corner": ["FLATBUSH AVE", "ATLANTIC AVE"] } },
+  { "id": "nyc-corner-canal-bway", "text": "canal & broadway", "category": "corner", "expect": { "city": "nyc", "corner": ["CANAL ST", "BROADWAY"] } },
+  { "id": "nyc-corner-34-8", "text": "34th and 8th", "category": "corner", "expect": { "city": "nyc", "corner": ["W 34 ST", "8 AVE"] } },
+  { "id": "nyc-corner-bedford-n7", "text": "bedford ave and n 7th st", "category": "corner", "expect": { "city": "nyc", "corner": ["BEDFORD AVE", "N 7 ST"] } },
+  { "id": "nyc-corner-conc-161", "text": "grand concourse at 161st", "category": "corner", "expect": { "city": "nyc", "corner": ["GRAND CONCOURSE", "E 161 ST"] } },
+  { "id": "nyc-corner-steinway", "text": "steinway st & 30th ave", "category": "corner", "expect": { "city": "nyc", "corner": ["STEINWAY ST", "30 AVE"] } },
+
+  { "id": "nyc-apt-woolworth", "text": "233 broadway apt 5", "category": "apartment", "expect": { "city": "nyc", "number": "233", "street": "BROADWAY", "place": "Manhattan" } },
+  { "id": "nyc-apt-esb", "text": "350 5th ave fl 34", "category": "apartment", "expect": { "city": "nyc", "number": "350", "street": "5 AVE", "place": "Manhattan" } },
+  { "id": "nyc-apt-w72", "text": "100 w 72nd st #4b", "category": "apartment", "expect": { "city": "nyc", "number": "100", "street": "W 72 ST", "place": "Manhattan" } },
+  { "id": "nyc-apt-wall", "text": "11 wall st suite 100", "category": "apartment", "expect": { "city": "nyc", "number": "11", "street": "WALL ST", "place": "Manhattan" } },
+  { "id": "nyc-apt-bkhall", "text": "209 joralemon st rm 2", "category": "apartment", "expect": { "city": "nyc", "number": "209", "street": "JORALEMON ST", "place": "Brooklyn" } },
+  { "id": "nyc-apt-qhall", "text": "120-55 queens blvd ste 100", "category": "apartment", "expect": { "city": "nyc", "number": "120-55", "street": "QUEENS BLVD", "place": "Queens" } },
+
+  { "id": "nyc-amb-main", "text": "main st", "category": "ambiguous", "current": "nyc", "expect": { "city": "nyc", "street": "MAIN ST" } },
+  { "id": "nyc-amb-1main", "text": "1 main st", "category": "ambiguous", "current": "nyc", "expect": { "city": "nyc", "number": "1", "street": "MAIN ST" } },
+  { "id": "nyc-amb-washington", "text": "washington st", "category": "ambiguous", "current": "nyc", "expect": { "city": "nyc", "street": "WASHINGTON ST" } },
+  { "id": "nyc-amb-park", "text": "park ave", "category": "ambiguous", "current": "nyc", "expect": { "city": "nyc", "street": "PARK AVE" } },
+
+  { "id": "dc-full-wh", "text": "1600 Pennsylvania Ave NW", "category": "full_address", "expect": { "city": "dc", "number": "1600", "street": "PENNSYLVANIA AVE NW" } },
+
+  { "id": "dc-place-wilson", "text": "1350 Pennsylvania Ave NW, Washington, DC 20004", "category": "address_with_place", "expect": { "city": "dc", "number": "1350", "street": "PENNSYLVANIA AVE NW" } },
+
+  { "id": "dc-full-union", "text": "50 Massachusetts Ave NE", "category": "full_address", "expect": { "city": "dc", "number": "50", "street": "MASSACHUSETTS AVE NE" } },
+
+  { "id": "dc-ord-scotus", "text": "1 first st ne", "category": "ordinal", "expect": { "city": "dc", "number": "1", "street": "1 ST NE" } },
+
+  { "id": "dc-land-dupont", "text": "dupont circle", "category": "landmark", "expect": { "city": "dc", "street": ["DUPONT CIR NW", "CONNECTICUT AVE NW", "MASSACHUSETTS AVE NW", "NEW HAMPSHIRE AVE NW", "P ST NW", "19 ST NW", "20 ST NW"], "near": { "lngLat": [-77.0434, 38.9096], "meters": 300 } } },
+
+  { "id": "dc-corner-14-u", "text": "14th st nw and u st nw", "category": "corner", "expect": { "city": "dc", "corner": ["14 ST NW", "U ST NW"] } },
+
+  { "id": "dc-amb-1600", "text": "1600 pennsylvania", "category": "ambiguous", "current": "dc", "expect": { "city": "dc", "number": "1600", "street": ["PENNSYLVANIA AVE NW", "PENNSYLVANIA AVE SE"] } },
+
+  { "id": "dc-typo-pensylvania", "text": "1600 pensylvania ave nw", "category": "typo", "expect": { "city": "dc", "number": "1600", "street": "PENNSYLVANIA AVE NW" } },
+
+  { "id": "sf-place-sfmoma", "text": "151 3rd St, San Francisco", "category": "address_with_place", "expect": { "city": "sf", "number": "151", "street": "3 ST" } },
+
+  { "id": "sf-full-library", "text": "100 Larkin St", "category": "full_address", "expect": { "city": "sf", "number": "100", "street": "LARKIN ST" } },
+  { "id": "sf-full-post", "text": "333 Post St", "category": "full_address", "expect": { "city": "sf", "number": "333", "street": "POST ST" } },
+
+  { "id": "sf-abbr-cityhall", "text": "1 dr carlton b goodlett pl", "category": "abbreviation", "expect": { "city": "sf", "number": "1", "street": "DR CARLTON B GOODLETT PL" } },
+
+  { "id": "sf-amb-mission", "text": "mission st", "category": "ambiguous", "current": "sf", "expect": { "city": "sf", "street": "MISSION ST" } },
+  { "id": "sf-amb-market", "text": "market st", "category": "ambiguous", "current": "sf", "expect": { "city": "sf", "street": "MARKET ST" } },
+
+  { "id": "sf-corner-16-mission", "text": "16th st and mission, san francisco", "category": "corner", "expect": { "city": "sf", "corner": ["16 ST", "MISSION ST"] } },
+
+  { "id": "la-full-cityhall", "text": "200 N Spring St", "category": "full_address", "expect": { "city": "la", "number": "200", "street": "N SPRING ST" } },
+
+  { "id": "la-place-disney", "text": "111 S Grand Ave, Los Angeles, CA 90012", "category": "address_with_place", "expect": { "city": "la", "number": "111", "street": "S GRAND AVE" } },
+
+  { "id": "la-ord-library", "text": "630 W 5th St, Los Angeles", "category": "ordinal", "expect": { "city": "la", "number": "630", "street": "W 5 ST" } },
+
+  { "id": "la-corner-hv", "text": "hollywood and vine", "category": "corner", "expect": { "city": "la", "corner": [["HOLLYWOOD BLVD", "W HOLLYWOOD BLVD"], ["VINE ST", "N VINE ST"]] } },
+
+  { "id": "la-full-chinese", "text": "6925 Hollywood Blvd", "category": "full_address", "expect": { "city": "la", "number": "6925", "street": "HOLLYWOOD BLVD" } },
+
+  { "id": "la-partial-arena", "text": "1111 s figuer", "category": "partial_street", "expect": { "city": "la", "number": "1111", "street": "S FIGUEROA ST" } },
+
+  { "id": "la-amb-sunset", "text": "sunset blvd", "category": "ambiguous", "current": "la", "expect": { "city": "la", "street": ["SUNSET BLVD", "W SUNSET BLVD"] } },
+
+  { "id": "la-typo-sprng", "text": "200 n sprng st, los angeles", "category": "typo", "expect": { "city": "la", "number": "200", "street": "N SPRING ST" } },
+
+  { "id": "sd-place-cityhall", "text": "202 C St, San Diego", "category": "address_with_place", "expect": { "city": "sd", "number": "202", "street": "C ST" } },
+
+  { "id": "sd-full-museum", "text": "1450 El Prado", "category": "full_address", "expect": { "city": "sd", "number": "1450", "street": "EL PRADO" } },
+
+  { "id": "sd-place-petco", "text": "100 Park Blvd, San Diego, CA", "category": "address_with_place", "expect": { "city": "sd", "number": "100", "street": "PARK BLVD" } },
+
+  { "id": "sd-corner-5-bway", "text": "5th ave and broadway, san diego", "category": "corner", "expect": { "city": "sd", "corner": ["5 AVE", "BROADWAY"] } },
+
+  { "id": "sea-place-cityhall", "text": "600 4th Ave, Seattle", "category": "address_with_place", "expect": { "city": "sea", "number": "600", "street": "4 AVE" } },
+  { "id": "sea-place-library", "text": "1000 4th ave seattle wa", "category": "address_with_place", "expect": { "city": "sea", "number": "1000", "street": "4 AVE" } },
+
+  { "id": "sea-amb-needle", "text": "400 Broad St", "category": "ambiguous", "current": "sea", "expect": { "city": "sea", "number": "400", "street": "BROAD ST" } },
+
+  { "id": "sea-land-pike", "text": "pike place market", "category": "landmark", "expect": { "city": "sea", "street": ["PIKE PL", "PIKE ST", "1 AVE"], "near": { "lngLat": [-122.3422, 47.6097], "meters": 300 } } },
+
+  { "id": "sea-place-pike", "text": "85 pike st, seattle", "category": "address_with_place", "expect": { "city": "sea", "number": "85", "street": "PIKE ST" } },
+
+  { "id": "den-place-cityhall", "text": "1437 Bannock St, Denver", "category": "address_with_place", "expect": { "city": "den", "number": "1437", "street": "BANNOCK ST" } },
+  { "id": "den-place-coors", "text": "2001 Blake St, Denver, CO", "category": "address_with_place", "expect": { "city": "den", "number": "2001", "street": "BLAKE ST" } },
+
+  { "id": "den-full-union", "text": "1701 wynkoop st", "category": "full_address", "expect": { "city": "den", "number": "1701", "street": "WYNKOOP ST" } },
+
+  { "id": "den-amb-colfax", "text": "colfax ave", "category": "ambiguous", "current": "den", "expect": { "city": "den", "street": ["E COLFAX AVE", "W COLFAX AVE", "COLFAX AVE"] } },
+
+  { "id": "chi-place-daley", "text": "50 W Washington St, Chicago", "category": "address_with_place", "expect": { "city": "chi", "number": "50", "street": "W WASHINGTON ST" } },
+
+  { "id": "chi-full-cultural", "text": "78 E Washington St", "category": "full_address", "expect": { "city": "chi", "number": "78", "street": "E WASHINGTON ST" } },
+  { "id": "chi-full-willis", "text": "233 S Wacker Dr", "category": "full_address", "expect": { "city": "chi", "number": "233", "street": "S WACKER DR" } },
+
+  { "id": "chi-place-wrigley", "text": "1060 W Addison St, Chicago, IL 60613", "category": "address_with_place", "expect": { "city": "chi", "number": "1060", "street": "W ADDISON ST" } },
+
+  { "id": "chi-corner-mich-rand", "text": "michigan ave and randolph", "category": "corner", "expect": { "city": "chi", "corner": [["N MICHIGAN AVE", "S MICHIGAN AVE"], ["E RANDOLPH ST", "W RANDOLPH ST"]] } },
+
+  { "id": "chi-land-wrigley", "text": "wrigley field", "category": "landmark", "expect": { "city": "chi", "street": ["W ADDISON ST", "N CLARK ST", "N SHEFFIELD AVE", "W WAVELAND AVE"], "near": { "lngLat": [-87.6555, 41.9484], "meters": 400 } } },
+
+  { "id": "dal-place-cityhall", "text": "1500 Marilla St, Dallas", "category": "address_with_place", "expect": { "city": "dal", "number": "1500", "street": "MARILLA ST" } },
+
+  { "id": "dal-full-library", "text": "1515 Young St", "category": "full_address", "expect": { "city": "dal", "number": "1515", "street": "YOUNG ST" } },
+
+  { "id": "dal-place-aac", "text": "2500 victory ave dallas tx", "category": "address_with_place", "expect": { "city": "dal", "number": "2500", "street": "VICTORY AVE" } },
+
+  { "id": "dal-amb-commerce", "text": "commerce st", "category": "ambiguous", "current": "dal", "expect": { "city": "dal", "street": "COMMERCE ST" } },
+
+  { "id": "dal-corner-elm-houston", "text": "elm and houston, dallas", "category": "corner", "expect": { "city": "dal", "corner": [["ELM ST"], ["HOUSTON ST", "N HOUSTON ST", "S HOUSTON ST"]] } },
+
+  { "id": "sj-place-cityhall", "text": "200 E Santa Clara St, San Jose", "category": "address_with_place", "expect": { "city": "sj", "number": "200", "street": "E SANTA CLARA ST" } },
+
+  { "id": "sj-full-library", "text": "150 E San Fernando St", "category": "full_address", "expect": { "city": "sj", "number": "150", "street": "E SAN FERNANDO ST" } },
+
+  { "id": "sj-place-sap", "text": "525 w santa clara st san jose ca 95113", "category": "address_with_place", "expect": { "city": "sj", "number": "525", "street": "W SANTA CLARA ST" } },
+
+  { "id": "mia-place-cityhall", "text": "3500 Pan American Dr, Miami", "category": "address_with_place", "expect": { "city": "mia", "number": "3500", "street": "PAN AMERICAN DR" } },
+
+  { "id": "mia-full-pamm", "text": "1103 Biscayne Blvd", "category": "full_address", "expect": { "city": "mia", "number": "1103", "street": "BISCAYNE BLVD" } },
+
+  { "id": "mia-place-kaseya", "text": "601 biscayne blvd miami fl", "category": "address_with_place", "expect": { "city": "mia", "number": "601", "street": "BISCAYNE BLVD" } },
+
+  { "id": "mia-amb-brickell", "text": "brickell ave", "category": "ambiguous", "current": "mia", "expect": { "city": "mia", "street": "BRICKELL AVE" } },
+
+  { "id": "out-boston", "text": "boston", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-austin-main", "text": "123 main st austin tx", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-boston-cityhall", "text": "1 city hall sq, boston, ma", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-atlanta", "text": "atlanta", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-jersey-city", "text": "jersey city", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-jersey-city-addr", "text": "280 grove st, jersey city, nj", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-miami-beach", "text": "1700 convention center dr, miami beach", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-portland", "text": "portland or", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-philly", "text": "philadelphia", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-austin-congress", "text": "100 congress ave austin texas", "category": "uncovered", "expect": { "city": "uncovered" } },
+  { "id": "out-hoboken", "text": "hoboken nj", "category": "uncovered", "expect": { "city": "uncovered" } }
+]
