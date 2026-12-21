@@ -2152,7 +2152,7 @@ const loadStreet = async (
   // On a narrow phone the name and tagline leave the box little room, so its prompt stays short.
   ui.input.placeholder = onStart
     ? narrowPhone.matches
-      ? 'Search'
+      ? 'Address'
       : START_PLACEHOLDER
     : firstLine(address.label);
   pendingPick = shared?.pick ?? null;
