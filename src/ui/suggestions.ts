@@ -122,8 +122,13 @@ export const lineOf = (row: CitySuggestion) =>
     : prettyAddress(row.line.toUpperCase());
 
 export const placeOf = (row: CitySuggestion) =>
-  // New York's rows name the borough; the city itself goes without saying beside it.
-  row.region.id === 'nyc' ? `${prettyAddress(row.place)}, NY` : row.region.name;
+  // A row for an uncovered place says so where the city would be.
+  row.uncovered
+    ? row.place
+    : // New York's rows name the borough; the city itself goes without saying beside it.
+      row.region.id === 'nyc'
+      ? `${prettyAddress(row.place)}, NY`
+      : row.region.name;
 
 /**
  * The parts of a row to bold, as [start, end) pairs: the start of each word that a typed word
@@ -298,11 +303,18 @@ export const createTypeahead = ({
 
 /**
  * The row Enter takes: the highlighted one, or with none, the top row when every typed word
- * matched it cleanly. Null leaves Enter to search the typed text as before.
+ * matched it cleanly, or when it is a typo's one clear correction (`clearTypo`). Null leaves
+ * Enter to search the typed text as before, which is also where a row saying the place isn't
+ * covered leads: the search then ends in the coverage message.
+ *
+ * A clear typo winner is taken at once rather than only after the typed text misses: the cities'
+ * geocoders rarely miss outright on a typo, they answer somewhere else ("233 brodway" was 233
+ * Broadway in San Francisco), so a fallback after a miss would almost never run.
  */
 export const enterPick = (view: TypeaheadView, highlighted: number): number | null => {
   if (highlighted >= 0) return highlighted;
-  if (view.kind === 'rows' && view.rows[0]?.confident) return 0;
+  const top = view.kind === 'rows' ? view.rows[0] : undefined;
+  if (top && !top.uncovered && (top.confident || top.clearTypo)) return 0;
   return null;
 };
 

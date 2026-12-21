@@ -328,7 +328,8 @@ export const attachSuggestions = ({
     typed = input.value;
     typeahead.cancel();
     close();
-    recents.add(row);
+    // Nowhere was found, so there is nothing to search again.
+    if (!row.uncovered) recents.add(row);
     onPick(row);
   };
 
