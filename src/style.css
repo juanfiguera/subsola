@@ -413,8 +413,8 @@ svg {
   padding-left: 10px;
   border-left: 1px solid var(--line);
   color: var(--ink-2);
-  /* The wordmark's own face, a step smaller and in gray: one voice, two levels. */
-  font: 800 17px var(--display);
+  /* The wordmark's own face at medium weight and in gray: one voice, the name the loud part. */
+  font: 500 17px var(--display);
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
