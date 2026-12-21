@@ -42,8 +42,14 @@ millisecond, with no request, from the first letter.
 - **Places** are a hand-checked list in src/sources/places.ts: about 50 landmarks and
   neighborhoods in New York and five or so in each other city, each pinned to a street address
   that its city's geocoder finds. Public places only, never a business.
-- **Loaded** by `warm(cities)` on the client (src/sources/addressIndex.ts), meant for when the
-  search box gets focus, and by the async suggest path for the cities it needs.
+- **Loaded** by `warm(cities)` on the client (src/sources/addressIndex.ts): the city in view's
+  and New York's when the search box gets focus or a press, and when the browser is idle after
+  the first street (never before the scene is up), and by the async suggest path for the cities
+  it needs.
+- **Shown** by src/ui/searchBox.ts: memory's rows on the keystroke itself, the network path
+  debounced behind them, and the rows on show kept until new ones are ready
+  (src/ui/suggestions.ts). An empty box offers recent searches or streets to try; a miss says so
+  and offers the closest spellings, one typo more forgiving than the rows.
 - **Matched** by src/sources/streetSearch.ts: each typed word is the start of a word in the name,
   in any order, in either spelling ("w 4th st", "west 4 street", "fifth av", "saint marks");
   a house number may come first or last, and an apartment or unit after it is ignored; a city,
