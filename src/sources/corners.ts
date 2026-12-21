@@ -66,6 +66,8 @@ const SHORT: Record<string, string> = {
   SQUARE: 'SQ',
   CIRCLE: 'CIR',
   PLAZA: 'PLZ',
+  // New York files the Grand Concourse as GRAND CONC.
+  CONCOURSE: 'CONC',
   CRESCENT: 'CRES',
   TRAIL: 'TRL',
   ALLEY: 'ALY',
