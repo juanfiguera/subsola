@@ -429,7 +429,7 @@ let urlTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Whether the street on screen is the one the map opens on, before any search of the visitor's. */
 let onStart = false;
-const START_PLACEHOLDER = 'Search address';
+const START_PLACEHOLDER = 'Address or corner';
 // Where the box beside the name and tagline is too narrow for the whole prompt.
 const narrowPhone = window.matchMedia('(max-width: 480px)');
 
