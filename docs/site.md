@@ -30,7 +30,7 @@ other functions, and add a function call to every asset.
 
 ## Share previews
 
-"Copy link" writes the address and view into the URL (`src/share.ts`). `functions/index.ts`
+The address card's "Share this street" writes the address and view into the URL (`src/share.ts`). `functions/index.ts`
 runs for `/` only: without a `q` it passes the static `index.html` through untouched; with one it
 rewrites `<title>`, the description and the `og:` tags with HTMLRewriter as the file streams
 (`server/share/meta.ts`). The address is cut to its first part, stripped to letters, digits and

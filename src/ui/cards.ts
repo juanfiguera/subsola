@@ -144,7 +144,7 @@ const icon = (paths: string) =>
 const REPORT_ICON = icon('M4 1.8h5.5L12.5 5v9.2H4zM9.5 1.8V5h3M6 8.2h4.5M6 10.8h4.5');
 const ENVELOPE_ICON = icon('M2 3.8h12v8.7H2zM2.3 4.3 8 8.6l5.7-4.3');
 const DOWNLOAD_ICON = icon('M8 2v8M4.8 6.9 8 10.1l3.2-3.2M2.5 13.5h11');
-// The same link as the top bar's Copy link, since both copy the street's link.
+// A chain link: it copies the street's link (or opens the share sheet on a phone).
 const LINK_ICON = icon(
   'M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.9-.9',
 );
