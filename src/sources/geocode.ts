@@ -6,6 +6,7 @@ const featureSchema = z.object({
   geometry: z.object({ coordinates: z.tuple([z.number(), z.number()]) }),
   properties: z.object({
     label: z.string(),
+    housenumber: z.string().optional(),
     street: z.string().optional(),
     borough: z.string().optional(),
     addendum: z.object({ pad: z.object({ bbl: z.string().optional() }).optional() }).optional(),
@@ -38,24 +39,54 @@ export interface AddressSuggestion {
 const GEOSEARCH = 'https://geosearch.planninglabs.nyc/v2';
 
 // A typed street address: a house number, then the street.
-const STREET_ADDRESS = /^\s*\d[\d-]*[A-Z]?\s+([^,]+)/i;
+const STREET_ADDRESS = /^\s*(\d[\d-]*[A-Z]?)\s+([^,]+)/i;
 
 // GeoSearch falls back to any address it can, rated the same as a real match ("99999 Nowhere
 // Blvd" came back as 99999 Springfield Boulevard, "1 Centre St" as a school in Jamaica), so a
 // typed street address takes the first of a few candidates on the street it names.
 const CANDIDATES = 5;
 
+const BOROUGHS = ['Manhattan', 'Bronx', 'Brooklyn', 'Queens', 'Staten Island'];
+
+/** The borough named after a comma ("1 Bay St, Staten Island"), as GeoSearch spells it. */
+export const boroughNamed = (text: string): string | undefined => {
+  const parts = text
+    .split(',')
+    .slice(1)
+    .map((part) =>
+      part
+        .trim()
+        .toLowerCase()
+        .replace(/^the\s+/, ''),
+    );
+  return BOROUGHS.find((borough) => parts.includes(borough.toLowerCase()));
+};
+
 /** The best GeoSearch match, or an error that says why there isn't one. */
 const firstAddress = async (url: string, asked: string, signal?: AbortSignal, typed?: string) => {
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Geocoder returned ${res.status}`);
-  const typedStreet = typed?.match(STREET_ADDRESS)?.[1];
-  const match = responseSchema
+  const typedAddress = typed?.match(STREET_ADDRESS);
+  const typedStreet = typedAddress?.[2];
+  const onStreet = responseSchema
     .parse(await res.json())
-    .features.find(
+    .features.filter(
       ({ properties }) =>
         !typedStreet || !properties.street || streetsAgree(typedStreet, properties.street),
     );
+  // GeoSearch rates "1 Bay St" in the Bronx, Staten Island and Brooklyn alike and lists the Bronx
+  // first, even with "Staten Island" typed, so a named borough picks among them: only the same
+  // house number there, since its nearest guess ("1785 Broadway" for "233 Broadway, Brooklyn")
+  // is no closer to what was meant.
+  const borough = typed ? boroughNamed(typed) : undefined;
+  const typedNumber = typedAddress?.[1]?.toUpperCase();
+  const match =
+    onStreet.find(
+      ({ properties: p }) =>
+        borough &&
+        p.borough === borough &&
+        (!typedNumber || p.housenumber?.toUpperCase() === typedNumber),
+    ) ?? onStreet[0];
   if (!match) throw new Error(`No NYC address found for "${asked}"`);
   if (!match.properties.borough) throw new Error(`"${match.properties.label}" is outside NYC`);
 
