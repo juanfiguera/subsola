@@ -30,6 +30,8 @@ export interface MainOutFront {
   permittees: string[];
   /** On the utility's own surveyed route rather than placed from permits. */
   surveyed?: SurveyedMain;
+  /** Drawn inside the nearer curb, where the owner lays it on both sides of the street. */
+  alongCurb?: true;
 }
 
 export interface NearbyFixture {
@@ -157,6 +159,7 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
             firstYear: null,
             lastYear: null,
             permittees: [],
+            ...(run.alongCurb ? { alongCurb: true as const } : {}),
           },
         ];
       const group = groupOf(run.ref);
@@ -175,6 +178,7 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
           firstYear: group.properties.firstYear,
           lastYear: group.properties.lastYear,
           permittees: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name),
+          ...(run.alongCurb ? { alongCurb: true as const } : {}),
         },
       ];
     })

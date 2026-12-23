@@ -243,7 +243,7 @@ export const buildBlockReport = ({
 
   // Synchronous from here: the placement reads the city's depth standards from a shared slot.
   useDepthStandards(region.depths);
-  const placed = placeStreet(frame, records);
+  const placed = placeStreet(frame, records, region.id);
   const today = todayIn(region.timeZone, now);
   const active = activeWork(records.permitGroups, today);
 

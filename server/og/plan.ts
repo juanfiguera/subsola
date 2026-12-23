@@ -142,7 +142,7 @@ export const loadPlan = async (
 
   // Synchronous from here: placement reads the city's depth standards from a shared slot.
   useDepthStandards(region.depths);
-  const placed = placeStreet(frame, records);
+  const placed = placeStreet(frame, records, region.id);
   const facts = streetFacts(records.permitGroups, lngLat, region, now);
   const toLocal = (ring: Position[]): Vec2[] => ring.map((point) => frame.toLocal(point));
   return {
