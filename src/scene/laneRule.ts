@@ -49,6 +49,8 @@ export const spreadLanes = (
 const PLAN_030 =
   'Its place across the street follows Seattle Standard Plan 030, not a record of this line.';
 const UNCHECKED = 'That spot has not been checked against real lines.';
+const NUDGED =
+  'Its place across the street is near where Seattle Standard Plan 030 puts ducts, moved out a few feet so it does not overlap gas. It is not a record of this line.';
 
 /**
  * Seattle Standard Plan 030, "Desirable Locations for Utilities (Residential Street)". Gas sits
@@ -71,8 +73,8 @@ export const SEA_PLAN_030: LaneRule = {
     water: `${PLAN_030} Checked against SPU's mapped mains, it is within about 1 m on most blocks.`,
     sewer: `${PLAN_030} Checked against SPU's mapped sewers, it is within about 1 m on a little over half of blocks.`,
     gas: `${PLAN_030} ${UNCHECKED}`,
-    electric: `${PLAN_030} ${UNCHECKED}`,
-    telecom: `${PLAN_030} ${UNCHECKED}`,
+    electric: `${NUDGED} ${UNCHECKED}`,
+    telecom: `${NUDGED} ${UNCHECKED}`,
   },
 };
 
