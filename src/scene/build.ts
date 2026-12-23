@@ -45,7 +45,7 @@ const MAX_LANE_FROM_CENTER_M = 12;
 // One note is an anecdote; the middle of two or more is a lane.
 const MIN_DIG_SPOTS = 2;
 // Centers this far apart keep the thickest drawn pipes (sewer beside water) from touching.
-const LANE_GAP_M = 1.2;
+export const LANE_GAP_M = 1.2;
 
 // Short enough that the x-ray lens edge looks round as it sweeps along a pipe.
 const PIECE_M = 2;
@@ -78,6 +78,8 @@ export interface PipeRun {
   /** On its surveyed route, from the utility's own map; see `buildSurveyedMains`. */
   surveyed?: SurveyedMain;
   radiusM?: number;
+  /** Drawn just inside one curb, where the city's owner lays it; see curbLanes.ts. */
+  alongCurb?: true;
 }
 
 /** A run cut into short pieces, so the x-ray lens and selection can light it piece by piece. */
