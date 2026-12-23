@@ -308,7 +308,6 @@ svg {
 .no-3d .layers,
 .no-3d .toolbar,
 .no-3d .views,
-.no-3d .city-button,
 .no-3d .dig-cta,
 .no-3d .phone-key {
   display: none;
@@ -319,15 +318,14 @@ svg {
   transition: opacity 280ms ease;
 }
 
-[data-mode='city'] .layers,
-[data-mode='city'] .toolbar {
+[data-mode='city'] .layers {
   opacity: 0;
   pointer-events: none;
 }
 
-/* The link is to a street view; the city map has none to share. */
-[data-mode='city'] .share-button {
-  visibility: hidden;
+/* On the city map only the camera tabs stay: picking one goes back to the street in that view. */
+[data-mode='city'] .toolbar > :not(.views) {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -408,78 +406,29 @@ svg {
   );
 }
 
-/* Its own control, apart from the camera tabs: it leaves the street rather than turning it. */
-.city-button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 14px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+/* Says what Subsola is beside the name, for a first visit that lands on the map with no page
+   in front of it (as Flightradar24's "Live air traffic" does). Phones stack it under the name. */
+.tagline {
+  margin-left: 2px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
   color: var(--ink-2);
-  font-weight: 600;
+  /* The wordmark's own face at medium weight and in gray: one voice, the name the loud part. */
+  font: 500 17px var(--display);
+  letter-spacing: 0.01em;
   white-space: nowrap;
-}
-
-.city-button svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linejoin: round;
-}
-
-.city-button:hover,
-.city-button[aria-pressed='true'] {
-  color: var(--ink);
-  background: var(--panel-2);
-}
-
-.share-button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--ink-2);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.share-button svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-}
-
-.share-button:hover {
-  color: var(--ink);
-  background: var(--panel-2);
-}
-
-.share-button[data-copied] .share-label,
-.share-button:not([data-copied]) .share-done {
-  display: none;
 }
 
 .views {
   display: flex;
   gap: 2px;
-  margin-left: 10px;
 }
 
 .views button {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 12px;
+  padding: 7px 10px;
   border-radius: 8px;
   color: var(--ink-2);
   font-weight: 600;
@@ -509,17 +458,42 @@ svg {
   box-shadow: inset 0 -2px 0 var(--ink);
 }
 
+/* In the desktop toolbar the three views read as one choice: a segmented control, the picked
+   one raised on a recessed track. */
+@media (min-width: 901px) and (min-height: 521px) {
+  .toolbar .views {
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--panel-2);
+  }
+
+  .toolbar .views button {
+    padding: 5px 10px;
+    border-radius: 7px;
+  }
+
+  .toolbar .views button:hover {
+    background: none;
+  }
+
+  .toolbar .views button[aria-pressed='true'] {
+    background: var(--panel);
+    box-shadow: 0 1px 3px rgb(20 30 50 / 0.16);
+  }
+}
+
 .search {
   flex: 1;
-  /* Narrow enough to fit the bar just above phone widths, wide enough for a street name. */
+  /* The bar's main control, centered in the room the camera tabs left when they moved down to
+     the toolbar; still narrow enough to fit just above phone widths. */
   min-width: 160px;
-  max-width: 380px;
+  max-width: 600px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 36px;
-  margin-left: auto;
-  padding: 0 12px;
+  gap: 10px;
+  height: 40px;
+  margin: 0 auto;
+  padding: 0 14px;
   border-radius: 9px;
   background: var(--panel-2);
   border: 1px solid transparent;
@@ -527,8 +501,8 @@ svg {
 }
 
 .search svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   color: var(--ink-3);
 }
 
@@ -539,7 +513,7 @@ svg {
   outline: 0;
   background: none;
   color: var(--ink);
-  font: 500 15px var(--body);
+  font: 500 16px var(--body);
 }
 
 .search input::placeholder {
@@ -2290,21 +2264,10 @@ svg {
   background: var(--ink-hover);
 }
 
-.dig-cta svg,
-.toolbar-dig svg {
+.dig-cta svg {
   width: 16px;
   height: 16px;
   stroke-width: 1.8;
-}
-
-.toolbar > .toolbar-dig {
-  background: var(--ink);
-  color: var(--on-ink);
-}
-
-.toolbar > .toolbar-dig:hover {
-  background: var(--ink-hover);
-  color: var(--on-ink);
 }
 
 .verdict {
@@ -2553,14 +2516,26 @@ svg {
   }
 }
 
-/* Between the side panels there's room for the toolbar's icons, not all its words. */
+/* Between the side panels there's room for the toolbar's icons, not all its words: the aerial
+   photo switch shows its picture instead of its name. */
 @media (max-width: 1180px) {
   .toolbar .control-label {
     display: none;
   }
 }
 
-/* The top bar runs out of room before the panels do: the camera tabs drop their icons first.
+@media (min-width: 901px) and (max-width: 1180px) and (min-height: 521px) {
+  .toolbar > .photo-toggle .photo-icon {
+    display: block;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+  }
+}
+
+/* The toolbar between the side panels runs out of room: the camera tabs drop their icons first.
    Phones float the tabs on their own, where the icons fit. */
 @media (min-width: 901px) and (max-width: 1240px) and (min-height: 521px) {
   .views svg {
@@ -2568,10 +2543,15 @@ svg {
   }
 }
 
-/* Then City map and Copy link keep only their icons, and 811 says just that. */
+/* Then the rotate arrows: a drag or Q and E still turn the street, and the compass stays. */
+@media (min-width: 901px) and (max-width: 1000px) and (min-height: 521px) {
+  .toolbar > [data-rotate] {
+    display: none;
+  }
+}
+
+/* Then 811 says just that. */
 @media (max-width: 1100px) {
-  .city-button .control-label,
-  .share-button:not([data-copied]) .share-label,
   .topbar .call-811 .control-label {
     display: none;
   }
@@ -2620,9 +2600,31 @@ svg {
     padding: env(safe-area-inset-top) var(--edge-right) 0 var(--edge-left);
   }
 
-  .brand > span:last-child,
   .control-label {
     display: none;
+  }
+
+  /* The tagline goes under the name, small, so the search box keeps its room beside them. */
+  .brand {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 7px;
+    row-gap: 1px;
+    align-items: center;
+    font-size: 18px;
+  }
+
+  .brand .mark {
+    grid-row: 1 / 3;
+  }
+
+  .tagline {
+    grid-column: 2;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 11.5px;
+    line-height: 1;
   }
 
   /* Gives way to the buttons beside it; otherwise a wider fallback font pushes Call 811 off. */
@@ -2657,8 +2659,6 @@ svg {
   }
 
   /* Round buttons down the right edge. */
-  .city-button,
-  .share-button,
   .help-button,
   .toolbar > .layers-toggle,
   .toolbar > .compass,
@@ -2684,28 +2684,38 @@ svg {
     display: none;
   }
 
-  .city-button {
+  .toolbar > .layers-toggle {
     top: calc(var(--top) + 12px);
   }
 
-  .toolbar > .layers-toggle {
+  .toolbar > .compass {
     top: calc(var(--top) + 12px + (var(--round) + 8px));
   }
 
-  .toolbar > .compass {
+  .toolbar > .photo-toggle {
     top: calc(var(--top) + 12px + 2 * (var(--round) + 8px));
   }
 
-  .toolbar > .photo-toggle {
+  .help-button {
     top: calc(var(--top) + 12px + 3 * (var(--round) + 8px));
   }
 
-  .share-button {
+  /* The theme switch joins the round buttons, so the top bar keeps its room for the name,
+     its tagline and the search box. */
+  .topbar .theme-toggle {
+    position: fixed;
     top: calc(var(--top) + 12px + 4 * (var(--round) + 8px));
+    right: var(--edge-right);
+    width: var(--round);
+    height: var(--round);
   }
 
-  .help-button {
-    top: calc(var(--top) + 12px + 5 * (var(--round) + 8px));
+  .topbar .theme-switch {
+    width: var(--round);
+    height: var(--round);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    color: var(--ink);
   }
 
   .help-button svg {
@@ -2810,16 +2820,6 @@ svg {
     stroke-linecap: round;
   }
 
-  .share-button svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .share-button[data-copied] {
-    color: var(--ink);
-    background: var(--panel-2);
-  }
-
   .layers-toggle svg,
   .photo-icon {
     display: block;
@@ -2845,8 +2845,7 @@ svg {
     display: contents;
   }
 
-  /* A thumb turns the map with two fingers, and the card has its own "Check a spot". */
-  .toolbar > .toolbar-dig,
+  /* A thumb turns the map with two fingers. */
   .toolbar > .toolbar-rule,
   .toolbar > [data-rotate] {
     display: none;
@@ -2995,8 +2994,6 @@ svg {
     height: 60dvh;
   }
 
-  .city-button,
-  .share-button,
   .help-button,
   .toolbar > .layers-toggle,
   .toolbar > .compass,
@@ -3004,24 +3001,25 @@ svg {
     top: calc(var(--top) + 10px);
   }
 
-  .share-button {
+  .help-button {
+    right: calc(var(--edge-right) + 3 * (var(--round) + 8px));
+  }
+
+  .topbar .theme-toggle {
+    top: calc(var(--top) + 10px);
     right: calc(var(--edge-right) + 4 * (var(--round) + 8px));
   }
 
-  .help-button {
-    right: calc(var(--edge-right) + 5 * (var(--round) + 8px));
-  }
-
   .toolbar > .layers-toggle {
-    right: calc(var(--edge-right) + (var(--round) + 8px));
+    right: var(--edge-right);
   }
 
   .toolbar > .compass {
-    right: calc(var(--edge-right) + 2 * (var(--round) + 8px));
+    right: calc(var(--edge-right) + (var(--round) + 8px));
   }
 
   .toolbar > .photo-toggle {
-    right: calc(var(--edge-right) + 3 * (var(--round) + 8px));
+    right: calc(var(--edge-right) + 2 * (var(--round) + 8px));
   }
 
   .layers {
