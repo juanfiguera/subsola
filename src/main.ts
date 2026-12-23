@@ -221,7 +221,6 @@ const ui = {
   input: byId<HTMLInputElement>('search-input'),
   card: byId('card'),
   layers: byId('layers'),
-  dig: byId<HTMLButtonElement>('dig'),
   groundPhoto: byId<HTMLButtonElement>('ground-photo'),
   stretch: byId<HTMLButtonElement>('stretch'),
   stretchValue: byId('stretch-value'),
@@ -230,8 +229,6 @@ const ui = {
   report: byId('report'),
   city: byId('city'),
   streetLoading: byId('street-loading'),
-  cityTab: byId<HTMLButtonElement>('city-tab'),
-  share: byId<HTMLButtonElement>('share'),
   call811: byId<HTMLAnchorElement>('call-811'),
   sheet: byId('sheet'),
   sheetHandle: byId<HTMLButtonElement>('sheet-handle'),
@@ -439,7 +436,9 @@ let urlTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Whether the street on screen is the one the map opens on, before any search of the visitor's. */
 let onStart = false;
-const START_PLACEHOLDER = 'Your address or corner';
+const START_PLACEHOLDER = 'Address or corner';
+// Where the box beside the name and tagline is too narrow for the whole prompt.
+const narrowPhone = window.matchMedia('(max-width: 480px)');
 
 const GUIDE_KEY = 'subsola:guide-seen';
 // Storage can be blocked (private windows, strict settings); then the guide shows each visit.
@@ -1100,14 +1099,8 @@ function openPendingPick(): boolean {
   return true;
 }
 
-/** Says how the copy went: on the top bar's button, or in a card button's own label. */
+/** Says how the copy went, in the card button's own label. */
 type CopyFeedback = (text: string, ms: number) => void;
-
-const onShareButton: CopyFeedback = (text, ms) => {
-  ui.share.querySelector('.share-done')!.textContent = text;
-  ui.share.dataset.copied = 'true';
-  setTimeout(() => delete ui.share.dataset.copied, ms);
-};
 
 /** Where a card action's words are, beside its icon; the button itself if it has no icon. */
 const labelOf = (button: HTMLElement) => button.querySelector<HTMLElement>('.cta-label') ?? button;
@@ -1121,7 +1114,7 @@ const inLabel =
     setTimeout(() => (words.textContent = label), ms);
   };
 
-const copyLink = async (feedback: CopyFeedback = onShareButton, from = 'top bar') => {
+const copyLink = async (feedback: CopyFeedback, from: string) => {
   trackEvent('link_copied', {
     from,
     city: state.region.id,
@@ -1150,7 +1143,6 @@ const copyLink = async (feedback: CopyFeedback = onShareButton, from = 'top bar'
     feedback('Copy the link from the address bar', 3000);
   }
 };
-ui.share.addEventListener('click', () => void copyLink());
 
 // A picture the share sheet refused because the tap's permission ran out while it was made;
 // the next tap shares it as it was rather than making another.
@@ -2173,7 +2165,12 @@ const loadStreet = async (
   // the box is typing over a load they didn't ask for, like the default street on first open,
   // and keeps their text.
   if (document.activeElement !== ui.input) ui.input.value = '';
-  ui.input.placeholder = onStart ? START_PLACEHOLDER : firstLine(address.label);
+  // On a narrow phone the name and tagline leave the box little room, so its prompt stays short.
+  ui.input.placeholder = onStart
+    ? narrowPhone.matches
+      ? 'Address'
+      : START_PLACEHOLDER
+    : firstLine(address.label);
   pendingPick = shared?.pick ?? null;
   cameraPlaced = false;
   writeUrl();
@@ -3095,7 +3092,6 @@ const cycleStretch = () => {
   renderScene();
 };
 
-ui.dig.addEventListener('click', startProbing);
 const toggleAerialPhoto = () => setGround(state.ground === 'photo' ? 'plan' : 'photo');
 ui.groundPhoto.addEventListener('click', toggleAerialPhoto);
 ui.stretch.addEventListener('click', cycleStretch);
@@ -3149,7 +3145,6 @@ function inCity() {
 const markCityMode = (shown: boolean) => {
   cityShown = shown;
   document.body.dataset.mode = shown ? 'city' : 'street';
-  ui.cityTab.setAttribute('aria-pressed', String(shown));
   presetButtons.forEach((button) =>
     button.setAttribute('aria-pressed', String(!shown && button.dataset.preset === landIn)),
   );
@@ -3213,8 +3208,6 @@ const backToStreet = (preset: Preset | null = null) => {
   landIn = preset;
   if (state.address) cityMap.flyTo(state.address.lngLat);
 };
-
-ui.cityTab.addEventListener('click', () => (inCity() ? backToStreet() : void enterCity()));
 
 ui.compass.addEventListener(
   'click',
