@@ -3,6 +3,7 @@ import type { PermitGroupProperties } from '../sources/permits';
 import type { StreetSegment } from '../sources/streets';
 import { depthStandards, drawnDepthFt } from '../depth';
 import { LATERAL_M, type PipeRun } from './build';
+import { ruleLateralM, type LaneRule } from './laneRule';
 import {
   STRAIGHT_WITHIN_M,
   closestOnPolyline,
@@ -56,6 +57,7 @@ export const continueAlongStreets = (
   groups: Feature<Geometry, PermitGroupProperties>[],
   runs: PipeRun[],
   streets: StreetSegment[],
+  rule?: LaneRule,
 ): Continuation[] => {
   const centerlines = groups.map((group) =>
     linesOf(group.geometry)
@@ -101,7 +103,7 @@ export const continueAlongStreets = (
         utility,
         path: offsetPolyline(
           straighten(segment.line, STRAIGHT_WITHIN_M),
-          laneNear(segment.line, neighbors) ?? spacing,
+          laneNear(segment.line, neighbors) ?? ruleLateralM(rule, utility, segment.line) ?? spacing,
         ),
         depthFt: drawnDepthFt(standard),
         digSpots: 0,

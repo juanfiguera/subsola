@@ -27,6 +27,7 @@ import { isRecycled, isStormDrain, type SurveyedMain } from '../sources/mains';
 import { houseSewerStatus, type ConnectionPermit } from '../sources/connections';
 import type { ServiceLine } from '../scene/services';
 import type { DigSpot } from '../scene/digSpots';
+import { ruleNote, type LaneRule } from '../scene/laneRule';
 import type { Continuation, Junction } from '../scene/continuations';
 import { networkOf } from '../scene/assetStyle';
 import { lineCertainty } from '../scene/certainty';
@@ -1050,6 +1051,7 @@ export const runCard = (
   flow?: SewerFlow,
   recordsAsOf: string | null = null,
   alongCurb = false,
+  laneRule?: LaneRule,
 ) => {
   const latest = props.permits.map(permitDay).filter(Boolean).sort().at(-1);
   const span = yearSpan(props.firstYear, props.lastYear);
@@ -1059,7 +1061,7 @@ export const runCard = (
       ? `From where crews noted they dug (${plural(digSpots, 'note')}), measured from the curbs. Excavation permits put it on this block.`
       : alongCurb
         ? 'Excavation permits put it on this block. Its place inside each curb is the usual layout, not a record.'
-        : 'Excavation permits put it on this block. Its place across the street is a set lane, not a record.',
+        : `Excavation permits put it on this block. ${ruleNote(laneRule, props.utility) ?? 'Its place across the street is a set lane, not a record.'}`,
     sources: props.permits.map((permit) => permit.dataset),
     dates: [
       // One permit's year says nothing its date doesn't.
