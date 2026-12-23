@@ -5,7 +5,7 @@ The first city, and the one the shared code was built for. Most of how the map w
 
 ## Settled
 
-- **Electric along both curbs** (`src/scene/curbLanes.ts`). Con Ed runs electric under both
+- **Electric along both curbs** (`src/scene/curbLanes.ts`). Con Ed usually runs electric under both
   curbs: its manholes and vaults sit about 1.5 m into the roadway from the curb, on both sides of
   the street, in every part of the city checked, and often on both sides of one block. So a
   block with electric permits gets two lanes, each 1.5 m inside its curb (read from the city's
