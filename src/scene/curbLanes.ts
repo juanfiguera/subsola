@@ -331,4 +331,4 @@ export const joinAlongCurbs = (
 
 /** What the cards, the lot report and the MCP answers say about a lane drawn this way. */
 export const ALONG_CURB_NOTE =
-  'Con Ed runs electric under both curbs, so it is drawn along each curb, about 1.5 m (5 ft) into the roadway. The position is good to about 2 to 3 m (7 to 10 ft), and it may be under either curb.';
+  'Con Ed usually runs electric under both curbs, so it is drawn along each curb, about 1.5 m (5 ft) into the roadway. The position is good to about 2 to 3 m (7 to 10 ft), and it may be under either curb.';
