@@ -143,6 +143,7 @@ import {
   suggestInstant,
   type CitySuggestion,
 } from './sources/suggest';
+import { sampleStreets } from './sources/sampleStreets';
 import { createAddressIndex } from './sources/addressIndex';
 import { cornerAddress, searchCorners, type FoundCorner } from './sources/cornerSearch';
 import { looksLikeCorner } from './sources/corners';
@@ -3223,20 +3224,6 @@ document.querySelectorAll<HTMLButtonElement>('[data-rotate]').forEach((button) =
 /** The city being looked at: the city map's when it's up, else the loaded street's. */
 const regionInView = () => (inCity() ? cityMap.region() : state.region);
 
-// Streets that read well in an empty search box, taken from the street list itself so a pick
-// loads like any row. New York's, since it gets most visits.
-const SAMPLE_STREETS = [
-  { text: 'St Marks Place', place: 'Manhattan' },
-  { text: 'West 14th Street', place: 'Manhattan' },
-  { text: 'Union Square West', place: 'Manhattan' },
-];
-
-const sampleStreets = () =>
-  SAMPLE_STREETS.flatMap(({ text, place }) => {
-    const row = suggestInstant(text, NYC, addressIndex)?.find((found) => found.place === place);
-    return row ? [row] : [];
-  });
-
 // One session in ten reports type-ahead speed (docs/analytics.md, suggest_latency).
 const reportsLatency = sampledSession();
 
@@ -3255,7 +3242,7 @@ const searchBox = attachSuggestions({
       state.address?.lngLat,
     ),
   closest: (text) => suggestClosest(text, regionInView(), addressIndex),
-  samples: sampleStreets,
+  samples: () => sampleStreets(regionInView(), addressIndex),
   recents: createRecentSearches(browserStorage()),
   limit: () => (phone.matches ? 5 : 6),
   cities: REGIONS.map((region) => region.name),
