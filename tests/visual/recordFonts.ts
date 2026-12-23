@@ -27,7 +27,11 @@ const faces = [...new URL(cssUrl.replaceAll('&amp;', '&')).searchParams.getAll('
 );
 
 const browser = await chromium.launch();
+// Google sends each OS its own build of a face (Mac gets one meant for its own rendering), so it's
+// asked as the Linux Chromium the screenshots are taken in, whatever machine records.
+const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/${browser.version()} Safari/537.36`;
 const context = await browser.newContext({
+  userAgent,
   recordHar: { path: out, urlFilter: /fonts\.(googleapis|gstatic)\.com/, content: 'attach' },
 });
 const page = await context.newPage();
