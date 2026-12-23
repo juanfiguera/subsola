@@ -13,12 +13,14 @@ import { inPolygon } from './geo';
 import { buildPipes, buildSurveyedMains, lanesFromDigSpots, type PipeRun } from './scene/build';
 import { buildDigSpots, type DigSpot, type NamedStreet } from './scene/digSpots';
 import { buildServices, type ServiceLine } from './scene/services';
+import { continueAlongStreets, type Continuation, type Junction } from './scene/continuations';
 import {
-  continueAlongStreets,
-  joinAtCorners,
-  type Continuation,
-  type Junction,
-} from './scene/continuations';
+  continueAlongCurbs,
+  curbLaneUtilities,
+  joinAlongCurbs,
+  placeAlongCurbs,
+} from './scene/curbLanes';
+import type { RegionId } from './regions';
 import { groundLookup, sewerFlow } from './scene/slope';
 import { distance2, type LocalFrame, type Vec2 } from './scene/local';
 import { buildLotReport, type LotReport } from './report';
@@ -70,6 +72,7 @@ export const namedStreets = (frame: LocalFrame, streets: StreetSegment[]): Named
 export function* placeStreetSteps(
   frame: LocalFrame,
   records: StreetRecords,
+  city: RegionId,
 ): Generator<void, PlacedStreet> {
   const groups = records.permitGroups;
   const spaced = buildPipes(frame, groups);
@@ -90,10 +93,27 @@ export function* placeStreetSteps(
   );
   yield;
   const lanes = lanesFromDigSpots(frame, groups, digSpots);
-  const pipes = lanes.size ? buildPipes(frame, groups, lanes) : spaced;
-  const continuations = continueAlongStreets(frame, groups, pipes.runs, records.streets);
+  const laned = lanes.size ? buildPipes(frame, groups, lanes) : spaced;
+  const alongCurbs = curbLaneUtilities(city);
+  const pipes = {
+    ...laned,
+    runs: placeAlongCurbs(frame, groups, laned.runs, records.curbs, alongCurbs),
+  };
+  const continuations = continueAlongCurbs(
+    frame,
+    continueAlongStreets(frame, groups, pipes.runs, records.streets),
+    pipes.runs,
+    records.streets,
+    records.curbs,
+    alongCurbs,
+  );
   yield;
-  const junctions = joinAtCorners(frame, [...pipes.runs, ...continuations], records.streets);
+  const junctions = joinAlongCurbs(
+    frame,
+    [...pipes.runs, ...continuations],
+    records.streets,
+    alongCurbs,
+  );
   const ground = groundLookup(
     records.spots.map((spot) => ({
       position: frame.toLocal(spot.lngLat),
@@ -140,8 +160,12 @@ export function* placeStreetSteps(
  * Every step in one go. A server answering for several cities at once needs this: the steps read
  * the city's depth standards, which another request could swap during a pause.
  */
-export const placeStreet = (frame: LocalFrame, records: StreetRecords): PlacedStreet => {
-  const steps = placeStreetSteps(frame, records);
+export const placeStreet = (
+  frame: LocalFrame,
+  records: StreetRecords,
+  city: RegionId,
+): PlacedStreet => {
+  const steps = placeStreetSteps(frame, records, city);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;

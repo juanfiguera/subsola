@@ -82,7 +82,7 @@ const picture = async ({ request, env, waitUntil }: Context) => {
     const { frame, records, builtAt } = found.place;
     // Synchronous from here: the placement reads the city's depth standards from a shared slot.
     useDepthStandards(region.depths);
-    const placed = placeStreet(frame, records);
+    const placed = placeStreet(frame, records, region.id);
     const active = activeWork(records.permitGroups, todayIn(region.timeZone));
     const report = lotReportAt(frame, address, records, placed, active);
     const layers = layersFromUtilities(utilitiesOutFront(report, region));
