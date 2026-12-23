@@ -30,6 +30,7 @@ import type { DigSpot } from '../scene/digSpots';
 import type { Continuation, Junction } from '../scene/continuations';
 import { networkOf } from '../scene/assetStyle';
 import { lineCertainty } from '../scene/certainty';
+import { ALONG_CURB_NOTE } from '../scene/curbLanes';
 import { sourceLink } from './sourceLink';
 import { provenanceBlock, yearSpan } from './provenance';
 import { mapCredit, siteLinks } from './siteLinks';
@@ -411,6 +412,7 @@ const runCardBody = (
   digSpots: number,
   liveUntil?: string,
   flow?: SewerFlow,
+  alongCurb = false,
 ) => {
   const style = UTILITY_STYLES[props.utility];
   const street = props.permits[0]?.street ?? '';
@@ -432,8 +434,10 @@ const runCardBody = (
       .join('')}</ul></section>
     <p class="fine">${
       digSpots
-        ? `Positioned from permit location notes: the midpoint of ${plural(digSpots, 'recorded excavation')}, measured from the curbs and offset slightly to avoid overlapping lines. Notes mark a corner of the opening, not the pipe, so the position is approximate and not surveyed. Pipe size is not published.`
-        : `Pipe size and position are not published, and no permit on this block records where the ${style.label.toLowerCase()} excavation took place. The line is drawn along the block, offset from other utilities so each remains visible.`
+        ? `Positioned from permit location notes: the midpoint of ${plural(digSpots, 'recorded excavation')}, measured from the curbs and offset slightly to avoid overlapping lines. Notes mark a corner of the opening, not the pipe, so the position is approximate and not surveyed. Pipe size is not published.${alongCurb ? ' The notes are all on one side, so the other curb keeps its own line.' : ''}`
+        : alongCurb
+          ? `${ALONG_CURB_NOTE} Cable size and exact position are not published.`
+          : `Pipe size and position are not published, and no permit on this block records where the ${style.label.toLowerCase()} excavation took place. The line is drawn along the block, offset from other utilities so each remains visible.`
     }</p>`;
 };
 
@@ -1021,7 +1025,7 @@ const continuationCardBody = (run: Continuation, flow?: SewerFlow) => {
     <p class="hero-line">No ${name} permit is on record for this block, but other blocks of this street have ${name} permits. Mains typically run the length of a street, so the line is continued through this block and shown lighter because it is inferred rather than recorded.</p>
     ${depthBlock(run.utility)}
     ${flowBlock(flow)}
-    <p class="fine">The actual main may be in a different position, change size, or end within this block. It is drawn in the same position as on the nearest block with a permit, following the city's street centerline.</p>`;
+    <p class="fine">${run.alongCurb ? `${ALONG_CURB_NOTE} The line may also end within this block.` : "The actual main may be in a different position, change size, or end within this block. It is drawn in the same position as on the nearest block with a permit, following the city's street centerline."}</p>`;
 };
 
 const junctionCardBody = (run: Junction) => {
@@ -1045,14 +1049,17 @@ export const runCard = (
   liveUntil?: string,
   flow?: SewerFlow,
   recordsAsOf: string | null = null,
+  alongCurb = false,
 ) => {
   const latest = props.permits.map(permitDay).filter(Boolean).sort().at(-1);
   const span = yearSpan(props.firstYear, props.lastYear);
-  return `${runCardBody(props, digSpots, liveUntil, flow)}${provenanceBlock({
+  return `${runCardBody(props, digSpots, liveUntil, flow, alongCurb)}${provenanceBlock({
     certainty: 'estimated',
     placed: digSpots
       ? `From where crews noted they dug (${plural(digSpots, 'note')}), measured from the curbs. Excavation permits put it on this block.`
-      : 'Excavation permits put it on this block. Its place across the street is a set lane, not a record.',
+      : alongCurb
+        ? 'Excavation permits put it on this block. Its place inside each curb is the usual layout, not a record.'
+        : 'Excavation permits put it on this block. Its place across the street is a set lane, not a record.',
     sources: props.permits.map((permit) => permit.dataset),
     dates: [
       // One permit's year says nothing its date doesn't.

@@ -1479,6 +1479,7 @@ const indexPermits = (frame: LocalFrame) => {
           live ? shortDate(live.record.workEnd) : undefined,
           state.scene.runs.find((run) => run.ref === `permit-${index}`)?.flow,
           recordsAsOf(),
+          state.scene.runs.some((run) => run.ref === `permit-${index}` && run.alongCurb),
         ),
       callout: live
         ? {
@@ -1660,7 +1661,7 @@ const rebuild = async (number: number): Promise<void> => {
   // A newer rebuild's callers and this one's both want the finished scene, so wait for that one.
   const handOff = () => (number === rebuildNumber ? undefined : latestRebuild);
   summarizePlace();
-  const steps = placeStreetSteps(frame, { ...state, curbs: state.scene.curbs });
+  const steps = placeStreetSteps(frame, { ...state, curbs: state.scene.curbs }, state.region.id);
   let step = steps.next();
   for (; !step.done; step = steps.next()) if (await overtaken()) return handOff();
   if (await overtaken()) return handOff();

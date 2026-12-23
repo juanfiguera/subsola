@@ -11,6 +11,7 @@ import { houseSewerStatus } from '../sources/connections';
 import { laHouseSewerText } from '../houseSewerText';
 import { isPaused, PAUSED_SOURCES, SOURCES, type SourceKey } from '../sources/catalog';
 import { CURB_VALVE_FROM_CURB_M } from '../scene/services';
+import { ALONG_CURB_NOTE } from '../scene/curbLanes';
 import { depthStandards, FEET_TO_METERS, describeDepth, formatFeet } from '../depth';
 import { RECYCLED_WATER, UTILITY_STYLES } from '../utilities';
 import { isRecycled, isStormDrain, type SurveyedMain } from '../sources/mains';
@@ -639,7 +640,9 @@ const placedBy = (main: MainOutFront) =>
       ? 'Inferred, no permit on this block'
       : main.digSpots
         ? `Permit location notes (${plural(main.digSpots, 'excavation')})`
-        : 'Standard offset';
+        : main.alongCurb
+          ? 'Inside the nearer curb'
+          : 'Standard offset';
 
 const mainsTable = (report: LotReport) =>
   `<table class="report-table">
@@ -827,7 +830,7 @@ export const lotReportHtml = (
         ${lotLineNote(report.lotLine) ? `<p class="report-note">${escapeHtml(lotLineNote(report.lotLine)!)}</p>` : ''}
         ${
           report.mains.length
-            ? `${sectionDrawing(report)}${mainsTable(report)}`
+            ? `${sectionDrawing(report)}${mainsTable(report)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}`
             : '<p>No utility excavation permits on record within 80 ft of this lot line. This does not mean the street is empty: a line that has not been excavated since records begin will not appear here.</p>'
         }
       </section>

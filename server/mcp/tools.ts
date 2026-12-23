@@ -189,7 +189,7 @@ const whatsUnder: Tool<typeof whatsUnderInput> = {
     } = found.place;
     // Synchronous from here: the placement reads the city's depth standards from a shared slot.
     useDepthStandards(region.depths);
-    const placed = placeStreet(frame, records);
+    const placed = placeStreet(frame, records, region.id);
     // The day the site counts as today, so "permitted today" and "scheduled" agree with the map.
     const today = todayIn(region.timeZone, deps.now());
     const active = activeWork(records.permitGroups, today);

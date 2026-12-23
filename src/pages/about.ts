@@ -80,7 +80,7 @@ export const aboutPage = (stylesheet: string) =>
     )}${section(
       'how',
       'How the map is built',
-      `${point('A permit puts a utility on a block', 'A utility appears on a block when the city has issued an excavation permit for it there. Permits name the block but not the spot in the street, so each utility gets its own lane, spaced so none hides another. Where crews noted how far from the curbs they opened the street, those notes set the lane instead.')}
+      `${point('A permit puts a utility on a block', 'A utility appears on a block when the city has issued an excavation permit for it there. Permits name the block but not the spot in the street, so each utility gets its own lane, spaced so none hides another. Where crews noted how far from the curbs they opened the street, those notes set the lane instead. In New York, electric is drawn along both curbs, where Con Ed runs it.')}
         ${point("The city's own map, where there is one", 'Where a city maps its sewers, storm drains or water mains, those lines follow their surveyed route, at their recorded depth when the city keeps one. They replace anything placed from permits.')}
         ${point('Gaps are filled and labeled', 'Mains run the length of a street, but permits only cover the blocks someone dug. When a utility has permits on part of a street, its line is carried through the rest and labeled Inferred.')}
         ${point('Services run straight to each lot', 'Water services and house sewers are drawn straight from the main to each lot, because their routes are not published.')}
