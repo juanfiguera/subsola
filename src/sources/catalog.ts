@@ -621,13 +621,13 @@ export const SOURCES = {
   ),
   // Generalized by City Light for public use, "for planning purposes only".
   seaElectricLines: seaLayer(
-    'SCL_Lines/FeatureServer/2',
+    'SCL_Lines_1/FeatureServer/0',
     'Electrical lines, generalized',
     'Seattle City Light',
     'surveyed',
   ),
   seaElectricStructures: seaLayer(
-    'SCL_Structures/FeatureServer/0',
+    'Seattle_City_Light_Underground_Structures/FeatureServer/0',
     'Underground electrical structures, generalized',
     'Seattle City Light',
     'utility',
