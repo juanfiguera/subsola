@@ -22,6 +22,7 @@ import {
 } from './scene/curbLanes';
 import type { RegionId } from './regions';
 import { groundLookup, sewerFlow } from './scene/slope';
+import { LANE_RULES } from './scene/laneRule';
 import { distance2, type LocalFrame, type Vec2 } from './scene/local';
 import { buildLotReport, type LotReport } from './report';
 import { frontageLotLine } from './frontage';
@@ -75,7 +76,7 @@ export function* placeStreetSteps(
   city: RegionId,
 ): Generator<void, PlacedStreet> {
   const groups = records.permitGroups;
-  const spaced = buildPipes(frame, groups);
+  const spaced = buildPipes(frame, groups, new Map(), LANE_RULES[city]);
   const pathsByRef = new Map<string, Vec2[][]>();
   for (const run of spaced.runs) {
     const paths = pathsByRef.get(run.ref);
@@ -92,8 +93,9 @@ export function* placeStreetSteps(
     records.curbs,
   );
   yield;
-  const lanes = lanesFromDigSpots(frame, groups, digSpots);
-  const laned = lanes.size ? buildPipes(frame, groups, lanes) : spaced;
+  const laneRule = LANE_RULES[city];
+  const lanes = lanesFromDigSpots(frame, groups, digSpots, laneRule);
+  const laned = lanes.size ? buildPipes(frame, groups, lanes, laneRule) : spaced;
   const alongCurbs = curbLaneUtilities(city);
   const pipes = {
     ...laned,
@@ -101,7 +103,7 @@ export function* placeStreetSteps(
   };
   const continuations = continueAlongCurbs(
     frame,
-    continueAlongStreets(frame, groups, pipes.runs, records.streets),
+    continueAlongStreets(frame, groups, pipes.runs, records.streets, laneRule),
     pipes.runs,
     records.streets,
     records.curbs,

@@ -12,6 +12,7 @@ import type { ServiceLot } from '../../src/sources/services';
 import { houseSewerStatus } from '../../src/sources/connections';
 import { laHouseSewerText } from '../../src/houseSewerText';
 import { isStormDrain } from '../../src/sources/mains';
+import { LANE_RULES, ruleNote } from '../../src/scene/laneRule';
 import { CONFIDENCE_LABELS, pausedNote, SOURCES, type Confidence } from '../../src/sources/catalog';
 import { COVERAGE } from './coverage';
 import { lotOtherWork, nearbyOtherWork, otherWorkText } from './otherWork';
@@ -468,7 +469,7 @@ const houseSewer = (report: LotReport, region: Region): WhatsUnder['houseSewer']
 // "City of San Diego Public Utilities'" rather than "Utilities's".
 const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 
-const placementOf = (main: MainOutFront) => {
+const placementOf = (main: MainOutFront, region: Region) => {
   if (main.surveyed) {
     const source = SOURCES[main.surveyed.source];
     return {
@@ -489,7 +490,9 @@ const placementOf = (main: MainOutFront) => {
       ? `Excavation permits, with the lane set from ${main.digSpots} crew location ${main.digSpots === 1 ? 'note' : 'notes'}`
       : main.alongCurb
         ? `Excavation permits on this block. ${ALONG_CURB_NOTE}`
-        : 'Excavation permits on this block, drawn at a standard offset in the street',
+        : ruleNote(LANE_RULES[region.id], main.utility)
+          ? `Excavation permits on this block. ${ruleNote(LANE_RULES[region.id], main.utility)}`
+          : 'Excavation permits on this block, drawn at a standard offset in the street',
     confidence: 'block-level' as Confidence,
   };
 };
@@ -624,7 +627,7 @@ const withJob = (work: string, job: PermitJob | null) => {
  */
 export const utilitiesOutFront = (report: LotReport, region: Region): WhatsUnder['utilities'] =>
   report.mains.map((main) => {
-    const { placement, placedBy, confidence } = placementOf(main);
+    const { placement, placedBy, confidence } = placementOf(main, region);
     return {
       utility: main.utility,
       // San Diego's and Los Angeles's storm drains are reported apart from the sewer.
