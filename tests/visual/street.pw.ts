@@ -9,9 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
  *
  * Aerial photos and city map tiles are left out: they're large, and nothing here is about them.
  * Each city is recorded apart (network.har.zip, dc-network.har.zip and so on); `--grep DC`
- * re-records DC alone.
+ * re-records DC alone. Fonts are recorded once for all of them (fonts.har.zip): after changing the
+ * fonts link in index.html, run `pnpm exec tsx tests/visual/recordFonts.ts`.
  */
 const RECORD = Boolean(process.env.RECORD);
+const FONTS_HAR = new URL('./fonts.har.zip', import.meta.url).pathname;
 
 interface Street {
   address: string;
@@ -147,6 +149,12 @@ const openStreet = async (
     url: /^https:\/\/(?!orthos|tiles\.openfreemap|tile\.sf\.gov|imagery\.nationalmap)(?!.*Ortho2025)/,
     update: RECORD,
     updateContent: 'attach',
+    notFound: 'abort',
+  });
+  // Fonts come from their own recording, shared by every city (tests/visual/recordFonts.ts). Added
+  // last, so it answers before the city's.
+  await page.routeFromHAR(FONTS_HAR, {
+    url: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
     notFound: 'abort',
   });
   // Seen the guide already, so the card shows what it shows everyone after the first visit.
