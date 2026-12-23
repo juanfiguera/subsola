@@ -74,7 +74,7 @@ export const DEMO = {
     {
       utility: 'gas',
       label: 'Gas',
-      where: '46 ft out',
+      where: '49 ft out',
       depth: '1 ft 6 in to 4 ft down',
       from: 'permits on the block',
     },
@@ -94,7 +94,7 @@ export const EXAMPLE_CALLS: Record<string, { args: Record<string, unknown>; answ
 Utilities in the street in front:
 - Electric: about 5 ft from the lot line as drawn, depth not published; treat it as possible anywhere in the top 6 ft. Position from: Seattle City Light's map of its underground lines. Confidence: From city records.
 - Water, 6 in: about 23 ft from the lot line as drawn, expected 2 ft 2 in to 5 ft down (city standard: Seattle Standard Specifications 7-10.3(5); SPU developer installed main guide). Position from: Seattle Public Utilities' map of its mains. Confidence: From city records.
-- Gas: about 46 ft from the lot line as drawn, expected 1 ft 6 in to 4 ft down (federal minimum: 49 CFR 192.327 and 192.361). Position from: Excavation permits on this block. Its place across the street follows Seattle Standard Plan 030, not a record of this line. That spot has not been checked against real lines. Confidence: From permits. 3 permits on this block (2020 to 2026). Most often filed by: Puget Sound Energy
+- Gas: about 49 ft from the lot line as drawn, expected 1 ft 6 in to 4 ft down (federal minimum: 49 CFR 192.327 and 192.361). Position from: Excavation permits on this block. Its place across the street follows Seattle Standard Plan 030, not a record of this line. That spot has not been checked against real lines. Confidence: From permits. 3 permits on this block (2020 to 2026). Most often filed by: Puget Sound Energy
 [...]
 Water service line (lead status): Unknown. Seattle Public Utilities has not recorded the material of all of its part of this water service. [...]
 
