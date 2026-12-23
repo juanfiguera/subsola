@@ -45,6 +45,11 @@ const LA_STREET: Street = {
 };
 
 // Downtown: Cox and AT&T permits, and the city's water main and sewer at its measured depth.
+// The recording holds only the nine cells the settled 3D view loads. It once held twenty, and now
+// and then CI loaded the extra ones too (most likely from a cell load asked for before the camera
+// had landed), which put a few more hydrants and permits in the picture. Without them in the
+// recording, such a load fails quietly and every run draws the same street. A re-recording keeps
+// whatever that run loaded, so check it holds the same nine.
 const SD_STREET: Street = {
   address: '100 W Broadway, San Diego',
   har: new URL('./sd-network.har.zip', import.meta.url).pathname,
