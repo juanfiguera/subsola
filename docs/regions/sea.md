@@ -75,6 +75,18 @@ services into an SPU and a "private" piece, but the private piece only repeats S
   is the nearest one to the address point; one network can serve several buildings.
 - **Electric.** City Light's underground lines don't replace permit-placed electric, since overhead
   lines aren't mapped and many City Light permits are for them.
+- **Lanes across the street** (`src/scene/laneRule.ts`). A line drawn from permits with no crew
+  notes sits where Seattle Standard Plan 030, "Desirable Locations for Utilities (Residential
+  Street)", puts it, measured from the centerline: sewer on it, water 10 ft to the north or east
+  side, gas 13 ft and electric and communication ducts 15 ft to the south or west side. The side
+  is geographic: north on a street running mostly east to west, east on one running mostly north
+  to south. Ducts and telecom move out past gas so no two lanes touch; steam, which the plan
+  leaves out, keeps the generic 4.5 m on the north or east side. Checked against SPU's mains,
+  water at 10 ft is within 1 m on about four in five blocks; gas, electric and telecom are not
+  checked. Water and sewer are mostly drawn from SPU's own maps, so the rule mostly places gas,
+  electric and telecom. Crew notes still win. Source: City of Seattle Standard Plans for
+  Municipal Construction, 2026 edition,
+  https://www.seattle.gov/documents/Departments/SPU/Construction-Resources/standards-guidelines/specifications-plans/2026-Standard-Plans.pdf
 - **811**: Washington 811, at least two full business days ahead and no more than ten (RCW
   19.122.030).
 - **Depths**: water mains 12 in and smaller at least 26 in of cover (Seattle Standard
