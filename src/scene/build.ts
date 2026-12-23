@@ -9,6 +9,7 @@ import { isRecycled, type SurveyedMain } from '../sources/mains';
 import { streetName } from '../ui/dom';
 import type { ServiceLine } from './services';
 import type { DigSpot } from './digSpots';
+import { LANE_GAP_M, ruleLateralM, type LaneRule } from './laneRule';
 import {
   closestOnPolyline,
   densify,
@@ -27,8 +28,9 @@ import {
 
 /**
  * Utilities sit side by side so they never hide each other. Real horizontal positions are
- * not public; this spacing only keeps them legible and is stated in the UI. Blocks where crews
- * wrote down where they dug use those notes instead (see `lanesFromDigSpots`).
+ * not public; this spacing only keeps them legible and is stated in the UI. A city with its own
+ * placement standard uses that instead (see laneRule.ts). Blocks where crews wrote down where
+ * they dug use those notes over either (see `lanesFromDigSpots`).
  */
 export const LATERAL_M: Partial<Record<UtilityKind, number>> = {
   electric: -4.5,
@@ -44,8 +46,7 @@ export const LATERAL_M: Partial<Record<UtilityKind, number>> = {
 const MAX_LANE_FROM_CENTER_M = 12;
 // One note is an anecdote; the middle of two or more is a lane.
 const MIN_DIG_SPOTS = 2;
-// Centers this far apart keep the thickest drawn pipes (sewer beside water) from touching.
-export const LANE_GAP_M = 1.2;
+export { LANE_GAP_M };
 
 // Short enough that the x-ray lens edge looks round as it sweeps along a pipe.
 const PIECE_M = 2;
@@ -162,6 +163,7 @@ export const buildPipes = (
   frame: LocalFrame,
   groups: Feature<Geometry, PermitGroupProperties>[],
   lanes: Map<string, LanePlacement> = new Map(),
+  rule?: LaneRule,
 ): Pick<SceneData, 'runs' | 'pieces' | 'points'> => {
   const runs: PipeRun[] = [];
   const pieces: PipePiece[] = [];
@@ -178,9 +180,10 @@ export const buildPipes = (
     const placed = lanes.get(ref);
 
     for (const line of linesOf(group.geometry)) {
+      const local = line.map(frame.toLocal);
       const path = offsetPolyline(
-        straighten(line.map(frame.toLocal), STRAIGHT_WITHIN_M),
-        placed?.lateralM ?? spacing,
+        straighten(local, STRAIGHT_WITHIN_M),
+        placed?.lateralM ?? ruleLateralM(rule, utility, local) ?? spacing,
       );
       const run = { ref, utility, path, depthFt, digSpots: placed?.digSpots ?? 0 };
       runs.push(run);
@@ -241,6 +244,7 @@ export const lanesFromDigSpots = (
   frame: LocalFrame,
   groups: Feature<Geometry, PermitGroupProperties>[],
   spots: DigSpot[],
+  rule?: LaneRule,
 ): Map<string, LanePlacement> => {
   const centerlinesOf = (group: Feature<Geometry, PermitGroupProperties>) =>
     linesOf(group.geometry)
@@ -294,7 +298,7 @@ export const lanesFromDigSpots = (
     const block = blocks.get(key) ?? new Map<UtilityKind, Lane>();
     const lane = block.get(utility) ?? {
       utility,
-      lateralM: sign * spacing,
+      lateralM: sign * (ruleLateralM(rule, utility, line) ?? spacing),
       digSpots: 0,
       members: [],
     };

@@ -204,7 +204,7 @@ describe('placeStreet with curb lanes', () => {
     const pipes = buildPipes(frame, groups);
     const continuations = continueAlongStreets(frame, groups, pipes.runs, streets);
     const junctions = joinAtCorners(frame, [...pipes.runs, ...continuations], streets);
-    const placed = placeStreet(frame, records, 'sea');
+    const placed = placeStreet(frame, records, 'dc');
     expect(placed.runs).toEqual([...pipes.runs, ...continuations, ...junctions]);
     expect(placed.runs.some((run) => run.alongCurb)).toBe(false);
   });

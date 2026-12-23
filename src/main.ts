@@ -55,6 +55,7 @@ import {
   type Vec2,
 } from './scene/local';
 import { buildAssets, buildGround, emptyScene, piecesOf, type SceneData } from './scene/build';
+import { LANE_RULES } from './scene/laneRule';
 import { linkAssets } from './scene/assetLinks';
 import { networkOf } from './scene/assetStyle';
 import { CONTEXT_RADIUS_M, lotReportAt, placeStreetSteps } from './street';
@@ -1480,6 +1481,7 @@ const indexPermits = (frame: LocalFrame) => {
           state.scene.runs.find((run) => run.ref === `permit-${index}`)?.flow,
           recordsAsOf(),
           state.scene.runs.some((run) => run.ref === `permit-${index}` && run.alongCurb),
+          LANE_RULES[state.region.id],
         ),
       callout: live
         ? {
