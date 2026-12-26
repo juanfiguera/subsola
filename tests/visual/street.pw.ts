@@ -9,9 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
  *
  * Aerial photos and city map tiles are left out: they're large, and nothing here is about them.
  * Each city is recorded apart (network.har.zip, dc-network.har.zip and so on); `--grep DC`
- * re-records DC alone.
+ * re-records DC alone. Fonts are recorded once for all of them (fonts.har.zip): after changing the
+ * fonts link in index.html, run `pnpm exec tsx tests/visual/recordFonts.ts`.
  */
 const RECORD = Boolean(process.env.RECORD);
+const FONTS_HAR = new URL('./fonts.har.zip', import.meta.url).pathname;
 
 interface Street {
   address: string;
@@ -43,6 +45,11 @@ const LA_STREET: Street = {
 };
 
 // Downtown: Cox and AT&T permits, and the city's water main and sewer at its measured depth.
+// The recording holds only the nine cells the settled 3D view loads. It once held twenty, and now
+// and then CI loaded the extra ones too (most likely from a cell load asked for before the camera
+// had landed), which put a few more hydrants and permits in the picture. Without them in the
+// recording, such a load fails quietly and every run draws the same street. A re-recording keeps
+// whatever that run loaded, so check it holds the same nine.
 const SD_STREET: Street = {
   address: '100 W Broadway, San Diego',
   har: new URL('./sd-network.har.zip', import.meta.url).pathname,
@@ -147,6 +154,12 @@ const openStreet = async (
     url: /^https:\/\/(?!orthos|tiles\.openfreemap|tile\.sf\.gov|imagery\.nationalmap)(?!.*Ortho2025)/,
     update: RECORD,
     updateContent: 'attach',
+    notFound: 'abort',
+  });
+  // Fonts come from their own recording, shared by every city (tests/visual/recordFonts.ts). Added
+  // last, so it answers before the city's.
+  await page.routeFromHAR(FONTS_HAR, {
+    url: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
     notFound: 'abort',
   });
   // Seen the guide already, so the card shows what it shows everyone after the first visit.
