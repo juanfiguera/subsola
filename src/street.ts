@@ -17,6 +17,7 @@ import { continueAlongStreets, type Continuation, type Junction } from './scene/
 import {
   continueAlongCurbs,
   curbLaneUtilities,
+  placeFromCurbs,
   joinAlongCurbs,
   placeAlongCurbs,
 } from './scene/curbLanes';
@@ -99,7 +100,15 @@ export function* placeStreetSteps(
   const alongCurbs = curbLaneUtilities(city);
   const pipes = {
     ...laned,
-    runs: placeAlongCurbs(frame, groups, laned.runs, records.curbs, alongCurbs),
+    // Curb lanes first (in New York, electric inside both curbs, which the measurements put
+    // nearest the curb), then measured utilities at their share of the block, clear of them.
+    runs: placeFromCurbs(
+      frame,
+      groups,
+      placeAlongCurbs(frame, groups, laned.runs, records.curbs, alongCurbs),
+      records.curbs,
+      laneRule,
+    ),
   };
   const continuations = continueAlongCurbs(
     frame,
