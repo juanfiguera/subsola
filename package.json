@@ -9,6 +9,7 @@
     "typecheck": "tsc && tsc -p pipeline && tsc -p tests && tsc -p functions && tsc -p workers/health",
     "download": "tsx pipeline/download.ts",
     "build-cells": "tsx pipeline/build.ts",
+    "calibrate-lanes": "tsx pipeline/lanes/run.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",

@@ -7,7 +7,14 @@ import { placeStreet, type StreetRecords } from '../street';
 import { buildLotReport } from '../report';
 import { buildPipes, type PipeRun } from './build';
 import { continueAlongStreets, joinAtCorners } from './continuations';
-import { curbHalfWidths, curbLaneOffsets, curbLaneUtilities, placeAlongCurbs } from './curbLanes';
+import {
+  curbHalfWidths,
+  curbLaneOffsets,
+  curbLaneUtilities,
+  placeAlongCurbs,
+  placeFromCurbs,
+} from './curbLanes';
+import { LANE_GAP_M, NYC_MEASURED } from './laneRule';
 import { createFrame, type Vec2 } from './local';
 
 const frame = createFrame([-73.959, 40.729]);
@@ -182,13 +189,17 @@ describe('placeStreet with curb lanes', () => {
     permitOn('electric', crossBlocks[0]!, 'CROSS STREET'),
   ];
 
-  it('draws New York electric 1.5 m inside each curb and leaves gas where it was', () => {
+  it('draws New York electric 1.5 m inside each curb and gas just inside it, on the south side', () => {
     const placed = placeStreet(frame, recordsWith(groups), 'nyc');
     const electric = placed.runs.filter((run) => run.ref === 'permit-0');
     expect(electric.map(laneY).sort((a, b) => a - b)).toEqual([-5.5, 5.5]);
     expect(electric.every((run) => run.alongCurb)).toBe(true);
     const gas = placed.runs.filter((run) => run.ref === 'permit-1');
-    expect(gas.map(laneY)).toEqual([3]);
+    expect(gas).toHaveLength(1);
+    const y = laneY(gas[0]!);
+    // Crews' notes put New York gas nearer the south curb of east-west streets.
+    expect(y).toBeLessThan(0);
+    expect(y).toBeGreaterThanOrEqual(-5.5 + LANE_GAP_M - 0.05);
     expect(gas[0]!.alongCurb).toBeUndefined();
   });
 
@@ -269,5 +280,55 @@ describe('placeAlongCurbs with crew notes', () => {
     expect(placeAlongCurbs(frame, groups, noted.runs, curbs, curbLaneUtilities('sea'))).toBe(
       noted.runs,
     );
+  });
+});
+
+describe('placeFromCurbs', () => {
+  const gas = [permitOn('gas', mainBlocks[0]!)];
+  const share = NYC_MEASURED.fromCurb!.gas!.shareOfHalfWidth;
+
+  it('puts a measured utility at its share of this block, measured from its own curb', () => {
+    const runs = placeFromCurbs(
+      frame,
+      gas,
+      buildPipes(frame, gas, new Map(), NYC_MEASURED).runs,
+      curbs,
+      NYC_MEASURED,
+    );
+    // Main Street's curbs are 7 m out; gas sits share x 7 m in from the south one.
+    expect(laneY(runs[0]!)).toBeCloseTo(-(7 - share * 7), 1);
+  });
+
+  it('scales with the street: a wider roadway puts the lane farther from the centerline', () => {
+    const wide: Vec2[][] = [
+      [
+        [-20, 10],
+        [220, 10],
+      ],
+      [
+        [-20, -10],
+        [220, -10],
+      ],
+    ];
+    const runs = placeFromCurbs(
+      frame,
+      gas,
+      buildPipes(frame, gas, new Map(), NYC_MEASURED).runs,
+      wide,
+      NYC_MEASURED,
+    );
+    expect(laneY(runs[0]!)).toBeCloseTo(-(10 - share * 10), 1);
+  });
+
+  it('leaves lines placed from crews notes, and blocks whose curbs cannot be read', () => {
+    const built = buildPipes(frame, gas, new Map(), NYC_MEASURED).runs;
+    const noted = built.map((run) => ({ ...run, digSpots: 2 }));
+    expect(placeFromCurbs(frame, gas, noted, curbs, NYC_MEASURED)).toEqual(noted);
+    expect(placeFromCurbs(frame, gas, built, [], NYC_MEASURED)).toEqual(built);
+  });
+
+  it('changes nothing for a rule without measured lanes', () => {
+    const built = buildPipes(frame, gas).runs;
+    expect(placeFromCurbs(frame, gas, built, curbs, undefined)).toEqual(built);
   });
 });

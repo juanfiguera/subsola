@@ -3,6 +3,7 @@ import type { PermitGroupProperties } from '../sources/permits';
 import type { StreetSegment } from '../sources/streets';
 import type { RegionId } from '../regions';
 import type { UtilityKind } from '../utilities';
+import type { LaneRule } from './laneRule';
 import { LANE_GAP_M, type PipeRun } from './build';
 import { joinAtCorners, type Continuation, type Junction } from './continuations';
 import {
@@ -141,20 +142,22 @@ export const curbHalfWidths = (centerline: Vec2[], curbs: Vec2[][]): CurbHalfWid
 };
 
 /**
- * Offsets for the lanes inside each curb (positive = right of travel), each about 1.5 m into
- * the roadway. A lane that would touch another utility's moves the least it can toward or away
- * from its curb, never past it; a side with no room is left out.
+ * Offsets for the lanes inside each curb (positive = right of travel), each `inside` meters into
+ * the roadway (1.5 m unless a rule says otherwise). A lane that would touch another utility's
+ * moves the least it can toward or away from its curb, never past it; a side with no room is
+ * left out.
  */
 export const curbLaneOffsets = (
   widths: CurbHalfWidths,
   taken: number[],
   sides: readonly (1 | -1)[] = [1, -1],
+  inside: (halfWidth: number) => number = () => INSIDE_CURB_M,
 ): number[] => {
   const used = [...taken];
   const placed: number[] = [];
   for (const side of sides) {
     const halfWidth = side > 0 ? widths.right : widths.left;
-    const target = side * (halfWidth - INSIDE_CURB_M);
+    const target = side * (halfWidth - inside(halfWidth));
     const fits = (at: number) =>
       side * at > 0 &&
       Math.abs(at) <= halfWidth &&
@@ -233,6 +236,55 @@ export const placeAlongCurbs = (
     const centerline = straighten(line.map(frame.toLocal), STRAIGHT_WITHIN_M);
     return alongCurbsOf(run, centerline, curbs, others);
   });
+};
+
+/**
+ * Lines a measured rule placed (laneRule.ts `fromCurb`) move to their share of this block's own
+ * width, on the side the rule chose, wherever the block's curbs can be read. Lines placed from
+ * crews' notes, mapped lines, and blocks without readable curbs keep their place.
+ */
+export const placeFromCurbs = (
+  frame: LocalFrame,
+  groups: Feature<Geometry, PermitGroupProperties>[],
+  runs: PipeRun[],
+  curbs: Vec2[][],
+  rule: LaneRule | undefined,
+): PipeRun[] => {
+  const positions = rule?.fromCurb;
+  if (!positions || !curbs.length) return runs;
+  const seen = new Map<string, number>();
+  const placed: PipeRun[] = [];
+  for (const [i, run] of runs.entries()) {
+    const position = positions[run.utility];
+    // `buildPipes` makes one run per line of its group, in order.
+    const index = seen.get(run.ref) ?? 0;
+    seen.set(run.ref, index + 1);
+    // Curb lanes were placed already; one permit line can have become two of them.
+    if (!position || run.surveyed || run.digSpots || run.alongCurb) {
+      placed.push(run);
+      continue;
+    }
+    const group = groups[Number(run.ref.slice('permit-'.length))];
+    const line = group && linesOf(group.geometry)[index];
+    const centerline =
+      line && line.length > 1 ? straighten(line.map(frame.toLocal), STRAIGHT_WITHIN_M) : null;
+    const widths = centerline && curbHalfWidths(centerline, curbs);
+    const current = centerline && sideOffset(centerline, midpoint(run.path));
+    if (!centerline || !widths || !current) {
+      placed.push(run);
+      continue;
+    }
+    // Lanes already placed on this block, including ones this pass moved.
+    const taken = lanesAcross(centerline, [...placed, ...runs.slice(i + 1)]);
+    const [at] = curbLaneOffsets(
+      widths,
+      taken,
+      [current > 0 ? 1 : -1],
+      (halfWidth) => position.shareOfHalfWidth * halfWidth,
+    );
+    placed.push(at === undefined ? run : { ...run, path: offsetPolyline(centerline, at) });
+  }
+  return placed;
 };
 
 const segmentsOf = (frame: LocalFrame, streets: StreetSegment[]) =>
