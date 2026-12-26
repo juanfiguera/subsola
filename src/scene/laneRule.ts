@@ -1,6 +1,14 @@
 import type { UtilityKind } from '../utilities';
 import type { Vec2 } from './local';
 import type { RegionId } from '../regions';
+import {
+  curbPositions,
+  parseCalibration,
+  type CurbPosition,
+  type LaneCalibration,
+  type UtilityLaneCalibration,
+} from './laneCalibration';
+import nycCalibration from './lanes/nyc.json';
 
 /**
  * Where a city's own standard puts each utility across the street, for lines drawn from permits
@@ -19,7 +27,32 @@ export interface LaneRule {
    * covers: that it follows the standard, and whether anyone checked it against mapped lines.
    */
   notes: Partial<Record<UtilityKind, string>>;
+  /**
+   * For a rule measured from a city's own cuts: where each utility sits as a share of half the
+   * street's width in from the curb, so blocks whose curbs can be read are placed to their width
+   * (see `placeFromCurbs`). `northEastM` holds the same lane on a typical street.
+   */
+  fromCurb?: Partial<Record<UtilityKind, CurbPosition>>;
+  /** The curb a utility runs nearer, where the records clearly say; it overrides northEastM's sign. */
+  sides?: Partial<Record<UtilityKind, UtilityLaneCalibration['preferredSide']>>;
+  /** What the measurements say, for lines placed some other way (e.g. inside both curbs). */
+  measured?: Partial<Record<UtilityKind, string>>;
 }
+
+/**
+ * Utilities sit side by side so they never hide each other. Real horizontal positions are
+ * not public; this spacing only keeps them legible and is stated in the UI. A city with its own
+ * placement standard uses that instead (below). Blocks where crews wrote down where
+ * they dug use those notes over either (see `lanesFromDigSpots`).
+ */
+export const LATERAL_M: Partial<Record<UtilityKind, number>> = {
+  electric: -4.5,
+  gas: -3,
+  telecom: -1.5,
+  water: 1.5,
+  sewer: 3,
+  steam: 4.5,
+};
 
 // Centers this far apart keep the thickest drawn pipes (sewer beside water) from touching.
 export const LANE_GAP_M = 1.2;
@@ -79,7 +112,84 @@ export const SEA_PLAN_030: LaneRule = {
 };
 
 /** Cities that publish where each utility goes across the street. */
-export const LANE_RULES: Partial<Record<RegionId, LaneRule>> = { sea: SEA_PLAN_030 };
+const FEET = (meters: number) => Math.round(meters / FOOT_M);
+const COMPASS = { N: 'north', S: 'south', E: 'east', W: 'west' } as const;
+
+/**
+ * A rule from a city's measured cuts (pipeline/lanes). Utilities the calibration adopted sit at
+ * their measured share of the street; the rest keep the city's usual lanes, and their cards say
+ * whether the measurements agree. `fallbackM` gives each utility's usual distance and side from
+ * the centerline, which also fixes the side of a measured lane whose records don't name one.
+ */
+export const measuredRule = (
+  calibration: LaneCalibration,
+  {
+    name,
+    url,
+    measuredBy,
+    fallbackM,
+  }: {
+    name: string;
+    url: string;
+    measuredBy: string;
+    fallbackM: Partial<Record<UtilityKind, number>>;
+  },
+  minCuts = 300,
+): LaneRule => {
+  const positions = curbPositions(calibration);
+  const northEastM = spreadLanes(
+    Object.entries(positions)
+      .sort(
+        ([a], [b]) =>
+          (calibration.utilities[b as UtilityKind]?.n ?? 0) -
+          (calibration.utilities[a as UtilityKind]?.n ?? 0),
+      )
+      .map(([utility, position]) => [
+        utility as UtilityKind,
+        (Math.sign(fallbackM[utility as UtilityKind] ?? 1) || 1) *
+          position!.typicalHalfWidthM *
+          (1 - position!.shareOfHalfWidth),
+      ]),
+  );
+  const notes: LaneRule['notes'] = {};
+  const measured: LaneRule['measured'] = {};
+  const sides: LaneRule['sides'] = {};
+  for (const u of Object.values(calibration.utilities)) {
+    if (!u || u.n < minCuts || !u.years) continue;
+    const where = `${measuredBy} measured ${u.n.toLocaleString('en-US')} ${u.utility} main cuts from ${u.years[0]} to ${u.years[1]}; half sat ${FEET(u.p25FromCurbM)} to ${FEET(u.p75FromCurbM)} ft from the curb.`;
+    measured[u.utility] = where;
+    if (!u.adopt) {
+      notes[u.utility] =
+        `Its place across the street is a set lane, not a record of this line. ${where} The set lane sits about where those cuts do.`;
+      continue;
+    }
+    const lean = u.preferredSide;
+    if (lean.eastWestStreets || lean.northSouthStreets) sides[u.utility] = lean;
+    const side =
+      lean.eastWestStreets && lean.northSouthStreets
+        ? ` Crews' own notes put it nearer the ${COMPASS[lean.eastWestStreets]} curb of east-west streets and the ${COMPASS[lean.northSouthStreets]} curb of north-south ones, so it's drawn there.`
+        : " Which side of the street isn't recorded.";
+    notes[u.utility] =
+      `Its place across the street follows measured cuts, not a record of this line. ${where}${side}`;
+  }
+  return { name, url, northEastM, notes, fromCurb: positions, sides, measured };
+};
+
+/**
+ * New York from DOT inspectors' measurements of cut distance from the curb, with crews' permit
+ * notes for the side. Electric stays inside both curbs (curbLanes.ts); its cards cite the check.
+ */
+export const NYC_MEASURED = measuredRule(parseCalibration(nycCalibration), {
+  name: 'NYC DOT street construction inspections',
+  url: 'https://data.cityofnewyork.us/d/ydkf-mpxb',
+  measuredBy: 'DOT inspectors',
+  fallbackM: LATERAL_M,
+});
+
+export const LANE_RULES: Partial<Record<RegionId, LaneRule>> = {
+  sea: SEA_PLAN_030,
+  nyc: NYC_MEASURED,
+};
 
 /**
  * The rule's lane for a line, as an offset to the right of its direction of travel like
@@ -94,9 +204,15 @@ export const ruleLateralM = (
   if (northEast === undefined || line.length < 2) return undefined;
   const [a, b] = [line[0]!, line[line.length - 1]!];
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const eastWest = Math.abs(dx) >= Math.abs(dy);
   // Right of travel is (dy, -dx): its north part is -dx, its east part dy.
-  const towardNorthEast = Math.abs(dx) >= Math.abs(dy) ? -Math.sign(dx) : Math.sign(dy);
-  return (towardNorthEast || 1) * northEast;
+  const towardNorthEast = eastWest ? -Math.sign(dx) : Math.sign(dy);
+  const side = rule?.sides?.[utility];
+  const preferred = eastWest ? side?.eastWestStreets : side?.northSouthStreets;
+  const signed = preferred
+    ? (preferred === 'N' || preferred === 'E' ? 1 : -1) * Math.abs(northEast)
+    : northEast;
+  return (towardNorthEast || 1) * signed;
 };
 
 /** What a card says about a permit line drawn at the rule's lane, if the rule covers it. */
