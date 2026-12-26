@@ -9,7 +9,7 @@ import { isRecycled, type SurveyedMain } from '../sources/mains';
 import { streetName } from '../ui/dom';
 import type { ServiceLine } from './services';
 import type { DigSpot } from './digSpots';
-import { LANE_GAP_M, ruleLateralM, type LaneRule } from './laneRule';
+import { LANE_GAP_M, LATERAL_M, ruleLateralM, type LaneRule } from './laneRule';
 import {
   closestOnPolyline,
   densify,
@@ -26,20 +26,8 @@ import {
   type Vec2,
 } from './local';
 
-/**
- * Utilities sit side by side so they never hide each other. Real horizontal positions are
- * not public; this spacing only keeps them legible and is stated in the UI. A city with its own
- * placement standard uses that instead (see laneRule.ts). Blocks where crews wrote down where
- * they dug use those notes over either (see `lanesFromDigSpots`).
- */
-export const LATERAL_M: Partial<Record<UtilityKind, number>> = {
-  electric: -4.5,
-  gas: -3,
-  telecom: -1.5,
-  water: 1.5,
-  sewer: 3,
-  steam: 4.5,
-};
+// The generic spacing lives in laneRule.ts, beside the rules that replace it.
+export { LATERAL_M };
 
 // A note farther than this from the centerline is a service dig at the curb or past it, not
 // the main.

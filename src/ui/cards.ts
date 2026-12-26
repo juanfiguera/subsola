@@ -1060,7 +1060,7 @@ export const runCard = (
     placed: digSpots
       ? `From where crews noted they dug (${plural(digSpots, 'note')}), measured from the curbs. Excavation permits put it on this block.`
       : alongCurb
-        ? 'Excavation permits put it on this block. Its place inside each curb is the usual layout, not a record.'
+        ? `Excavation permits put it on this block. Its place inside each curb is the usual layout, not a record.${laneRule?.measured?.[props.utility] ? ` ${laneRule.measured[props.utility]} The usual layout sits about where those cuts do.` : ''}`
         : `Excavation permits put it on this block. ${ruleNote(laneRule, props.utility) ?? 'Its place across the street is a set lane, not a record.'}`,
     sources: props.permits.map((permit) => permit.dataset),
     dates: [

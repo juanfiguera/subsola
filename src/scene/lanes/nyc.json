@@ -1,0 +1,328 @@
+{
+  "city": "nyc",
+  "method": "Median share of half the curb-to-curb width, measured from the nearer curb; fit on earlier years, graded on later ones.",
+  "generated": "2026-12-26",
+  "testFromYear": 2021,
+  "sources": [
+    {
+      "name": "NYC DOT Street Construction Inspections",
+      "url": "https://data.cityofnewyork.us/d/ydkf-mpxb",
+      "retrieved": "2026-12-26"
+    },
+    {
+      "name": "NYC Street Centerline (CSCL)",
+      "url": "https://data.cityofnewyork.us/d/inkn-q76z",
+      "retrieved": "2026-12-26"
+    },
+    {
+      "name": "NYC DOT Street Construction Permits, crews' location notes",
+      "url": "https://data.cityofnewyork.us/d/tqtj-sjs8",
+      "retrieved": "2026-12-26"
+    }
+  ],
+  "utilities": {
+    "electric": {
+      "utility": "electric",
+      "n": 6555,
+      "nTrain": 5746,
+      "nTest": 809,
+      "years": [2006, 2026],
+      "medianFromCurbM": 1.52,
+      "p25FromCurbM": 0.61,
+      "p75FromCurbM": 3.05,
+      "medianHalfWidthM": 5.33,
+      "shareOfHalfWidth": 0.267,
+      "holdout": {
+        "errorCurrentM": 1.2,
+        "errorShareM": 1.22,
+        "errorFixedM": 1.22
+      },
+      "byFinding": {
+        "crew note": {
+          "n": 10517,
+          "medianFromCurbM": 0.61
+        },
+        "car (other)": {
+          "n": 5053,
+          "medianFromCurbM": 1.52
+        },
+        "car (sunken cut)": {
+          "n": 1141,
+          "medianFromCurbM": 2.13
+        },
+        "nica": {
+          "n": 361,
+          "medianFromCurbM": 2.74
+        }
+      },
+      "byLane": {
+        "driving": {
+          "n": 3638,
+          "medianFromCurbM": 2.74
+        },
+        "parking": {
+          "n": 2601,
+          "medianFromCurbM": 0.91
+        },
+        "bike lane": {
+          "n": 173,
+          "medianFromCurbM": 1.52
+        },
+        "bus stop": {
+          "n": 143,
+          "medianFromCurbM": 0.91
+        }
+      },
+      "sides": {
+        "S": 2486,
+        "W": 2883,
+        "N": 2335,
+        "E": 2813
+      },
+      "preferredSide": {},
+      "adopt": false,
+      "reason": "Today's placement already does about as well (1.2 m against 1.22 m)."
+    },
+    "gas": {
+      "utility": "gas",
+      "n": 16555,
+      "nTrain": 13727,
+      "nTest": 2828,
+      "years": [2006, 2026],
+      "medianFromCurbM": 1.52,
+      "p25FromCurbM": 0.61,
+      "p75FromCurbM": 3.05,
+      "medianHalfWidthM": 4.88,
+      "shareOfHalfWidth": 0.294,
+      "holdout": {
+        "errorCurrentM": 1.27,
+        "errorShareM": 1.04,
+        "errorFixedM": 1.22
+      },
+      "byFinding": {
+        "car (other)": {
+          "n": 11713,
+          "medianFromCurbM": 1.52
+        },
+        "crew note": {
+          "n": 7028,
+          "medianFromCurbM": 0.61
+        },
+        "car (sunken cut)": {
+          "n": 2912,
+          "medianFromCurbM": 1.52
+        },
+        "nica": {
+          "n": 1929,
+          "medianFromCurbM": 2.74
+        }
+      },
+      "byLane": {
+        "driving": {
+          "n": 8783,
+          "medianFromCurbM": 2.74
+        },
+        "parking": {
+          "n": 7199,
+          "medianFromCurbM": 0.91
+        },
+        "bike lane": {
+          "n": 344,
+          "medianFromCurbM": 2.44
+        },
+        "bus stop": {
+          "n": 229,
+          "medianFromCurbM": 1.52
+        }
+      },
+      "sides": {
+        "N": 937,
+        "W": 1326,
+        "E": 2517,
+        "S": 2248
+      },
+      "preferredSide": {
+        "eastWestStreets": "S",
+        "northSouthStreets": "E"
+      },
+      "adopt": true,
+      "reason": "Misses test cuts by 1.04 m against 1.27 m today."
+    },
+    "sewer": {
+      "utility": "sewer",
+      "n": 1040,
+      "nTrain": 820,
+      "nTest": 220,
+      "years": [2007, 2026],
+      "medianFromCurbM": 2.74,
+      "p25FromCurbM": 1.22,
+      "p75FromCurbM": 3.96,
+      "medianHalfWidthM": 4.57,
+      "shareOfHalfWidth": 0.516,
+      "holdout": {
+        "errorCurrentM": 1.48,
+        "errorShareM": 0.97,
+        "errorFixedM": 0.91
+      },
+      "byFinding": {
+        "car (other)": {
+          "n": 631,
+          "medianFromCurbM": 2.44
+        },
+        "car (sunken cut)": {
+          "n": 250,
+          "medianFromCurbM": 3.05
+        },
+        "nica": {
+          "n": 159,
+          "medianFromCurbM": 3.05
+        }
+      },
+      "byLane": {
+        "driving": {
+          "n": 867,
+          "medianFromCurbM": 3.05
+        },
+        "parking": {
+          "n": 158,
+          "medianFromCurbM": 0.61
+        }
+      },
+      "sides": {},
+      "preferredSide": {},
+      "adopt": true,
+      "reason": "Misses test cuts by 0.97 m against 1.48 m today."
+    },
+    "steam": {
+      "utility": "steam",
+      "n": 71,
+      "nTrain": 70,
+      "nTest": 1,
+      "years": [2006, 2021],
+      "medianFromCurbM": 3.05,
+      "p25FromCurbM": 2.29,
+      "p75FromCurbM": 4.57,
+      "medianHalfWidthM": 7.92,
+      "shareOfHalfWidth": 0.533,
+      "holdout": {
+        "errorCurrentM": 1.15,
+        "errorShareM": 0.35,
+        "errorFixedM": 1.52
+      },
+      "byFinding": {
+        "car (other)": {
+          "n": 44,
+          "medianFromCurbM": 3.05
+        }
+      },
+      "byLane": {
+        "driving": {
+          "n": 62,
+          "medianFromCurbM": 3.35
+        }
+      },
+      "sides": {},
+      "preferredSide": {},
+      "adopt": false,
+      "reason": "Too few measured cuts (70 to fit, 1 to test; needs 300 and 100)."
+    },
+    "telecom": {
+      "utility": "telecom",
+      "n": 6235,
+      "nTrain": 5563,
+      "nTest": 672,
+      "years": [2006, 2026],
+      "medianFromCurbM": 1.83,
+      "p25FromCurbM": 0.91,
+      "p75FromCurbM": 3.05,
+      "medianHalfWidthM": 5.79,
+      "shareOfHalfWidth": 0.333,
+      "holdout": {
+        "errorCurrentM": 2.46,
+        "errorShareM": 1.22,
+        "errorFixedM": 1.22
+      },
+      "byFinding": {
+        "car (other)": {
+          "n": 4785,
+          "medianFromCurbM": 1.83
+        },
+        "car (sunken cut)": {
+          "n": 1079,
+          "medianFromCurbM": 2.13
+        },
+        "nica": {
+          "n": 370,
+          "medianFromCurbM": 2.74
+        }
+      },
+      "byLane": {
+        "driving": {
+          "n": 4065,
+          "medianFromCurbM": 3.05
+        },
+        "parking": {
+          "n": 1868,
+          "medianFromCurbM": 0.91
+        },
+        "bike lane": {
+          "n": 206,
+          "medianFromCurbM": 1.52
+        },
+        "bus stop": {
+          "n": 96,
+          "medianFromCurbM": 1.37
+        }
+      },
+      "sides": {},
+      "preferredSide": {},
+      "adopt": true,
+      "reason": "Misses test cuts by 1.22 m against 2.46 m today."
+    },
+    "water": {
+      "utility": "water",
+      "n": 1117,
+      "nTrain": 833,
+      "nTest": 284,
+      "years": [2006, 2026],
+      "medianFromCurbM": 1.83,
+      "p25FromCurbM": 0.91,
+      "p75FromCurbM": 3.05,
+      "medianHalfWidthM": 4.88,
+      "shareOfHalfWidth": 0.333,
+      "holdout": {
+        "errorCurrentM": 1.24,
+        "errorShareM": 1.22,
+        "errorFixedM": 1.22
+      },
+      "byFinding": {
+        "car (other)": {
+          "n": 733,
+          "medianFromCurbM": 1.52
+        },
+        "car (sunken cut)": {
+          "n": 258,
+          "medianFromCurbM": 2.44
+        },
+        "nica": {
+          "n": 126,
+          "medianFromCurbM": 3.05
+        }
+      },
+      "byLane": {
+        "driving": {
+          "n": 873,
+          "medianFromCurbM": 2.44
+        },
+        "parking": {
+          "n": 221,
+          "medianFromCurbM": 0.91
+        }
+      },
+      "sides": {},
+      "preferredSide": {},
+      "adopt": false,
+      "reason": "Today's placement already does about as well (1.24 m against 1.22 m)."
+    }
+  }
+}

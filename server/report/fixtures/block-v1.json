@@ -43,6 +43,32 @@
         },
         "utilities": [
           {
+            "utility": "gas",
+            "label": "Gas",
+            "distanceFromLotLineFt": 16,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 1.5,
+              "deepestFt": 4,
+              "measuredFt": null,
+              "basis": "Federal minimum",
+              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+              "standard": {
+                "name": "49 CFR 192.327(b) and 192.361(a)",
+                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block. Its place across the street follows measured cuts, not a record of this line. DOT inspectors measured 16,555 gas main cuts from 2006 to 2026; half sat 2 to 10 ft from the curb. Crews' own notes put it nearer the south curb of east-west streets and the east curb of north-south ones, so it's drawn there.",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 2,
+            "permitYears": "2024 to 2026",
+            "permittees": [
+              "Consolidated Edison Co. Of New York, Inc."
+            ]
+          },
+          {
             "utility": "water",
             "label": "Water",
             "distanceFromLotLineFt": 23,
@@ -59,39 +85,13 @@
               }
             },
             "placement": "permits",
-            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "placedBy": "Excavation permits on this block. Its place across the street is a set lane, not a record of this line. DOT inspectors measured 1,117 water main cuts from 2006 to 2026; half sat 3 to 10 ft from the curb. The set lane sits about where those cuts do.",
             "confidence": "From permits",
             "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
             "permitsOnBlock": 1,
             "permitYears": "2025",
             "permittees": [
               "NYC DEP"
-            ]
-          },
-          {
-            "utility": "gas",
-            "label": "Gas",
-            "distanceFromLotLineFt": 37,
-            "diameterIn": null,
-            "depth": {
-              "shallowestFt": 1.5,
-              "deepestFt": 4,
-              "measuredFt": null,
-              "basis": "Federal minimum",
-              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
-              "standard": {
-                "name": "49 CFR 192.327(b) and 192.361(a)",
-                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
-              }
-            },
-            "placement": "permits",
-            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
-            "confidence": "From permits",
-            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
-            "permitsOnBlock": 2,
-            "permitYears": "2024 to 2026",
-            "permittees": [
-              "Consolidated Edison Co. Of New York, Inc."
             ]
           }
         ],
@@ -184,6 +184,32 @@
         },
         "utilities": [
           {
+            "utility": "gas",
+            "label": "Gas",
+            "distanceFromLotLineFt": 16,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 1.5,
+              "deepestFt": 4,
+              "measuredFt": null,
+              "basis": "Federal minimum",
+              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+              "standard": {
+                "name": "49 CFR 192.327(b) and 192.361(a)",
+                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block. Its place across the street follows measured cuts, not a record of this line. DOT inspectors measured 16,555 gas main cuts from 2006 to 2026; half sat 2 to 10 ft from the curb. Crews' own notes put it nearer the south curb of east-west streets and the east curb of north-south ones, so it's drawn there.",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 2,
+            "permitYears": "2024 to 2026",
+            "permittees": [
+              "Consolidated Edison Co. Of New York, Inc."
+            ]
+          },
+          {
             "utility": "water",
             "label": "Water",
             "distanceFromLotLineFt": 23,
@@ -200,39 +226,13 @@
               }
             },
             "placement": "permits",
-            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "placedBy": "Excavation permits on this block. Its place across the street is a set lane, not a record of this line. DOT inspectors measured 1,117 water main cuts from 2006 to 2026; half sat 3 to 10 ft from the curb. The set lane sits about where those cuts do.",
             "confidence": "From permits",
             "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
             "permitsOnBlock": 1,
             "permitYears": "2025",
             "permittees": [
               "NYC DEP"
-            ]
-          },
-          {
-            "utility": "gas",
-            "label": "Gas",
-            "distanceFromLotLineFt": 37,
-            "diameterIn": null,
-            "depth": {
-              "shallowestFt": 1.5,
-              "deepestFt": 4,
-              "measuredFt": null,
-              "basis": "Federal minimum",
-              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
-              "standard": {
-                "name": "49 CFR 192.327(b) and 192.361(a)",
-                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
-              }
-            },
-            "placement": "permits",
-            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
-            "confidence": "From permits",
-            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
-            "permitsOnBlock": 2,
-            "permitYears": "2024 to 2026",
-            "permittees": [
-              "Consolidated Edison Co. Of New York, Inc."
             ]
           }
         ],
@@ -325,6 +325,32 @@
         },
         "utilities": [
           {
+            "utility": "gas",
+            "label": "Gas",
+            "distanceFromLotLineFt": 16,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 1.5,
+              "deepestFt": 4,
+              "measuredFt": null,
+              "basis": "Federal minimum",
+              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+              "standard": {
+                "name": "49 CFR 192.327(b) and 192.361(a)",
+                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block. Its place across the street follows measured cuts, not a record of this line. DOT inspectors measured 16,555 gas main cuts from 2006 to 2026; half sat 2 to 10 ft from the curb. Crews' own notes put it nearer the south curb of east-west streets and the east curb of north-south ones, so it's drawn there.",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 2,
+            "permitYears": "2024 to 2026",
+            "permittees": [
+              "Consolidated Edison Co. Of New York, Inc."
+            ]
+          },
+          {
             "utility": "water",
             "label": "Water",
             "distanceFromLotLineFt": 23,
@@ -341,39 +367,13 @@
               }
             },
             "placement": "permits",
-            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "placedBy": "Excavation permits on this block. Its place across the street is a set lane, not a record of this line. DOT inspectors measured 1,117 water main cuts from 2006 to 2026; half sat 3 to 10 ft from the curb. The set lane sits about where those cuts do.",
             "confidence": "From permits",
             "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
             "permitsOnBlock": 1,
             "permitYears": "2025",
             "permittees": [
               "NYC DEP"
-            ]
-          },
-          {
-            "utility": "gas",
-            "label": "Gas",
-            "distanceFromLotLineFt": 37,
-            "diameterIn": null,
-            "depth": {
-              "shallowestFt": 1.5,
-              "deepestFt": 4,
-              "measuredFt": null,
-              "basis": "Federal minimum",
-              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
-              "standard": {
-                "name": "49 CFR 192.327(b) and 192.361(a)",
-                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
-              }
-            },
-            "placement": "permits",
-            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
-            "confidence": "From permits",
-            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
-            "permitsOnBlock": 2,
-            "permitYears": "2024 to 2026",
-            "permittees": [
-              "Consolidated Edison Co. Of New York, Inc."
             ]
           }
         ],
@@ -466,6 +466,32 @@
         },
         "utilities": [
           {
+            "utility": "gas",
+            "label": "Gas",
+            "distanceFromLotLineFt": 16,
+            "diameterIn": null,
+            "depth": {
+              "shallowestFt": 1.5,
+              "deepestFt": 4,
+              "measuredFt": null,
+              "basis": "Federal minimum",
+              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+              "standard": {
+                "name": "49 CFR 192.327(b) and 192.361(a)",
+                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
+              }
+            },
+            "placement": "permits",
+            "placedBy": "Excavation permits on this block. Its place across the street follows measured cuts, not a record of this line. DOT inspectors measured 16,555 gas main cuts from 2006 to 2026; half sat 2 to 10 ft from the curb. Crews' own notes put it nearer the south curb of east-west streets and the east curb of north-south ones, so it's drawn there.",
+            "confidence": "From permits",
+            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
+            "permitsOnBlock": 2,
+            "permitYears": "2024 to 2026",
+            "permittees": [
+              "Consolidated Edison Co. Of New York, Inc."
+            ]
+          },
+          {
             "utility": "water",
             "label": "Water",
             "distanceFromLotLineFt": 23,
@@ -482,39 +508,13 @@
               }
             },
             "placement": "permits",
-            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+            "placedBy": "Excavation permits on this block. Its place across the street is a set lane, not a record of this line. DOT inspectors measured 1,117 water main cuts from 2006 to 2026; half sat 3 to 10 ft from the curb. The set lane sits about where those cuts do.",
             "confidence": "From permits",
             "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
             "permitsOnBlock": 1,
             "permitYears": "2025",
             "permittees": [
               "NYC DEP"
-            ]
-          },
-          {
-            "utility": "gas",
-            "label": "Gas",
-            "distanceFromLotLineFt": 37,
-            "diameterIn": null,
-            "depth": {
-              "shallowestFt": 1.5,
-              "deepestFt": 4,
-              "measuredFt": null,
-              "basis": "Federal minimum",
-              "summary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
-              "standard": {
-                "name": "49 CFR 192.327(b) and 192.361(a)",
-                "url": "https://www.law.cornell.edu/cfr/text/49/192.327"
-              }
-            },
-            "placement": "permits",
-            "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
-            "confidence": "From permits",
-            "confidenceDetail": "Excavation permits show the utility on this block, not its exact position in the street.",
-            "permitsOnBlock": 2,
-            "permitYears": "2024 to 2026",
-            "permittees": [
-              "Consolidated Edison Co. Of New York, Inc."
             ]
           }
         ],
@@ -585,28 +585,28 @@
   ],
   "lines": [
     {
+      "utility": "gas",
+      "label": "Gas",
+      "placement": "permits",
+      "placedBy": "Excavation permits on this block. Its place across the street follows measured cuts, not a record of this line. DOT inspectors measured 16,555 gas main cuts from 2006 to 2026; half sat 2 to 10 ft from the curb. Crews' own notes put it nearer the south curb of east-west streets and the east curb of north-south ones, so it's drawn there.",
+      "confidence": "From permits",
+      "depthSummary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
+      "lotsFronting": 4,
+      "nearestFt": 16,
+      "permitsOnBlock": 2,
+      "permitYears": "2024 to 2026"
+    },
+    {
       "utility": "water",
       "label": "Water",
       "placement": "permits",
-      "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
+      "placedBy": "Excavation permits on this block. Its place across the street is a set lane, not a record of this line. DOT inspectors measured 1,117 water main cuts from 2006 to 2026; half sat 3 to 10 ft from the curb. The set lane sits about where those cuts do.",
       "confidence": "From permits",
       "depthSummary": "NYC installs water mains with 3 ft 5 in to 4 ft of cover, depending on pipe size. Older mains may differ.",
       "lotsFronting": 4,
       "nearestFt": 23,
       "permitsOnBlock": 1,
       "permitYears": "2025"
-    },
-    {
-      "utility": "gas",
-      "label": "Gas",
-      "placement": "permits",
-      "placedBy": "Excavation permits on this block, drawn at a standard offset in the street",
-      "confidence": "From permits",
-      "depthSummary": "Federal code requires at least 24 in of cover for mains and 18 in for service lines under streets, so gas is expected from about 1.5 ft down.",
-      "lotsFronting": 4,
-      "nearestFt": 37,
-      "permitsOnBlock": 2,
-      "permitYears": "2024 to 2026"
     }
   ],
   "permits": {
