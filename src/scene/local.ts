@@ -119,11 +119,15 @@ export const headingDegrees = (line: Vec2[]) => {
 };
 
 /** Point at fraction `t` (0 to 1) of a polyline's length. */
+// Placement calls this and `closestOnPolyline` millions of times in a dense area, so both walk
+// the line with plain loops rather than building arrays. The sums run in the same order as
+// before, so every result is the same to the last bit.
 export const pointAlong = (line: Vec2[], t: number): Vec2 => {
-  const lengths = line.slice(1).map((p, i) => distance2(line[i]!, p));
-  let remaining = lengths.reduce((sum, l) => sum + l, 0) * Math.min(1, Math.max(0, t));
-  for (let i = 0; i < lengths.length; i++) {
-    const length = lengths[i]!;
+  let total = 0;
+  for (let i = 1; i < line.length; i++) total += distance2(line[i - 1]!, line[i]!);
+  let remaining = total * Math.min(1, Math.max(0, t));
+  for (let i = 0; i < line.length - 1; i++) {
+    const length = distance2(line[i]!, line[i + 1]!);
     if (remaining <= length) {
       const f = length ? remaining / length : 0;
       const a = line[i]!;
@@ -142,8 +146,10 @@ export const polylineLength = (line: Vec2[]) =>
 
 /** The point on a polyline closest to `point`, how far away it is, and how far along the line (0 to 1). */
 export const closestOnPolyline = (line: Vec2[], point: Vec2) => {
-  const total = polylineLength(line);
-  let best = { distance: Infinity, along: 0, closest: line[0] ?? point };
+  let bestDistance = Infinity;
+  let bestAlong = 0;
+  let bestClosest: Vec2 = line[0] ?? point;
+  // Ends as the line's whole length, summed as `polylineLength` sums it.
   let walked = 0;
   for (let i = 1; i < line.length; i++) {
     const a = line[i - 1]!;
@@ -153,13 +159,22 @@ export const closestOnPolyline = (line: Vec2[], point: Vec2) => {
       ? ((point[0] - a[0]) * (b[0] - a[0]) + (point[1] - a[1]) * (b[1] - a[1])) / length ** 2
       : 0;
     const t = Math.min(1, Math.max(0, projected));
-    const closest: Vec2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    const distance = distance2(closest, point);
-    if (distance < best.distance) best = { distance, along: walked + t * length, closest };
+    const x = a[0] + (b[0] - a[0]) * t;
+    const y = a[1] + (b[1] - a[1]) * t;
+    const distance = Math.hypot(x - point[0], y - point[1]);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestAlong = walked + t * length;
+      bestClosest = [x, y];
+    }
     walked += length;
   }
-  if (line.length === 1) best = { ...best, distance: distance2(line[0]!, point) };
-  return { point: best.closest, distance: best.distance, fraction: total ? best.along / total : 0 };
+  if (line.length === 1) bestDistance = distance2(line[0]!, point);
+  return {
+    point: bestClosest,
+    distance: bestDistance,
+    fraction: walked ? bestAlong / walked : 0,
+  };
 };
 
 /** Fraction (0 to 1) along a polyline of its point closest to `point`. */
