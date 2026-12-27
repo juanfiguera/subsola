@@ -1728,6 +1728,23 @@ svg {
   list-style: none;
 }
 
+.records-loading {
+  min-height: 96px;
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 12.5px;
+  /* Hidden for the first moments, so a detail file that arrives quickly never flashes it. */
+  animation: records-loading-in 1ms 400ms both;
+}
+
+@keyframes records-loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .record {
   display: grid;
   grid-template-columns: 84px 1fr;

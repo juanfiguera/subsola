@@ -72,6 +72,13 @@ import { CELL_REACH_M, cellAt, cellsAround, mergeBy, type Cell } from './tiles';
 import { builtCellsAround, gridCellBounds, gridCellOf, type GridCell } from './grid';
 import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from './sources/cells';
 import { createOrderedMerge } from './orderedMerge';
+import {
+  fetchCellDetail,
+  pendingDetail,
+  withDetail,
+  withoutDetail,
+  type DetailRef,
+} from './sources/cellDetail';
 import { createDataFetch } from './sources/dataFallback';
 import type { Continuation, Junction } from './scene/continuations';
 import { createCityMap } from './city/cityMap';
@@ -707,8 +714,21 @@ const yearRange = (): YearRange => {
   return { start: firsts.length ? Math.min(...firsts) : CURRENT_YEAR - 30, end: CURRENT_YEAR };
 };
 
+/** The blocks whose permits a card lists, so their detail is read before it's shown. */
+const groupsListedBy = (view: CardView): { properties: { detailIn?: DetailRef } }[] => {
+  if (view.kind === 'utility')
+    return state.permitGroups.filter(
+      (group) => group.properties.utility === view.utility && nearPlace(group.geometry),
+    );
+  if (view.kind !== 'ref') return [];
+  const [, list, index] = view.ref.match(/^(permit|work)-(\d+)$/) ?? [];
+  const group = (list === 'permit' ? state.permitGroups : state.workGroups)[Number(index)];
+  return list && group ? [group] : [];
+};
+
 const renderCard = ({ missed = false } = {}) => {
   const view = state.view;
+  void readDetail(groupsListedBy(view));
   const dig = assessment();
   if (view.kind === 'city')
     ui.card.innerHTML = cityCard(
@@ -1344,8 +1364,12 @@ ui.card.addEventListener('click', (event) => {
 const renderReport = async () => {
   const address = state.place;
   if (!address) return;
-  // Most visits never open a report, so its layout code loads when one is first asked for.
-  const { lotReportHtml } = await import('./ui/report');
+  // Most visits never open a report, so its layout code loads when one is first asked for. The
+  // report lists what the permits say, so it opens once their detail is in.
+  const [{ lotReportHtml }] = await Promise.all([
+    import('./ui/report'),
+    readDetail(nearbyGroups()),
+  ]);
   const [, hood] = address.label.split(',').map((part) => part.trim());
   // Outer rings of the loaded buildings, for an address set far back from its street.
   const buildings = (state.groundData?.buildings.features ?? []).flatMap((feature) =>
@@ -1492,7 +1516,8 @@ const indexPermits = (frame: LocalFrame) => {
     state.inspectables.set(`permit-${index}`, {
       card: () =>
         runCard(
-          group.properties,
+          // Read when shown: the group may have had its detail filled in since (readDetail).
+          (state.permitGroups[index] ?? group).properties,
           state.scene.runs.find((run) => run.ref === `permit-${index}`)?.digSpots ?? 0,
           live ? shortDate(live.record.workEnd) : undefined,
           state.scene.runs.find((run) => run.ref === `permit-${index}`)?.flow,
@@ -1522,7 +1547,12 @@ const indexWork = (frame: LocalFrame) => {
   for (const { groupIndex, record } of state.openWork) {
     const group = state.workGroups[groupIndex]!;
     state.inspectables.set(`work-${groupIndex}`, {
-      card: () => workCard(group.properties, shortDate(record.workEnd), recordsAsOf()),
+      card: () =>
+        workCard(
+          (state.workGroups[groupIndex] ?? group).properties,
+          shortDate(record.workEnd),
+          recordsAsOf(),
+        ),
       callout: {
         title: liveStreetWork({ groupIndex, record }).title,
         detail: `Permitted until ${shortDate(record.workEnd)}. Select for permit details.`,
@@ -2180,6 +2210,7 @@ const loadStreet = async (
     photo: photoFor(frame),
     groundData: null,
   });
+  detailReads = new Map();
   mergeInOrder = createOrderedMerge(MERGE_PATIENCE_MS);
   // The address loads the middle cell itself; the rest load as the camera reaches them.
   loadedCells = new Set([cellAt(0, 0).key]);
@@ -2675,6 +2706,58 @@ const streetGridBearing = async (
   }
 };
 
+/* Each permit's purpose and status wait in its cell's detail file (cellDetail.ts) */
+
+// One read per cell and build, for this search; a new search starts a new map.
+let detailReads = new Map<string, Promise<void>>();
+
+/** Every block near the address, utility or street work: what the overview and report cover. */
+const nearbyGroups = () => [
+  ...state.permitGroups.filter((group) => nearPlace(group.geometry)),
+  ...state.workGroups.filter((group) => nearPlace(group.geometry)),
+];
+
+/** Once detail is in, whatever lists the permits draws again with it. */
+const detailFilled = () => {
+  summarizePlace();
+  if (state.view.kind === 'ref' || state.view.kind === 'utility') renderCard();
+  if (!ui.report.hidden) void renderReport();
+};
+
+/**
+ * Reads the detail files the groups still wait on and fills their permits in. A file that can't be
+ * read is logged and its permits stop waiting, so their cards list them by type instead.
+ */
+const readDetail = (groups: { properties: { detailIn?: DetailRef } }[]): Promise<void> => {
+  const cellsUrl = CELLS_URL;
+  if (!cellsUrl) return Promise.resolve();
+  const reads = detailReads;
+  return Promise.all(
+    pendingDetail(groups).map((ref) => {
+      const id = `${ref.cell}|${ref.hash}`;
+      const known = reads.get(id);
+      if (known) return known;
+      const read = fetchCellDetail(cellsUrl, ref, undefined, dataFetch.fetch)
+        .then(
+          (detail) => {
+            state.permitGroups = withDetail(state.permitGroups, detail, 'permitGroups');
+            state.workGroups = withDetail(state.workGroups, detail, 'workGroups');
+          },
+          (error: unknown) => {
+            console.warn(`[subsola] permit detail for cell ${ref.cell} did not load`, error);
+            state.permitGroups = withoutDetail(state.permitGroups, ref);
+            state.workGroups = withoutDetail(state.workGroups, ref);
+          },
+        )
+        .then(() => {
+          if (reads === detailReads) detailFilled();
+        });
+      reads.set(id, read);
+      return read;
+    }),
+  ).then(() => undefined);
+};
+
 // A cell slower than this into its turn stops holding up the merges of the cells after it.
 const MERGE_PATIENCE_MS = 3_000;
 let mergeInOrder = createOrderedMerge(MERGE_PATIENCE_MS);
@@ -3011,6 +3094,8 @@ const loadAddressFromBuild = async (
   state.permitsLoaded = true;
   markBuiltStatuses();
   renderCard();
+  // Read ahead for the blocks around the address, so a card opened there rarely waits.
+  void readDetail(nearbyGroups());
   if (arrival && inCity()) revealStreet();
   prepareCityMapLater(address.lngLat);
   const frontage = frontageOf(state.scene);
