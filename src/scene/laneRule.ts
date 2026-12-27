@@ -111,6 +111,56 @@ export const SEA_PLAN_030: LaneRule = {
   },
 };
 
+export const SD_STANDARD_DRAWINGS_URL =
+  'https://www.sandiego.gov/sites/default/files/standard_drawings_2021_edition.pdf';
+
+/**
+ * San Diego's standard right of way: 10 ft from the curb to the property line (SDM-109's
+ * "10' typical"), with the joint trench's street side 4 ft behind the curb. On a street of
+ * `rightOfWayFt` that is half the width less 6 ft from the centerline.
+ */
+export const sdJointTrenchFt = (rightOfWayFt: number) => rightOfWayFt / 2 - 10 + 4;
+
+// The most common recorded right of way of the city's dedicated local streets in SanGIS's
+// Roads_All (13,000 of the 29,600 segments record one; by count, half are 56 ft or less, and
+// 56 and 60 ft are the two most common).
+export const SD_TYPICAL_RIGHT_OF_WAY_FT = 56;
+
+const SD_JOINT_TRENCH_M = -sdJointTrenchFt(SD_TYPICAL_RIGHT_OF_WAY_FT) * FOOT_M;
+
+/** What a card says about where San Diego's standard puts the joint trench. */
+export const SD_JOINT_TRENCH_STANDARD =
+  "The City of San Diego's Standard Drawings SDM-109 and SDM-111 (2021 edition) put gas, electric, street lights, phone and cable TV in one joint trench about 4 ft behind the curb in new construction (7 ft at catch basins), behind each curb. Older streets may differ.";
+
+const SD_DRAWN =
+  'It is drawn there behind one curb of a typical 56 ft street, not from a record of this line.';
+const SD_NUDGED =
+  'It is drawn a few feet from electric so the lines do not hide each other, behind one curb of a typical 56 ft street, not from a record of this line.';
+
+/**
+ * City of San Diego Standard Drawings SDM-109 "Underground Typical Location (New Construction)"
+ * and SDM-111 "Utility Locations in Local and Major Streets", 2021 edition. Electric sits on the
+ * trench line; gas moves out toward the property line and telecom in toward the curb, since in
+ * the ground they share one trench but drawn on one line they would hide each other. Water and
+ * sewer are mapped by the city, so their permit lines are rarely drawn and keep the generic
+ * spacing. The scene has no curb lines for San Diego, so the trench is placed from the centerline
+ * of a typical street.
+ */
+export const SD_STANDARD: LaneRule = {
+  name: 'City of San Diego Standard Drawings SDM-109 and SDM-111 (2021 edition)',
+  url: SD_STANDARD_DRAWINGS_URL,
+  northEastM: spreadLanes([
+    ['electric', SD_JOINT_TRENCH_M],
+    ['gas', SD_JOINT_TRENCH_M],
+    ['telecom', SD_JOINT_TRENCH_M],
+  ]),
+  notes: {
+    electric: `${SD_JOINT_TRENCH_STANDARD} ${SD_DRAWN}`,
+    gas: `${SD_JOINT_TRENCH_STANDARD} ${SD_NUDGED}`,
+    telecom: `${SD_JOINT_TRENCH_STANDARD} ${SD_NUDGED}`,
+  },
+};
+
 /** Cities that publish where each utility goes across the street. */
 const FEET = (meters: number) => Math.round(meters / FOOT_M);
 const COMPASS = { N: 'north', S: 'south', E: 'east', W: 'west' } as const;
@@ -189,6 +239,7 @@ export const NYC_MEASURED = measuredRule(parseCalibration(nycCalibration), {
 export const LANE_RULES: Partial<Record<RegionId, LaneRule>> = {
   sea: SEA_PLAN_030,
   nyc: NYC_MEASURED,
+  sd: SD_STANDARD,
 };
 
 /**
