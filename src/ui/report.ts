@@ -9,7 +9,13 @@ import type { LotStreetWork } from '../streetWork';
 import { permitDateText } from '../sources/permitDay';
 import { houseSewerStatus } from '../sources/connections';
 import { laHouseSewerText } from '../houseSewerText';
-import { isPaused, PAUSED_SOURCES, SOURCES, type SourceKey } from '../sources/catalog';
+import {
+  isPaused,
+  PAUSED_SOURCES,
+  pausedLookupText,
+  SOURCES,
+  type SourceKey,
+} from '../sources/catalog';
 import { CURB_VALVE_FROM_CURB_M } from '../scene/services';
 import { ALONG_CURB_NOTE } from '../scene/curbLanes';
 import { depthStandards, FEET_TO_METERS, describeDepth, formatFeet } from '../depth';
@@ -102,6 +108,10 @@ const sfWaterBlock = () => `
     </div>`;
 
 const sfSewerBlock = (report: LotReport) => {
+  const paused = PAUSED_SOURCES.sfSideSewers;
+  // Held back, so an empty record says nothing about the lot; "not on record" would be false.
+  if (paused)
+    return `<div class="report-line"><h3>${swatch(UTILITY_STYLES.sewer.color)}House sewer</h3><p class="report-verdict">Not shown</p><p>${escapeHtml(paused.owner)}'s side sewer map service now asks for a sign-in, so Subsola has paused its records while asking whether they're meant to be public. <a href="${escapeHtml(paused.lookup)}" target="_blank" rel="noopener">${escapeHtml(pausedLookupText(paused)[0]!.toUpperCase() + pausedLookupText(paused).slice(1))}</a>. Nearly every building in the city drains to the public sewer.</p></div>`;
   const side = report.sideSewer;
   if (!side)
     return `<div class="report-line"><h3>${swatch(UTILITY_STYLES.sewer.color)}House sewer</h3><p class="report-verdict">Not on record</p><p>San Francisco's side sewer records have no entry under this address. Nearly every building in the city drains to the public sewer.</p></div>`;
@@ -750,7 +760,7 @@ const dcSources = () =>
   `${isPaused('dcServiceLines') ? '' : `water service material from ${sourceLink(SOURCES.dcServiceLines.name, SOURCES.dcServiceLines.url)}, DC Water. `}${isPaused('dcMains') ? '' : `Large water mains from ${sourceLink(SOURCES.dcMains.name, SOURCES.dcMains.url)}, DC Water. `}Lots from ${sourceLink(SOURCES.dcLots.name, SOURCES.dcLots.url)}. Excavation permits from ${sourceLink(SOURCES.dcPermits.name, SOURCES.dcPermits.url)}, DDOT. Blocks, curbs, hydrants and street assets from DC GIS (OCTO), CC BY 4.0.`;
 
 const sfSources = () =>
-  `excavation permits from ${sourceLink(SOURCES.sfPermits.name, SOURCES.sfPermits.url)}, SF Public Works. Streets, curbs and buildings from DataSF, PDDL. Sewers, side sewers and sewer structures from ${sourceLink(SOURCES.sfSewerMains.name, SOURCES.sfSewerMains.url)}, ${sourceLink(SOURCES.sfSideSewers.name, SOURCES.sfSideSewers.url)} and ${sourceLink(SOURCES.sfSewerNodes.name, SOURCES.sfSewerNodes.url)}, SF Public Works.`;
+  `excavation permits from ${sourceLink(SOURCES.sfPermits.name, SOURCES.sfPermits.url)}, SF Public Works. Streets, curbs and buildings from DataSF, PDDL.${isPaused('sfSewerMains') ? '' : ` Sewers, side sewers and sewer structures from ${sourceLink(SOURCES.sfSewerMains.name, SOURCES.sfSewerMains.url)}, ${sourceLink(SOURCES.sfSideSewers.name, SOURCES.sfSideSewers.url)} and ${sourceLink(SOURCES.sfSewerNodes.name, SOURCES.sfSewerNodes.url)}, SF Public Works.`}`;
 
 const laSources = () =>
   `excavation permits from ${sourceLink(SOURCES.laPermitsArchived.name, SOURCES.laPermitsArchived.url)}, LA Bureau of Engineering, with the utility read from the contact's email domain. Sewers, house connections and storm drains from ${sourceLink(SOURCES.laSewers.name, SOURCES.laSewers.url)}, ${sourceLink(SOURCES.laSideSewers.name, SOURCES.laSideSewers.url)} and ${sourceLink(SOURCES.laStormDrains.name, SOURCES.laStormDrains.url)}, LA Sanitation. Sidewalks from StreetsLA's ${sourceLink(SOURCES.laSidewalks.name, SOURCES.laSidewalks.url)}. Streets, buildings and street assets from the City of Los Angeles GeoHub.`;

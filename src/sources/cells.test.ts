@@ -47,7 +47,7 @@ const oldCell = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('paused sources', () => {
-  it('are the layers whose terms forbid republishing, each with its owner and a lookup link', () => {
+  it('are the layers held back for their terms or a new sign-in, each with its owner and a lookup link', () => {
     expect(Object.keys(PAUSED_SOURCES).sort()).toEqual(
       [
         'conEdStructures',
@@ -57,12 +57,18 @@ describe('paused sources', () => {
         'sdLights',
         'sdServiceLines',
         'sdSignals',
+        'sfSewerMains',
+        'sfSewerNodes',
+        'sfSideSewers',
         'sjServiceLines',
       ].sort(),
     );
     expect(isPaused('sdHydrants')).toBe(false);
     expect(pausedNote('denServiceLines')).toBe(
       "Not shown while Subsola asks Denver Water for permission to republish it. Look it up on Denver Water's own site: https://www.denverwater.org/lead",
+    );
+    expect(pausedNote('sfSideSewers')).toBe(
+      'Not shown while Subsola asks SF Public Works whether its map service, which now asks for a sign-in, is meant to be public. Ask SF Public Works for the records: https://sfpublicworks.org/records',
     );
   });
 
