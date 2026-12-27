@@ -1497,7 +1497,9 @@ const indexPermits = (frame: LocalFrame) => {
           state.scene.runs.find((run) => run.ref === `permit-${index}`)?.flow,
           recordsAsOf(),
           state.scene.runs.some((run) => run.ref === `permit-${index}` && run.alongCurb),
-          LANE_RULES[state.region.id],
+          state.scene.runs.some((run) => run.ref === `permit-${index}` && run.outsideRule)
+            ? undefined
+            : LANE_RULES[state.region.id],
         ),
       callout: live
         ? {
@@ -1599,11 +1601,13 @@ const indexContinuations = (continuations: Continuation[]) => {
           run,
           state.scene.runs.find((other) => other.ref === run.ref)?.flow,
           recordsAsOf(),
-          permitSourcesFor(run.utility),
+          run.subdivision ? ['sdLots', 'sdStreets'] : permitSourcesFor(run.utility),
         ),
       callout: {
         title: style.label,
-        detail: `No ${style.label.toLowerCase()} permit on this block; continued from adjacent blocks.`,
+        detail: run.subdivision
+          ? `No ${style.label.toLowerCase()} permit on this block; inferred from when the subdivision was recorded.`
+          : `No ${style.label.toLowerCase()} permit on this block; continued from adjacent blocks.`,
       },
       confidence: 'inferred',
       center: midpoint(run.path),

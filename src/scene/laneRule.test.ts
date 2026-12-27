@@ -11,7 +11,9 @@ import {
   measuredRule,
   NYC_MEASURED,
   ruleLateralM,
+  SD_STANDARD,
   SEA_PLAN_030,
+  sdJointTrenchFt,
   spreadLanes,
 } from './laneRule';
 import {
@@ -103,12 +105,12 @@ const firstY = (runs: ReturnType<typeof buildPipes>['runs'], utility: UtilityKin
   runs.find((run) => run.utility === utility)!.path[0]![1];
 
 describe('placement by city', () => {
-  it('leaves every city but New York and Seattle on the generic spacing', () => {
+  it('leaves every city but New York, San Diego and Seattle on the generic spacing', () => {
     expect(
       REGIONS.filter((region) => LANE_RULES[region.id])
         .map((region) => region.id)
         .sort(),
-    ).toEqual(['nyc', 'sea']);
+    ).toEqual(['nyc', 'sd', 'sea']);
     const groups = [group('gas', eastbound), group('water', eastbound)];
     const generic = buildPipes(frame, groups).runs;
     // Eastbound, right of travel is south.
@@ -144,6 +146,48 @@ describe('placement by city', () => {
     const runs = buildPipes(frame, groups, lanes, SEA_PLAN_030).runs;
     // The plan puts gas 4 m south; the notes put it about 2 m north.
     expect(firstY(runs, 'gas')).toBeGreaterThan(1.5);
+  });
+});
+
+describe('San Diego Standard Drawings SDM-109 and SDM-111', () => {
+  it('puts the joint trench 4 ft behind the curb of a street with 10 ft from curb to lot line', () => {
+    // A 56 ft right of way: 18 ft to the curb, 22 ft to the trench.
+    expect(sdJointTrenchFt(56)).toBe(22);
+    // Carmel Pointe's 46 ft.
+    expect(sdJointTrenchFt(46)).toBe(17);
+  });
+
+  it('draws electric on the trench line and gas and telecom beside it, apart and in the right of way', () => {
+    const lanes = SD_STANDARD.northEastM;
+    expect(lanes.electric).toBeCloseTo(-22 * FOOT_M);
+    // Gas moves out toward the lot line, telecom in toward the curb, one lane gap each.
+    expect(lanes.gas).toBeCloseTo(-22 * FOOT_M - LANE_GAP_M);
+    expect(lanes.telecom).toBeCloseTo(-22 * FOOT_M + LANE_GAP_M);
+    for (const lane of [lanes.gas!, lanes.telecom!]) {
+      expect(Math.abs(lane)).toBeLessThan(28 * FOOT_M);
+      expect(Math.abs(lane)).toBeGreaterThan(18 * FOOT_M - 1e-9);
+    }
+    // The city maps its water and sewers; their permit lines keep the generic spacing.
+    expect(lanes.water).toBeUndefined();
+    expect(lanes.sewer).toBeUndefined();
+  });
+
+  it('cites the drawings and says older streets may differ', () => {
+    for (const utility of ['gas', 'electric', 'telecom'] as const) {
+      expect(SD_STANDARD.notes[utility]).toMatch(/SDM-109 and SDM-111 \(2021 edition\)/);
+      expect(SD_STANDARD.notes[utility]).toMatch(/Older streets may differ/);
+      expect(SD_STANDARD.notes[utility]).toMatch(/not from a record of this line/);
+    }
+    expect(SD_STANDARD.url).toMatch(
+      /^https:\/\/www\.sandiego\.gov\/.*standard_drawings_2021_edition\.pdf$/,
+    );
+  });
+
+  it('draws San Diego permit lines in the joint trench, whichever way the block runs', () => {
+    for (const line of [eastbound, westbound]) {
+      const runs = buildPipes(frame, [group('electric', line)], new Map(), SD_STANDARD).runs;
+      expect(firstY(runs, 'electric') - line[0]![1]).toBeCloseTo(-22 * FOOT_M, 1);
+    }
   });
 });
 

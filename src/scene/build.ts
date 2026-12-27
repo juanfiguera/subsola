@@ -2,7 +2,7 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { PermitGroupProperties } from '../sources/permits';
 import type { AssetFeature, AssetKind } from '../sources/assets';
 import type { SewerFlow } from './slope';
-import type { StreetSegment } from '../sources/streets';
+import type { StreetSegment, SubdivisionStreet } from '../sources/streets';
 import { depthStandards, drawnDepthFt } from '../depth';
 import type { UtilityKind } from '../utilities';
 import { isRecycled, type SurveyedMain } from '../sources/mains';
@@ -69,6 +69,10 @@ export interface PipeRun {
   radiusM?: number;
   /** Drawn just inside one curb, where the city's owner lays it; see curbLanes.ts. */
   alongCurb?: true;
+  /** At the generic spacing: the city's lane rule doesn't cover this block (laneRule.ts `appliesTo`). */
+  outsideRule?: true;
+  /** Drawn by rule for a street in a newer subdivision; see subdivisionRule.ts. */
+  subdivision?: SubdivisionStreet;
 }
 
 /** A run cut into short pieces, so the x-ray lens and selection can light it piece by piece. */
@@ -173,7 +177,17 @@ export const buildPipes = (
         straighten(local, STRAIGHT_WITHIN_M),
         placed?.lateralM ?? ruleLateralM(rule, utility, local) ?? spacing,
       );
-      const run = { ref, utility, path, depthFt, digSpots: placed?.digSpots ?? 0 };
+      // The city's rule covers this utility but not this block (San Diego's older streets).
+      const outsideRule =
+        rule?.northEastM[utility] !== undefined && rule.appliesTo && !rule.appliesTo(local);
+      const run: PipeRun = {
+        ref,
+        utility,
+        path,
+        depthFt,
+        digSpots: placed?.digSpots ?? 0,
+        ...(outsideRule ? { outsideRule: true as const } : {}),
+      };
       runs.push(run);
       pieces.push(...piecesOf(run));
     }

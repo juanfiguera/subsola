@@ -507,6 +507,14 @@ export const SOURCES = {
   sdPermitsOld: sdApprovals('Right of way permits (PTS, before 2021)'),
   sdStreets: sanGisLayer('Roads_All', 'Road segments', 'SanGIS', 'context'),
   sdBuildings: sanGisLayer('Building_Outlines', 'Building outlines', 'SanGIS', 'context'),
+  // Which subdivision map created the lots on each street, and when it was recorded; the date
+  // decides whether the rule in src/scene/subdivisionRule.ts draws a street's lines.
+  sdLots: sanGisLayer(
+    'Lots',
+    'Lots',
+    'SanGIS, from County Recorder and Assessor records',
+    'context',
+  ),
   sdSewerManholes: sanGisLayer(
     'Sewer_Manhole_SD',
     'Sewer manholes',
