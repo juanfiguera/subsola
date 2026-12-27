@@ -6,7 +6,7 @@
  *   pnpm download hydrants centerline  just these
  */
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { Agent, setGlobalDispatcher } from 'undici';
@@ -14,6 +14,7 @@ import { csvRowMatches, csvRows } from './csv';
 import { CITY_DATASETS, DATASETS, type DatasetSpec } from './datasets';
 import { onlyCity } from './city';
 import { keepsLastGood } from './lastGood';
+import { annotation, planFallback, summary, type Outcome } from './fallback';
 import { sharedService, takeTurn } from './hostTurns';
 import { isPaused } from '../src/sources/catalog';
 import { dataDir, LAST_GOOD_MAX_DAYS, lastGoodDir } from './paths';
@@ -192,7 +193,11 @@ const countRowsOnce = async (spec: DatasetSpec): Promise<number> => {
     const body = (await fetchArcgis(arcgisUrl(spec.arcgis, { returnCountOnly: 'true' }))) as {
       count?: number;
     };
-    if (body.count === undefined) throw new Error(`No count from ${spec.arcgis.layer}`);
+    // The error goes along: a 499 "Token Required" here is how an owner's new sign-in shows up.
+    if (body.count === undefined)
+      throw new Error(
+        `No count from ${spec.arcgis.layer}: ${JSON.stringify((body as { error?: unknown }).error ?? body).slice(0, 300)}`,
+      );
     return body.count;
   }
   const { text } = await fetchJsonArray(soqlUrl(spec, { $select: 'count(*) as n' }));
@@ -382,24 +387,30 @@ const downloadCsv = async (url: string, specs: DatasetSpec[]) => {
 const lastTry = process.argv.includes('--last-try');
 
 const keepAsLastGood = async (spec: DatasetSpec) => {
+  // A download is whole once its meta.json is written (the CSV path writes it last). Anything
+  // else would replace a good copy with a missing or partial one.
+  if (!existsSync(join(dataDir, 'raw', spec.name, 'meta.json'))) {
+    console.warn(`${spec.name}: no whole download tonight, so its last good copy stays as it was`);
+    return;
+  }
   const dir = lastGoodDir(spec.name);
   await rm(dir, { recursive: true, force: true });
   await cp(join(dataDir, 'raw', spec.name), dir, { recursive: true });
   await writeFile(join(dir, 'saved-at'), new Date().toISOString());
 };
 
-/** Puts back the last good copy of a dataset that failed tonight; says whether there was one. */
-const restoreLastGood = async (spec: DatasetSpec) => {
+/** Puts back the last good copy of a dataset that failed tonight; returns when it was saved, if any. */
+const restoreLastGood = async (spec: DatasetSpec): Promise<string | null> => {
   const dir = lastGoodDir(spec.name);
-  if (!existsSync(join(dir, 'meta.json')) || !existsSync(join(dir, 'saved-at'))) return false;
+  if (!existsSync(join(dir, 'meta.json')) || !existsSync(join(dir, 'saved-at'))) return null;
   const meta = JSON.parse(await readFile(join(dir, 'meta.json'), 'utf8')) as { query?: string };
   const savedAt = (await readFile(join(dir, 'saved-at'), 'utf8')).trim();
   const days = (Date.now() - Date.parse(savedAt)) / 86_400_000;
-  if (meta.query !== queryOf(spec) || !(days <= LAST_GOOD_MAX_DAYS)) return false;
+  if (meta.query !== queryOf(spec) || !(days <= LAST_GOOD_MAX_DAYS)) return null;
   await cp(dir, join(dataDir, 'raw', spec.name), { recursive: true });
   await rm(join(dataDir, 'raw', spec.name, 'saved-at'), { force: true });
   console.warn(`${spec.name}: using the last good download, from ${savedAt.slice(0, 10)}`);
-  return true;
+  return savedAt;
 };
 
 const main = async () => {
@@ -417,15 +428,17 @@ const main = async () => {
   const specs = asked.filter((spec) => !isPaused(spec.name));
 
   const tasks: PageTask[] = [];
-  const skipped = new Set<string>();
-  // Required layers that failed tonight, by name, with why.
-  const broken = new Map<string, string>();
-  // An optional dataset that fails is left out whole: half a sewer network is worse than none.
-  // Its pages are cleared once every download has stopped, so none is still writing into them.
-  const skip = (spec: DatasetSpec, error: unknown) => {
-    if (skipped.has(spec.name)) return;
-    skipped.add(spec.name);
-    console.warn(`${spec.name}: skipped tonight, ${String(error)}`);
+  // Every dataset that failed tonight, by name, with the first reason. What each one costs is
+  // decided once every download has stopped (fallback.ts), so a failure in one city's layer
+  // never stops another's. An optional dataset that fails is left out whole, since half a sewer
+  // network is worse than none: its remaining pages aren't fetched, and its pages are cleared
+  // once nothing is still writing into them.
+  const failed = new Map<string, string>();
+  let failedPages = 0;
+  const fail = (spec: DatasetSpec, error: unknown, where = '') => {
+    if (!failed.has(spec.name)) failed.set(spec.name, String(error));
+    if (spec.optional) console.warn(`${spec.name}: skipped tonight, ${String(error)}`);
+    else console.error(`  ${spec.name}${where}: ${String(error)}`);
   };
   for (const spec of specs) {
     // A CSV file can't be counted or paged before it's read; it's read whole below.
@@ -436,9 +449,7 @@ const main = async () => {
       rows = await countRows(spec);
       pages = await countPages(spec, rows);
     } catch (error) {
-      if (spec.optional) skip(spec, error);
-      else if (lastTry && keepsLastGood(spec)) broken.set(spec.name, String(error));
-      else throw error;
+      fail(spec, error);
       continue;
     }
     const dir = join(dataDir, 'raw', spec.name);
@@ -494,7 +505,6 @@ const main = async () => {
 
   const started = Date.now();
   let done = 0;
-  const failures: string[] = [];
   // A worker skips past pages for a service that takes one query at a time and is busy, rather
   // than queue behind it while other cities' pages wait.
   const busy = new Set<string>();
@@ -512,19 +522,14 @@ const main = async () => {
   };
   const worker = async () => {
     for (let task = await nextTask(); task; task = await nextTask()) {
-      if (skipped.has(task.spec.name)) continue;
+      if (task.spec.optional && failed.has(task.spec.name)) continue;
       const service = serviceOf(task);
       if (service) busy.add(service);
       try {
         await downloadPage(task);
       } catch (error) {
-        if (task.spec.optional) {
-          skip(task.spec, error);
-          continue;
-        }
-        failures.push(`${task.spec.name} page ${task.page}: ${String(error)}`);
-        console.error(`  ${failures.at(-1)}`);
-        if (lastTry && keepsLastGood(task.spec)) broken.set(task.spec.name, String(error));
+        fail(task.spec, error, ` page ${task.page}`);
+        if (!task.spec.optional) failedPages += 1;
         continue;
       } finally {
         if (service) busy.delete(service);
@@ -543,52 +548,46 @@ const main = async () => {
       try {
         await downloadCsv(url, group);
       } catch (error) {
-        for (const spec of group) {
-          if (spec.optional) skip(spec, error);
-          else {
-            failures.push(`${spec.name}: ${String(error)}`);
-            console.error(`  ${failures.at(-1)}`);
-          }
-        }
+        for (const spec of group) fail(spec, error);
       }
     }
   };
   await Promise.all([...Array.from({ length: CONCURRENCY }, worker), csvDownloads()]);
 
-  for (const spec of specs.filter((candidate) => candidate.optional)) {
-    if (skipped.has(spec.name)) {
+  const outcomes: Outcome[] = [];
+  for (const spec of specs) {
+    const reason = failed.get(spec.name) ?? '';
+    const step = planFallback(
+      { name: spec.name, optional: spec.optional, keepsLastGood: keepsLastGood(spec) },
+      failed.has(spec.name),
+      lastTry,
+    );
+    if (step === 'keep') await keepAsLastGood(spec);
+    else if (step === 'fail') outcomes.push({ name: spec.name, status: 'failed', reason });
+    else if (step === 'restore') {
+      // Tonight's partial pages give way to the whole copy, or to nothing.
       await rm(join(dataDir, 'raw', spec.name), { recursive: true, force: true });
-      if (!(await restoreLastGood(spec)))
-        console.warn(`${spec.name}: no recent good download to fall back on, left out`);
-    } else await keepAsLastGood(spec);
-  }
-
-  // A required layer is all or nothing too: tonight's partial pages are swapped for the last
-  // good copy, or the night fails as before.
-  let unrecovered = 0;
-  for (const spec of specs.filter((candidate) => !candidate.optional && keepsLastGood(candidate))) {
-    if (!broken.has(spec.name)) {
-      if (!failures.some((failure) => failure.startsWith(`${spec.name} `)))
-        await keepAsLastGood(spec);
-      continue;
-    }
-    await rm(join(dataDir, 'raw', spec.name), { recursive: true, force: true });
-    if (await restoreLastGood(spec)) {
-      console.log(
-        `::warning::${spec.name} failed tonight (${broken.get(spec.name)}); using its last good copy`,
-      );
-      for (let i = failures.length - 1; i >= 0; i--)
-        if (failures[i]!.startsWith(`${spec.name} `) || failures[i]!.startsWith(`${spec.name}:`))
-          failures.splice(i, 1);
-    } else {
-      console.error(`${spec.name}: failed tonight and has no recent good copy`);
-      unrecovered += 1;
+      const savedAt = await restoreLastGood(spec);
+      if (savedAt) outcomes.push({ name: spec.name, status: 'restored', reason, savedAt });
+      else
+        outcomes.push({
+          name: spec.name,
+          status: spec.optional ? 'left out' : 'unrecovered',
+          reason,
+        });
     }
   }
 
-  if (unrecovered) process.exitCode = 1;
-  if (failures.length) {
-    console.error(`${failures.length} pages failed; run again to retry them.`);
+  for (const outcome of outcomes) console.log(annotation(outcome));
+  if (process.env.GITHUB_STEP_SUMMARY && outcomes.length)
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, summary(outcomes, lastTry));
+  const failing = outcomes.filter(
+    (outcome) => outcome.status === 'failed' || outcome.status === 'unrecovered',
+  );
+  if (failing.length) {
+    console.error(
+      `${failing.map((outcome) => outcome.name).join(', ')} failed${failedPages ? ` (${failedPages} pages)` : ''}; run again to retry them.`,
+    );
     process.exitCode = 1;
   }
   console.log(`Finished in ${Math.round((Date.now() - started) / 1000)}s.`);

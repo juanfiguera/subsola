@@ -975,13 +975,31 @@ export const SOURCES = {
 
 export type SourceKey = keyof typeof SOURCES;
 
+export interface PausedSource {
+  owner: string;
+  /** Where people can get the record themselves. */
+  lookup: string;
+  /**
+   * Why it's held back: the owner's terms don't allow republishing it (the default), or the owner
+   * put a once-public service behind a sign-in, which Subsola reads as a choice, not an outage.
+   */
+  reason?: 'terms' | 'restricted';
+}
+
+const SF_SEWERS_PAUSED: PausedSource = {
+  owner: 'SF Public Works',
+  lookup: 'https://sfpublicworks.org/records',
+  reason: 'restricted',
+};
+
 /**
- * Sources whose own terms don't allow republishing them, held back from every payload (the build,
- * the map, lot reports, the MCP server) while Subsola asks the publisher for permission. Each
- * names who is being asked and where people can look the record up themselves. Removing an entry
- * brings the source back with the next build. See README, "Data terms and attribution".
+ * Sources held back from every payload (the build, the map, lot reports, the MCP server) while
+ * Subsola asks the publisher: for permission, where their terms don't allow republishing, or
+ * whether a service they put behind a sign-in is meant to be public. Each names who is being
+ * asked and where people can get the record themselves. Removing an entry brings the source back
+ * with the next build. See README, "Data terms and attribution".
  */
-export const PAUSED_SOURCES: Partial<Record<SourceKey, { owner: string; lookup: string }>> = {
+export const PAUSED_SOURCES: Partial<Record<SourceKey, PausedSource>> = {
   dcMains: { owner: 'DC Water', lookup: 'https://geo.dcwater.com/Lead/' },
   dcServiceLines: { owner: 'DC Water', lookup: 'https://geo.dcwater.com/Lead/' },
   sdServiceLines: {
@@ -999,6 +1017,11 @@ export const PAUSED_SOURCES: Partial<Record<SourceKey, { owner: string; lookup: 
     owner: 'San Jose Water',
     lookup: 'https://www.sjwater.com/service-line-inventory/',
   },
+  // The sewer map service has asked for a sign-in since December 2026; DataSF has been asked
+  // whether it's meant to be public. The lookup is Public Works' public records request page.
+  sfSewerMains: SF_SEWERS_PAUSED,
+  sfSideSewers: SF_SEWERS_PAUSED,
+  sfSewerNodes: SF_SEWERS_PAUSED,
 };
 
 export const isPaused = (key: SourceKey | undefined): boolean =>
@@ -1007,7 +1030,25 @@ export const isPaused = (key: SourceKey | undefined): boolean =>
 /** What a card or answer says in place of a paused source's records. */
 export const pausedNote = (key: SourceKey) => {
   const paused = PAUSED_SOURCES[key];
-  return paused
-    ? `Not shown while Subsola asks ${paused.owner} for permission to republish it. Look it up on ${paused.owner}'s own site: ${paused.lookup}`
-    : null;
+  if (!paused) return null;
+  const lookup = pausedLookupText(paused);
+  return `Not shown while Subsola ${pausedWhile(paused)}. ${lookup[0]!.toUpperCase()}${lookup.slice(1)}: ${paused.lookup}`;
 };
+
+/** What Subsola is doing about a paused source, to follow "while Subsola". */
+export const pausedWhile = (paused: PausedSource) =>
+  paused.reason === 'restricted'
+    ? `asks ${paused.owner} whether its map service, which now asks for a sign-in, is meant to be public`
+    : `asks ${paused.owner} for permission to republish it`;
+
+/** A paused source's status in a few words, for a table cell. */
+export const pausedLabel = (key: SourceKey) =>
+  PAUSED_SOURCES[key]?.reason === 'restricted'
+    ? 'Paused, checking with the owner'
+    : 'Paused, asking for permission';
+
+/** The link text pointing to where people can get a paused source's record themselves. */
+export const pausedLookupText = (paused: PausedSource) =>
+  paused.reason === 'restricted'
+    ? `ask ${paused.owner} for the records`
+    : `look it up on ${paused.owner}'s own site`;

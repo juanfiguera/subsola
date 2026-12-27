@@ -1,5 +1,13 @@
 import { citySlug, REGIONS, type Region } from '../regions';
-import { isPaused, pausedNote, SOURCES, type SourceKey } from '../sources/catalog';
+import {
+  isPaused,
+  PAUSED_SOURCES,
+  pausedLookupText,
+  pausedNote,
+  pausedWhile,
+  SOURCES,
+  type SourceKey,
+} from '../sources/catalog';
 import { sharedViewSearch } from '../share';
 import { escapeHtml } from '../ui/dom';
 import { SITE_NAME, SITE_URL } from '../site';
@@ -89,9 +97,16 @@ const whereSection = (region: Region, figures: CityFigures | undefined) => {
   const since = figures?.permitsSince
     ? `, with steady records from <b>${figures.permitsSince}</b> on`
     : '';
-  const mains = facts.mains.length
-    ? `<p>Where the city or a utility maps its own lines, they're drawn on those routes, from ${sourceNames(facts.mains)}.${milesLine(figures)} ${escapeHtml(facts.unmapped)}</p>`
-    : `<p>${escapeHtml(facts.unmapped)}</p>`;
+  const shown = facts.mains.filter((key) => !isPaused(key));
+  const held = facts.mains.filter(isPaused);
+  const owner = held.length ? PAUSED_SOURCES[held[0]!]! : null;
+  const lookup = owner ? pausedLookupText(owner) : '';
+  const paused = owner
+    ? ` For now ${sourceNames(held)} ${held.length > 1 ? 'are' : 'is'} not drawn, while Subsola ${escapeHtml(pausedWhile(owner))}. <a href="${escapeHtml(owner.lookup)}" rel="noopener">${escapeHtml(lookup[0]!.toUpperCase() + lookup.slice(1))}</a>.`
+    : '';
+  const mains = shown.length
+    ? `<p>Where the city or a utility maps its own lines, they're drawn on those routes, from ${sourceNames(shown)}.${milesLine(figures)} ${escapeHtml(facts.unmapped)}${paused}</p>`
+    : `<p>${escapeHtml(facts.unmapped)}${paused}</p>`;
   return `<section class="block" aria-labelledby="where-title">
         <h2 id="where-title">Where the lines come from</h2>
         <p>Street permits show which utility dug on which block. Subsola reads ${sourceNames(facts.permits)}${since}. ${escapeHtml(region.privateOwners)} don't publish where their lines run, so their gas, electric and telecom lines are placed on the blocks those permits name, at the depths the codes require. Each line on the map says how it was placed and how sure that is.</p>
