@@ -41,19 +41,18 @@ import {
   signalsFromRows,
 } from './signals';
 import { withholdSensitive } from './sensitive';
+import {
+  readThinPermitLayers,
+  textTablesSchema,
+  thinPermitGroupsSchema,
+  thinWorkGroupsSchema,
+} from './cellPermits';
 
 /**
  * One cell of the citywide build: the rows the app would have fetched live for that ground, with
  * permits already grouped by block. Written by pipeline/build.ts.
  */
-const groupOutline = z.object({
-  type: z.literal('Feature'),
-  geometry: z.object({ type: z.string() }).loose(),
-  properties: z.object({ key: z.string(), permits: z.array(z.unknown()) }).loose(),
-});
-
-const bundleSchema = z.object({
-  v: z.literal(1),
+const layers = {
   key: z.string(),
   centerline: z.array(builtStreetRowSchema).default([]),
   curbs: z.array(curbSchema).default([]),
@@ -75,11 +74,53 @@ const bundleSchema = z.object({
   outfalls: z.array(outfallSchema).default([]),
   conEdStructures: z.array(conEdStructureSchema).default([]),
   assets: z.array(builtAssetSchema).default([]),
+};
+
+const groupOutline = z.object({
+  type: z.literal('Feature'),
+  geometry: z.object({ type: z.string() }).loose(),
+  properties: z.object({ key: z.string(), permits: z.array(z.unknown()) }).loose(),
+});
+
+/** Format 1: every permit whole, as written until the detail split. Still read while cached. */
+const fullBundleSchema = z.object({
+  v: z.literal(1),
+  ...layers,
   // Built by the same groupPermits the live path uses; only the outline is checked here.
   permitGroups: z.array(groupOutline).default([]),
   // NYC's non-utility street openings, by block (workGroups.ts). Absent from older cells.
   workGroups: z.array(groupOutline).default([]),
 });
+
+/** Format 2: permits as rows (cellPermits.ts), their free text in a detail file (cellDetail.ts). */
+const thinBundleSchema = z.object({
+  v: z.literal(2),
+  ...layers,
+  text: textTablesSchema.prefault({}),
+  permitGroups: thinPermitGroupsSchema,
+  workGroups: thinWorkGroupsSchema,
+  /** The hash of the cell's detail file; absent when no permit here has a purpose or status. */
+  detail: z.string().optional(),
+});
+
+const bundleSchema = z.discriminatedUnion('v', [fullBundleSchema, thinBundleSchema]);
+
+type Bundle = z.infer<typeof bundleSchema>;
+
+const permitLayersOf = (bundle: Bundle, cell: GridCell) => {
+  if (bundle.v === 1)
+    return {
+      permitGroups: bundle.permitGroups as unknown as Feature<Geometry, PermitGroupProperties>[],
+      workGroups: bundle.workGroups as unknown as Feature<Geometry, WorkGroupProperties>[],
+    };
+  return readThinPermitLayers(
+    cell.key,
+    bundle.text,
+    bundle.permitGroups,
+    bundle.workGroups,
+    bundle.detail === undefined ? undefined : { cell: cell.key, hash: bundle.detail },
+  );
+};
 
 export interface CellData {
   streets: StreetSegment[];
@@ -125,16 +166,13 @@ export const fetchCell = async (
   const bundle = bundleSchema.parse(
     await readGzipJson(await fetchOk(`${baseUrl}/${cell.key}.json.gz`, signal, fetcher)),
   );
+  const { permitGroups, workGroups } = permitLayersOf(bundle, cell);
   // Cells built before a source was paused still carry it until the next build replaces them.
   return {
     streets: streetsFromRows(bundle.centerline),
     ground: groundFromRows(bundle),
-    permitGroups: withholdSensitive(
-      bundle.permitGroups as unknown as Feature<Geometry, PermitGroupProperties>[],
-    ),
-    workGroups: withholdSensitive(
-      bundle.workGroups as unknown as Feature<Geometry, WorkGroupProperties>[],
-    ),
+    permitGroups: withholdSensitive(permitGroups),
+    workGroups: withholdSensitive(workGroups),
     serviceLots: serviceLotsFromRows(bundle.serviceLines).filter((lot) => !isPaused(lot.source)),
     mains: mainsFromRows(bundle.mains).filter((main) => !isPaused(main.source)),
     connectionPermits: connectionPermitsFromRows(

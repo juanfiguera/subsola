@@ -1,4 +1,5 @@
 import type { PermitRecord } from './permits';
+import type { DetailRef } from './cellDetail';
 
 /**
  * Street work that isn't a utility: the rest of NYC DOT's street opening permits. Borings, tree
@@ -76,4 +77,6 @@ export interface WorkGroupProperties {
   /** Newest first. */
   permits: WorkRecord[];
   geometryKind: 'segment' | 'point';
+  /** Set while the permits' purposes and statuses wait in a cell's detail file (cellDetail.ts). */
+  detailIn?: DetailRef;
 }
