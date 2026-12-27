@@ -14,7 +14,7 @@ import { buildPipes, buildSurveyedMains, lanesFromDigSpots, type PipeRun } from 
 import { buildDigSpots, type DigSpot, type NamedStreet } from './scene/digSpots';
 import { buildServices, type ServiceLine } from './scene/services';
 import { continueAlongStreets, type Continuation, type Junction } from './scene/continuations';
-import { inferFromSubdivisions } from './scene/subdivisionRule';
+import { inferFromSubdivisions, scopeLaneRule } from './scene/subdivisionRule';
 import {
   continueAlongCurbs,
   curbLaneUtilities,
@@ -78,7 +78,9 @@ export function* placeStreetSteps(
   city: RegionId,
 ): Generator<void, PlacedStreet> {
   const groups = records.permitGroups;
-  const spaced = buildPipes(frame, groups, new Map(), LANE_RULES[city]);
+  // San Diego's joint trench standard places lines only on newer subdivisions' streets.
+  const laneRule = scopeLaneRule(LANE_RULES[city], frame, records.streets);
+  const spaced = buildPipes(frame, groups, new Map(), laneRule);
   const pathsByRef = new Map<string, Vec2[][]>();
   for (const run of spaced.runs) {
     const paths = pathsByRef.get(run.ref);
@@ -95,7 +97,6 @@ export function* placeStreetSteps(
     records.curbs,
   );
   yield;
-  const laneRule = LANE_RULES[city];
   const lanes = lanesFromDigSpots(frame, groups, digSpots, laneRule);
   const laned = lanes.size ? buildPipes(frame, groups, lanes, laneRule) : spaced;
   const alongCurbs = curbLaneUtilities(city);

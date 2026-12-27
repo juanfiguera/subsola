@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { Feature, Geometry } from 'geojson';
+import type { PermitGroupProperties } from '../sources/permits';
 import type { StreetSegment, SubdivisionStreet } from '../sources/streets';
+import { placeStreet } from '../street';
 import { useDepthStandards, SD_DEPTH_STANDARDS } from '../depth';
-import type { PipeRun } from './build';
+import { buildPipes, LATERAL_M, type PipeRun } from './build';
+import { SD_STANDARD, SEA_PLAN_030 } from './laneRule';
 import { createFrame, offsetPolyline, type Vec2 } from './local';
 import {
   inferFromSubdivisions,
+  scopeLaneRule,
   subdivisionOffsetsM,
   subdivisionRuleNote,
   subdivisionRuleSources,
@@ -113,5 +118,73 @@ describe('subdivisionRuleNote', () => {
     expect(subdivisionRuleNote(undated, 'electric')).toContain(
       'recorded after May 5, 1970 by its map number',
     );
+  });
+});
+
+const permitGroup = (
+  utility: PipeRun['utility'],
+  index: number,
+): Feature<Geometry, PermitGroupProperties> => ({
+  type: 'Feature',
+  geometry: { type: 'LineString', coordinates: eastbound.map(frame.toLngLat) },
+  properties: {
+    key: `${utility}|sd|${index}`,
+    utility,
+    count: 1,
+    firstYear: 2020,
+    lastYear: 2020,
+    mainCount: 0,
+    permits: [],
+    geometryKind: 'segment',
+  },
+});
+
+describe('San Diego joint trench placement, by block', () => {
+  const groups = [permitGroup('gas', 0), permitGroup('electric', 1)];
+  const placedOn = (segment: StreetSegment) =>
+    placeStreet(
+      frame,
+      {
+        permitGroups: groups,
+        streets: [segment],
+        mains: [],
+        serviceLots: [],
+        spots: [],
+        curbs: [],
+      },
+      'sd',
+    ).runs.filter((line) => line.ref.startsWith('permit-'));
+  const y = (runs: PipeRun[], utility: PipeRun['utility']) =>
+    runs.find((line) => line.utility === utility)!.path[0]![1];
+
+  it('puts permit lines in the joint trench on a street of a subdivision recorded since 1970', () => {
+    const runs = placedOn(street(carmelPointe));
+    // Eastbound, right of travel is south: the trench is 22 ft south on a typical street.
+    expect(y(runs, 'electric')).toBeCloseTo(SD_STANDARD.northEastM.electric!, 5);
+    expect(y(runs, 'gas')).toBeCloseTo(SD_STANDARD.northEastM.gas!, 5);
+    expect(runs.some((line) => line.outsideRule)).toBe(false);
+  });
+
+  it('keeps the generic spacing, exactly as with no rule, on an older street', () => {
+    const runs = placedOn(street());
+    const generic = buildPipes(frame, groups).runs;
+    expect(y(runs, 'electric')).toBe(y(generic, 'electric'));
+    expect(y(runs, 'gas')).toBe(y(generic, 'gas'));
+    expect(y(runs, 'gas')).toBeCloseTo(-LATERAL_M.gas!, 5);
+    expect(y(runs, 'electric')).toBeCloseTo(-LATERAL_M.electric!, 5);
+    expect(runs.every((line) => line.outsideRule)).toBe(true);
+  });
+
+  it('scopes only a rule for new construction', () => {
+    const scoped = scopeLaneRule(SD_STANDARD, frame, [street(carmelPointe)])!;
+    expect(scoped.appliesTo?.(eastbound)).toBe(true);
+    // A cross street through the same spot isn't the subdivision's block.
+    expect(
+      scoped.appliesTo?.([
+        [50, -50],
+        [50, 50],
+      ]),
+    ).toBe(false);
+    expect(scopeLaneRule(SEA_PLAN_030, frame, [])).toBe(SEA_PLAN_030);
   });
 });

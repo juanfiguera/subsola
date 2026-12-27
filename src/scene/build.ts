@@ -69,6 +69,8 @@ export interface PipeRun {
   radiusM?: number;
   /** Drawn just inside one curb, where the city's owner lays it; see curbLanes.ts. */
   alongCurb?: true;
+  /** At the generic spacing: the city's lane rule doesn't cover this block (laneRule.ts `appliesTo`). */
+  outsideRule?: true;
   /** Drawn by rule for a street in a newer subdivision; see subdivisionRule.ts. */
   subdivision?: SubdivisionStreet;
 }
@@ -175,7 +177,17 @@ export const buildPipes = (
         straighten(local, STRAIGHT_WITHIN_M),
         placed?.lateralM ?? ruleLateralM(rule, utility, local) ?? spacing,
       );
-      const run = { ref, utility, path, depthFt, digSpots: placed?.digSpots ?? 0 };
+      // The city's rule covers this utility but not this block (San Diego's older streets).
+      const outsideRule =
+        rule?.northEastM[utility] !== undefined && rule.appliesTo && !rule.appliesTo(local);
+      const run: PipeRun = {
+        ref,
+        utility,
+        path,
+        depthFt,
+        digSpots: placed?.digSpots ?? 0,
+        ...(outsideRule ? { outsideRule: true as const } : {}),
+      };
       runs.push(run);
       pieces.push(...piecesOf(run));
     }
