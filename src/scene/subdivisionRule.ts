@@ -188,7 +188,7 @@ export const subdivisionRuleNote = (street: SubdivisionStreet, utility: UtilityK
   const width = street.rightOfWayFt
     ? `this street's ${street.rightOfWayFt} ft right of way`
     : `a typical ${SD_TYPICAL_RIGHT_OF_WAY_FT} ft right of way (SanGIS records none for this street)`;
-  return `Inferred by rule, not from any permit or map of this line. This street's lots come from subdivision map ${street.map}, ${recordedText(street, utility)}${street.streetAdded ? `, and SanGIS added the street to its road map in ${street.streetAdded.slice(0, 4)}, after its 1980 first load, so the subdivision built it` : ''}. ${why[0]!.toUpperCase()}${why.slice(1)}. ${SD_JOINT_TRENCH_DRAWINGS.name} put gas, electric, phone and cable TV in one joint trench about 4 ft behind each curb in new construction (7 ft at catch basins), so it is drawn there on both sides of ${width}. Older streets, later changes and waived requirements may differ: the line may be elsewhere, overhead, or missing.`;
+  return `Inferred by rule, not from any permit or map of this line. This street's lots come from subdivision map ${street.map}, ${recordedText(street, utility)}${street.streetAdded ? `, and SanGIS added the street to its road map in ${street.streetAdded.slice(0, 4)}, after its 1980 first load, which suggests the street was built with the subdivision` : ''}. ${why[0]!.toUpperCase()}${why.slice(1)}. ${SD_JOINT_TRENCH_DRAWINGS.name} put gas, electric, phone and cable TV in one joint trench about 4 ft behind each curb in new construction (7 ft at catch basins), so it is drawn there on both sides of ${width}. Older streets, later changes and waived requirements may differ: the line may be elsewhere, overhead, or missing.`;
 };
 
 /** A short form, for the lot report's table. */

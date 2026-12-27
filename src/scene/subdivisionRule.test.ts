@@ -193,7 +193,7 @@ describe('subdivisionRuleNote, street built by the subdivision', () => {
   it('says when SanGIS added the street, after its 1980 first load', () => {
     const note = subdivisionRuleNote({ ...carmelPointe, streetAdded: '1985-06-01' }, 'electric');
     expect(note).toContain(
-      'SanGIS added the street to its road map in 1985, after its 1980 first load, so the subdivision built it.',
+      'SanGIS added the street to its road map in 1985, after its 1980 first load, which suggests the street was built with the subdivision.',
     );
   });
 });
