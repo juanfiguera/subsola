@@ -9,6 +9,7 @@ import { scrubNames } from './names';
 import { isSensitiveText } from './sensitive';
 import type { UtilityKind } from '../utilities';
 import { byPermitDayDesc, permitDay } from './permitDay';
+import type { DetailRef } from './cellDetail';
 
 export const permitSchema = z.object({
   permitnumber: z.string(),
@@ -112,9 +113,11 @@ export interface PermitRecord {
   /** The window the city allows the street to be open, as YYYY-MM-DD. */
   workStart: string | undefined;
   workEnd: string | undefined;
-  status: string | undefined;
+  /** Left out of a cell's rows until its detail file is read; see cellDetail.ts. */
+  status?: string;
   street: string;
-  purpose: string | undefined;
+  /** What the holder wrote; like `status`, read from a cell's detail file. */
+  purpose?: string;
   /** Crew-written location, e.g. "0' NSC OF 28TH AVE & 4' WEC OF 37TH ST". Often the most precise clue available. */
   locationNote: string | undefined;
   mentionsMain: boolean;
@@ -135,6 +138,8 @@ export interface PermitGroupProperties {
   mainCount: number;
   permits: PermitRecord[];
   geometryKind: 'segment' | 'point';
+  /** Set while the permits' purposes and statuses wait in a cell's detail file (cellDetail.ts). */
+  detailIn?: DetailRef;
 }
 
 /**
