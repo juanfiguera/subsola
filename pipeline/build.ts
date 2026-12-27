@@ -7,8 +7,7 @@
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { dirname, join } from 'node:path';
 import type { Position } from 'geojson';
 
 type MultiLineString = { coordinates: number[][][] };
@@ -51,10 +50,10 @@ import { buildMia } from './mia/build';
 import { dataDir, osmPointsPath } from './paths';
 import { loadStormAreas } from './ms4';
 import { OSM_KEPT_TAGS } from '../src/sources/assets';
+import { detailPath } from '../src/sources/cellDetail';
+import { cellFiles } from './cellFiles';
 
 const BUCKETS = 64;
-const GZIP_OS_BYTE = 9;
-const GZIP_OS_UNKNOWN = 255;
 const shardDir = join(dataDir, 'shards');
 const bucketDir = join(dataDir, 'buckets');
 const cellDir = join(dataDir, 'cells');
@@ -80,11 +79,9 @@ interface Stats {
   work: Record<string, { rows: number; placed: number }>;
   cells: number;
   bytes: number;
+  /** The cells' detail files (cellDetail.ts), which the app reads only for a card or the report. */
+  detailBytes: number;
 }
-
-// Seven decimal places of a degree is about a centimeter, finer than any of these surveys.
-const roundCoordinates = (_key: string, value: unknown) =>
-  typeof value === 'number' && !Number.isInteger(value) ? Math.round(value * 1e7) / 1e7 : value;
 
 const main = async () => {
   const started = performance.now();
@@ -92,7 +89,7 @@ const main = async () => {
     [shardDir, bucketDir, cellDir].map((dir) => rm(dir, { recursive: true, force: true })),
   );
   const shards = await createShardWriter(shardDir);
-  const stats: Stats = { datasets: {}, permits: {}, work: {}, cells: 0, bytes: 0 };
+  const stats: Stats = { datasets: {}, permits: {}, work: {}, cells: 0, bytes: 0, detailBytes: 0 };
 
   /**
    * Streams a dataset into cells: each row, or the piece of it inside, goes to the cells `place`
@@ -328,7 +325,7 @@ const main = async () => {
   await rm(bucketDir, { recursive: true, force: true });
   console.log(`permits: ${groupCount.toLocaleString()} block groups, ${elapsed(started)}`);
 
-  await mkdir(cellDir, { recursive: true });
+  await mkdir(join(cellDir, dirname(detailPath('_'))), { recursive: true });
   const index: Record<string, number> = {};
   for (const key of await readdir(shardDir)) {
     const bundle: Record<string, unknown[]> = {};
@@ -343,14 +340,15 @@ const main = async () => {
     const [west, south, east, north] = gridCellBounds(gridCell(i!, j!));
     const region = regionAt([(west + east) / 2, (south + north) / 2]);
     const credits = region ? creditLine(region.id) : OSM_CREDIT.text;
-    const body = gzipSync(JSON.stringify({ v: 1, key, credits, ...bundle }, roundCoordinates));
-    // gzip records the OS that wrote the file (3 on Linux, 19 on macOS). Pinned to "unknown" so a
-    // laptop build and a nightly build of the same data are the same bytes and upload skips them.
-    body[GZIP_OS_BYTE] = GZIP_OS_UNKNOWN;
-    await writeFile(join(cellDir, `${key}.json.gz`), body);
-    index[key] = body.length;
+    const { cell, detail } = cellFiles(key, credits, bundle);
+    await writeFile(join(cellDir, `${key}.json.gz`), cell);
+    if (detail) {
+      await writeFile(join(cellDir, detailPath(key)), detail);
+      stats.detailBytes += detail.length;
+    }
+    index[key] = cell.length;
     stats.cells += 1;
-    stats.bytes += body.length;
+    stats.bytes += cell.length;
   }
   await rm(shardDir, { recursive: true, force: true });
   await writeFile(
@@ -369,7 +367,7 @@ const main = async () => {
   );
   await writeFile(join(dataDir, 'stats.json'), JSON.stringify(stats, null, 2));
   console.log(
-    `${stats.cells.toLocaleString()} cells, ${(stats.bytes / 1e6).toFixed(0)} MB, ${elapsed(started)}`,
+    `${stats.cells.toLocaleString()} cells, ${(stats.bytes / 1e6).toFixed(0)} MB and ${(stats.detailBytes / 1e6).toFixed(0)} MB of detail, ${elapsed(started)}`,
   );
 };
 

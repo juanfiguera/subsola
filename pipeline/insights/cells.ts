@@ -5,6 +5,11 @@ import type { MultiLineString } from 'geojson';
 import { NOT_OPENING, type PermitGroupProperties } from '../../src/sources/permits';
 import type { BuiltMainRow } from '../../src/sources/mains';
 import { dataDir } from '../paths';
+import {
+  readThinPermitLayers,
+  textTablesSchema,
+  thinPermitGroupsSchema,
+} from '../../src/sources/cellPermits';
 import { cityOfDataset, dayOf, miles, type City, type UtilityKind } from './common';
 
 /**
@@ -89,8 +94,26 @@ const blockOf = ({ key, geometryKind }: PermitGroupProperties, city: City): stri
   return place;
 };
 
+/** A cell's permit groups, from either format (src/sources/cells.ts); none here needs the detail. */
+const permitGroupsOf = (bundle: {
+  v: number;
+  key: string;
+  text?: unknown;
+  permitGroups?: unknown[];
+}): PermitGroup[] =>
+  bundle.v === 1
+    ? ((bundle.permitGroups ?? []) as PermitGroup[])
+    : readThinPermitLayers(
+        bundle.key,
+        textTablesSchema.parse(bundle.text ?? {}),
+        thinPermitGroupsSchema.parse(bundle.permitGroups),
+        [],
+        undefined,
+      ).permitGroups;
+
 export const readCells = async () => {
   const dir = join(dataDir, 'cells');
+  // The detail files sit in their own folder, which this leaves out.
   const files = (await readdir(dir)).filter((file) => file.endsWith('.json.gz'));
   const seenGroups = new Set<string>();
   const mains = new Map<string, BuiltMain>();
@@ -103,10 +126,13 @@ export const readCells = async () => {
   );
   for (const [index, file] of files.entries()) {
     const bundle = JSON.parse(gunzipSync(await readFile(join(dir, file))).toString()) as {
-      permitGroups?: PermitGroup[];
+      v: number;
+      key: string;
+      text?: unknown;
+      permitGroups?: unknown[];
       mains?: BuiltMainRow[];
     };
-    for (const { properties } of bundle.permitGroups ?? []) {
+    for (const { properties } of permitGroupsOf(bundle)) {
       // A block reaching into a neighbor cell is stored once, but a group is keyed per block and
       // utility, so this guards against any that slipped in twice.
       if (seenGroups.has(properties.key)) continue;

@@ -92,6 +92,12 @@ const recordRow = (jobs: Map<string, PermitJob>) => {
   };
 };
 
+/**
+ * In place of a block's permit list while the permits' own words load from the cell's detail file
+ * (cellDetail.ts). It fades in only once the wait is noticeable, so a quick load never flashes it.
+ */
+const RECORDS_LOADING = '<p class="records-loading" role="status">Loading the permits…</p>';
+
 /** How the position is known, as a label with its explanation on hover. */
 export const confidenceTag = (confidence: Confidence) =>
   `<p class="confidence confidence-${confidence}" title="${escapeHtml(CONFIDENCE_LABELS[confidence].detail)}">${CONFIDENCE_LABELS[confidence].label}</p>`;
@@ -390,7 +396,10 @@ export const utilityCard = (
 ) => {
   const style = UTILITY_STYLES[summary.utility];
   const owner = summary.owners[0] ?? 'Utilities';
-  const latest = summary.records.find((r) => r.locationNote || r.purpose);
+  // Which note is quoted depends on the purposes, so the quote waits for them with the list.
+  const latest = summary.detailPending
+    ? undefined
+    : summary.records.find((r) => r.locationNote || r.purpose);
   return `
     ${backButton}
     <h1 class="card-title" style="color:${style.color}">${style.label}</h1>
@@ -398,10 +407,14 @@ export const utilityCard = (
     ${depthBlock(summary.utility)}
     ${latest ? quoteCard(latest) : ''}
     ${summary.permitCount ? `<section class="card-section"><h2>Permits per year</h2>${historyChart(summary.byYear, range, style.color, since)}</section>` : ''}
-    <section class="card-section"><h2>Most recent</h2><ul class="records">${summary.records
-      .slice(0, 6)
-      .map(recordRow(permitJobs(summary.records)))
-      .join('')}</ul></section>`;
+    <section class="card-section"><h2>Most recent</h2>${
+      summary.detailPending
+        ? RECORDS_LOADING
+        : `<ul class="records">${summary.records
+            .slice(0, 6)
+            .map(recordRow(permitJobs(summary.records)))
+            .join('')}</ul>`
+    }</section>`;
 };
 
 /** Which way a sewer main likely drains, stated as an estimate. */
@@ -419,7 +432,9 @@ const runCardBody = (
 ) => {
   const style = UTILITY_STYLES[props.utility];
   const street = props.permits[0]?.street ?? '';
-  const latest = props.permits.find((r) => r.locationNote || r.purpose);
+  const latest = props.detailIn
+    ? undefined
+    : props.permits.find((r) => r.locationNote || r.purpose);
   const owner = props.permits[0] ? ownerName(props.permits[0].permittee) : 'Not recorded';
   return `
     ${backButton}
@@ -431,10 +446,14 @@ const runCardBody = (
     ${depthBlock(props.utility)}
     ${flowBlock(flow)}
     ${latest ? quoteCard(latest) : ''}
-    <section class="card-section"><h2>Permits on this block</h2><ul class="records">${props.permits
-      .slice(0, 12)
-      .map(recordRow(permitJobs(props.permits)))
-      .join('')}</ul></section>
+    <section class="card-section"><h2>Permits on this block</h2>${
+      props.detailIn
+        ? RECORDS_LOADING
+        : `<ul class="records">${props.permits
+            .slice(0, 12)
+            .map(recordRow(permitJobs(props.permits)))
+            .join('')}</ul>`
+    }</section>
     <p class="fine">${
       digSpots
         ? `Positioned from permit location notes: the midpoint of ${plural(digSpots, 'recorded excavation')}, measured from the curbs and offset slightly to avoid overlapping lines. Notes mark a corner of the opening, not the pipe, so the position is approximate and not surveyed. Pipe size is not published.${alongCurb ? ' The notes are all on one side, so the other curb keeps its own line.' : ''}`
@@ -1112,17 +1131,21 @@ export const workCard = (
     ${confidenceTag('block-level')}
     <p class="hero-line">${escapeHtml(`${plural(props.count, 'permit')} on this block for work that isn't a utility line: ${kinds.join(', ').toLowerCase()}.`)}</p>
     ${liveUntil ? `<p class="live-banner"><span class="live-dot" aria-hidden="true"></span>Street opening permitted until ${escapeHtml(liveUntil)}</p>` : ''}
-    <section class="card-section"><h2>Permits on this block</h2><ul class="records">${props.permits
-      .slice(0, 12)
-      .map(
-        (permit) => `
+    <section class="card-section"><h2>Permits on this block</h2>${
+      props.detailIn
+        ? RECORDS_LOADING
+        : `<ul class="records">${props.permits
+            .slice(0, 12)
+            .map(
+              (permit) => `
   <li class="record">
     <span class="record-date">${escapeHtml(permitDateText(permit))}</span>
     <span class="record-what">${escapeHtml(permit.purpose ?? titleCase(permit.type))}</span>
     <span class="record-who">${escapeHtml(shownHolder(permit.permittee))}</span>
   </li>`,
-      )
-      .join('')}</ul></section>
+            )
+            .join('')}</ul>`
+    }</section>
     <p class="fine">Borings, tree pits, poles, curbs and paving cut the street too, but they aren't evidence of a utility line, so none is drawn from them. The permit names the block, not the spot on it.</p>
     ${provenanceBlock({
       certainty: 'estimated',
