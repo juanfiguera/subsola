@@ -71,6 +71,7 @@ import {
 import { CELL_REACH_M, cellAt, cellsAround, mergeBy, type Cell } from './tiles';
 import { builtCellsAround, gridCellBounds, gridCellOf, type GridCell } from './grid';
 import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from './sources/cells';
+import { createOrderedMerge } from './orderedMerge';
 import { createDataFetch } from './sources/dataFallback';
 import type { Continuation, Junction } from './scene/continuations';
 import { createCityMap } from './city/cityMap';
@@ -2179,6 +2180,7 @@ const loadStreet = async (
     photo: photoFor(frame),
     groundData: null,
   });
+  mergeInOrder = createOrderedMerge(MERGE_PATIENCE_MS);
   // The address loads the middle cell itself; the rest load as the camera reaches them.
   loadedCells = new Set([cellAt(0, 0).key]);
   placeController?.abort();
@@ -2673,6 +2675,10 @@ const streetGridBearing = async (
   }
 };
 
+// A cell slower than this into its turn stops holding up the merges of the cells after it.
+const MERGE_PATIENCE_MS = 3_000;
+let mergeInOrder = createOrderedMerge(MERGE_PATIENCE_MS);
+
 /** Merges one built cell in, the same as a live cell load but from one file. */
 const loadGridCell = async (
   cell: GridCell,
@@ -2681,27 +2687,30 @@ const loadGridCell = async (
 ) => {
   const frame = state.frame;
   if (!frame || !CELLS_URL) return;
-  const data = await forCell(cell, 'built cell', signal, () =>
+  const download = forCell(cell, 'built cell', signal, () =>
     fetchBuiltCell(CELLS_URL, cell, signal),
   );
-  if (!data || signal.aborted) return;
-  state.streets = mergeBy(state.streets, data.streets, streetKey);
-  state.groundData = mergeGround(state.groundData, data.ground);
-  state.scene = { ...state.scene, ...buildGround(frame, state.groundData, state.streets) };
-  addPermitGroups(frame, data.permitGroups);
-  addWorkGroups(frame, data.workGroups);
-  state.serviceLots = mergeBy(state.serviceLots, data.serviceLots, lotKey);
-  // A main crossing several cells comes in each of them.
-  state.mains = mergeBy(state.mains, data.mains, mainKey);
-  state.connectionPermits = new Map([...state.connectionPermits, ...data.connectionPermits]);
-  state.assets = mergeAssets(state.assets, data.assets);
-  state.spots = mergeBy(state.spots, data.spots, spotKey);
-  const [west, south, east, north] = gridCellBounds(cell);
-  const [left, bottom] = frame.toLocal([west, south]);
-  const [right, top] = frame.toLocal([east, north]);
-  state.photo = withPhoto(photoFor(frame, [left, bottom, right, top], 1));
-  if (state.ground === 'photo') loadPhoto();
-  if (rebuild) requestRefresh();
+  // Downloads run side by side; merges go in the order the cells were asked for (orderedMerge.ts).
+  await mergeInOrder(download, (data) => {
+    if (!data || signal.aborted) return;
+    state.streets = mergeBy(state.streets, data.streets, streetKey);
+    state.groundData = mergeGround(state.groundData, data.ground);
+    state.scene = { ...state.scene, ...buildGround(frame, state.groundData, state.streets) };
+    addPermitGroups(frame, data.permitGroups);
+    addWorkGroups(frame, data.workGroups);
+    state.serviceLots = mergeBy(state.serviceLots, data.serviceLots, lotKey);
+    // A main crossing several cells comes in each of them.
+    state.mains = mergeBy(state.mains, data.mains, mainKey);
+    state.connectionPermits = new Map([...state.connectionPermits, ...data.connectionPermits]);
+    state.assets = mergeAssets(state.assets, data.assets);
+    state.spots = mergeBy(state.spots, data.spots, spotKey);
+    const [west, south, east, north] = gridCellBounds(cell);
+    const [left, bottom] = frame.toLocal([west, south]);
+    const [right, top] = frame.toLocal([east, north]);
+    state.photo = withPhoto(photoFor(frame, [left, bottom, right, top], 1));
+    if (state.ground === 'photo') loadPhoto();
+    if (rebuild) requestRefresh();
+  });
 };
 
 /** What the sources card shows for a built load: everything came from the build at once. */
