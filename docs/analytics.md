@@ -96,4 +96,4 @@ startAnalytics(import.meta.env.VITE_POSTHOG_KEY as string | undefined, {
 
 That records the `$pageview` with `page` and `city` on it. Add any new event name to the
 `AnalyticsEvent` union and to this file. PostHog loads once the page has finished loading and the
-browser is idle, so it never slows the first view; events tracked before then are queued (up to 50) and sent when it arrives.
+browser is idle, so it never slows the first view; events tracked before then are queued (up to 50) and sent when it arrives. The map also holds it until its first street is built (`startAnalytics(key, options, { after })`), for at most 10 s, so the library's download never competes with the street's. A visit that leaves before PostHog loads sends nothing, as before.

@@ -23,4 +23,32 @@ describe('mergeBy', () => {
     ]);
     expect(mergeBy(existing, [{ id: 'a' }], (x) => x.id)).toBe(existing);
   });
+
+  it('gives the same answer when it reuses the keys of an earlier merge', () => {
+    const byId = (x: { id: string; n: number }) => x.id;
+    const byN = (x: { id: string; n: number }) => String(x.n);
+    const start = [{ id: 'a', n: 1 }];
+    const grown = mergeBy(start, [{ id: 'b', n: 2 }], byId);
+    expect(
+      mergeBy(
+        grown,
+        [
+          { id: 'b', n: 3 },
+          { id: 'c', n: 3 },
+        ],
+        byId,
+      ),
+    ).toEqual([
+      { id: 'a', n: 1 },
+      { id: 'b', n: 2 },
+      { id: 'c', n: 3 },
+    ]);
+    // The list it grew from, merged again, doesn't see what was added to the grown one.
+    expect(mergeBy(start, [{ id: 'b', n: 9 }], byId)).toEqual([
+      { id: 'a', n: 1 },
+      { id: 'b', n: 9 },
+    ]);
+    // Another key on the same list is worked out afresh.
+    expect(mergeBy(grown, [{ id: 'z', n: 2 }], byN)).toBe(grown);
+  });
 });

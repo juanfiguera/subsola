@@ -59,10 +59,18 @@ import { LANE_RULES } from './scene/laneRule';
 import { linkAssets } from './scene/assetLinks';
 import { networkOf } from './scene/assetStyle';
 import { CONTEXT_RADIUS_M, lotReportAt, placeStreetSteps } from './street';
-import { mergeAssets, streetKey } from './sources/merge';
+import {
+  geometryKey,
+  groupKey,
+  lotKey,
+  mainKey,
+  mergeAssets,
+  spotKey,
+  streetKey,
+} from './sources/merge';
 import { CELL_REACH_M, cellAt, cellsAround, mergeBy, type Cell } from './tiles';
 import { builtCellsAround, gridCellBounds, gridCellOf, type GridCell } from './grid';
-import { fetchCell, fetchCellIndex, type CellIndex } from './sources/cells';
+import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from './sources/cells';
 import { createDataFetch } from './sources/dataFallback';
 import type { Continuation, Junction } from './scene/continuations';
 import { createCityMap } from './city/cityMap';
@@ -170,7 +178,15 @@ startErrorReporting({
   release: import.meta.env.VITE_SENTRY_RELEASE as string | undefined,
 });
 reloadOnStaleChunks();
-startAnalytics(import.meta.env.VITE_POSTHOG_KEY as string | undefined, { page: 'map' });
+// PostHog's library is about 115 KB compressed, so it waits for the first street to be built
+// rather than share the network and main thread with it. Events before then are queued.
+let firstStreetBuilt: () => void = () => undefined;
+const firstStreet = new Promise<void>((resolve) => (firstStreetBuilt = resolve));
+startAnalytics(
+  import.meta.env.VITE_POSTHOG_KEY as string | undefined,
+  { page: 'map' },
+  { after: firstStreet },
+);
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -2337,7 +2353,7 @@ const loadStreet = async (
       (r) => [r.length],
     ).then(async (lots) => {
       if (!lots || signal.aborted) return;
-      state.serviceLots = mergeBy(state.serviceLots, lots, (lot) => lot.bbl);
+      state.serviceLots = mergeBy(state.serviceLots, lots, lotKey);
       await refresh();
       const permits = await track(
         ['connectionPermits', 'connectionPermitsHistoric'],
@@ -2415,7 +2431,7 @@ const mergeGround = (existing: GroundData | null, incoming: GroundData): GroundD
   if (!existing) return incoming;
   const merge = <C extends { features: { geometry: unknown }[] }>(a: C, b: C): C => ({
     ...a,
-    features: mergeBy(a.features, b.features, (f) => JSON.stringify(f.geometry)),
+    features: mergeBy(a.features, b.features, geometryKey),
   });
   return {
     curbs: merge(existing.curbs, incoming.curbs),
@@ -2430,7 +2446,7 @@ const nearPlace = (geometry: Geometry) =>
 
 /** New permit blocks join the end of the list, so earlier blocks keep their `permit-N` refs. */
 const addPermitGroups = (frame: LocalFrame, groups: Feature<Geometry, PermitGroupProperties>[]) => {
-  state.permitGroups = mergeBy(state.permitGroups, groups, (group) => group.properties.key);
+  state.permitGroups = mergeBy(state.permitGroups, groups, groupKey);
   state.active = activeWork(state.permitGroups, todayIn(state.region.timeZone));
   placeWorkZones(frame);
 };
@@ -2438,7 +2454,7 @@ const addPermitGroups = (frame: LocalFrame, groups: Feature<Geometry, PermitGrou
 /** New street work blocks join the end of the list, so earlier blocks keep their `work-N` refs. */
 const addWorkGroups = (frame: LocalFrame, groups: Feature<Geometry, WorkGroupProperties>[]) => {
   if (!groups.length) return;
-  state.workGroups = mergeBy(state.workGroups, groups, (group) => group.properties.key);
+  state.workGroups = mergeBy(state.workGroups, groups, groupKey);
   const today = todayIn(state.region.timeZone);
   state.openWork = state.workGroups
     .flatMap((group, groupIndex) => {
@@ -2575,6 +2591,11 @@ const builtCellsAtOnce = () => (phone.matches ? 3 : 6);
 const maxBuiltCells = () => (phone.matches ? 48 : 120);
 let cellIndexTask: Promise<CellIndex | null> | null = null;
 let cellIndex: CellIndex | null = null;
+// Started as the page opens, so the index (about half a megabyte) downloads while the address is
+// still being found rather than after. What a failure means is worked out when a search first
+// reads it (`builtCells`); until then a failure mustn't be reported as unhandled.
+const indexDownload = CELLS_URL ? fetchCellIndex(CELLS_URL, undefined, dataFetch.fetch) : null;
+indexDownload?.catch(() => undefined);
 // Where this visit's city data comes from, for ?debug.
 let dataSource = CELLS_URL ? 'citywide build (loading)' : 'live (no build configured)';
 
@@ -2585,29 +2606,46 @@ let dataSource = CELLS_URL ? 'citywide build (loading)' : 'live (no build config
  * because it fails quietly: work networks are a likely cause.
  */
 const builtCells = () =>
-  (cellIndexTask ??= CELLS_URL
-    ? fetchCellIndex(CELLS_URL, undefined, dataFetch.fetch)
-        .then((index) => {
-          const base = new URL(
-            CELLS_URL.replace('https://data.subsola.com', dataFetch.base()),
-            location.href,
-          );
-          dataSource = `citywide build (${base.host}${base.pathname.replace(/\/$/, '')})`;
-          return index;
-        })
-        .catch((error: unknown) => {
-          console.warn('[subsola] citywide build index failed, loading live instead', error);
-          const reason = isNetworkFailure(error) ? 'network' : String(error).slice(0, 80);
-          dataSource = `live: the build failed to load (${reason})`;
-          trackEvent('data_fallback', { reason });
-          return null;
-        })
-    : Promise.resolve(null));
+  (cellIndexTask ??=
+    CELLS_URL && indexDownload
+      ? indexDownload
+          .then((index) => {
+            const base = new URL(
+              CELLS_URL.replace('https://data.subsola.com', dataFetch.base()),
+              location.href,
+            );
+            dataSource = `citywide build (${base.host}${base.pathname.replace(/\/$/, '')})`;
+            return index;
+          })
+          .catch((error: unknown) => {
+            console.warn('[subsola] citywide build index failed, loading live instead', error);
+            const reason = isNetworkFailure(error) ? 'network' : String(error).slice(0, 80);
+            dataSource = `live: the build failed to load (${reason})`;
+            trackEvent('data_fallback', { reason });
+            return null;
+          })
+      : Promise.resolve(null));
+
+// The cell under the address, read for the street grid's bearing and kept for the full load, so
+// it is fetched and parsed once. Only that search's load takes it.
+let addressCell: { key: string; signal: AbortSignal; data: Promise<CellData> } | null = null;
+
+/** A built cell, the one already read for the bearing if this is that search's. */
+const fetchBuiltCell = (cellsUrl: string, cell: GridCell, signal: AbortSignal) => {
+  const kept = addressCell;
+  const fresh = () => fetchCell(cellsUrl, cell, signal, dataFetch.fetch);
+  if (!kept) return fresh();
+  const ours = kept.key === cell.key && kept.signal === signal;
+  // Taken once; one left from an earlier search is dropped.
+  if (ours || kept.signal !== signal) addressCell = null;
+  // A failed read for the bearing gets a second try here, as it did when each fetched its own.
+  return ours ? kept.data.catch(fresh) : fresh();
+};
 
 /**
  * Which way to turn the map so the streets at the address run straight up and across, from the
- * built cell under it. The browser keeps the cell, so the full load doesn't fetch it again.
- * North up without a build, or if the cell can't be read.
+ * built cell under it. The full load reuses the cell (`fetchBuiltCell`) rather than fetch it
+ * again. North up without a build, or if the cell can't be read.
  */
 const streetGridBearing = async (
   address: GeocodedAddress,
@@ -2618,7 +2656,9 @@ const streetGridBearing = async (
   const cell = gridCellOf(address.lngLat);
   if (!index || !CELLS_URL || !(cell.key in index.cells)) return 0;
   try {
-    const { streets } = await fetchCell(CELLS_URL, cell, signal, dataFetch.fetch);
+    const data = fetchCell(CELLS_URL, cell, signal, dataFetch.fetch);
+    addressCell = { key: cell.key, signal, data };
+    const { streets } = await data;
     const paths = streets.flatMap((street) =>
       street.geometry.coordinates.map((line) => line.map((point) => frame.toLocal(point))),
     );
@@ -2638,7 +2678,7 @@ const loadGridCell = async (
   const frame = state.frame;
   if (!frame || !CELLS_URL) return;
   const data = await forCell(cell, 'built cell', signal, () =>
-    fetchCell(CELLS_URL, cell, signal, dataFetch.fetch),
+    fetchBuiltCell(CELLS_URL, cell, signal),
   );
   if (!data || signal.aborted) return;
   state.streets = mergeBy(state.streets, data.streets, streetKey);
@@ -2646,12 +2686,12 @@ const loadGridCell = async (
   state.scene = { ...state.scene, ...buildGround(frame, state.groundData, state.streets) };
   addPermitGroups(frame, data.permitGroups);
   addWorkGroups(frame, data.workGroups);
-  state.serviceLots = mergeBy(state.serviceLots, data.serviceLots, (lot) => lot.bbl);
+  state.serviceLots = mergeBy(state.serviceLots, data.serviceLots, lotKey);
   // A main crossing several cells comes in each of them.
-  state.mains = mergeBy(state.mains, data.mains, (main) => main.id);
+  state.mains = mergeBy(state.mains, data.mains, mainKey);
   state.connectionPermits = new Map([...state.connectionPermits, ...data.connectionPermits]);
   state.assets = mergeAssets(state.assets, data.assets);
-  state.spots = mergeBy(state.spots, data.spots, (spot) => spot.lngLat.join(','));
+  state.spots = mergeBy(state.spots, data.spots, spotKey);
   const [west, south, east, north] = gridCellBounds(cell);
   const [left, bottom] = frame.toLocal([west, south]);
   const [right, top] = frame.toLocal([east, north]);
@@ -2946,6 +2986,7 @@ const loadAddressFromBuild = async (
   markStage('building the street');
   await refresh();
   markStage('street built');
+  firstStreetBuilt();
   trackEvent('street_loaded', {
     city: state.region.id,
     cells: cells.length,

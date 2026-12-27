@@ -18,6 +18,14 @@ import {
   type LocalFrame,
   type Vec2,
 } from './local';
+import { curbIndexOf, curbsInBox } from './curbIndex';
+import {
+  MAX_LANE_FROM_CENTER_M,
+  MIN_PARALLEL,
+  directionOf,
+  laneFinder,
+  type LaneFinder,
+} from './lanesAcross';
 
 /**
  * Some owners lay a utility under both curbs rather than down one lane of the street. Con Ed's
@@ -45,22 +53,12 @@ const CURB_SEARCH_M = 20;
 // runs down a median (Broadway, Park Avenue) and the first curb is the island's, not the
 // street's. Closer hits are the same curb drawn twice.
 const MEDIAN_ROADWAY_M = 2;
-// A lane farther than this from the centerline belongs to some other street.
-const MAX_LANE_FROM_CENTER_M = 12;
-// Runs this nearly parallel to the block share it; a cross street's don't.
-const MIN_PARALLEL = 0.9;
 
 export interface CurbHalfWidths {
   /** Centerline to the curb on the right of travel, in meters. */
   right: number;
   left: number;
 }
-
-const directionOf = (line: Vec2[]): Vec2 => {
-  const [a, b] = [line[0]!, line[line.length - 1]!];
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
-};
 
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -74,16 +72,7 @@ const curbsAround = (line: Vec2[], curbs: Vec2[][]) => {
   const [west, east] = [Math.min(...xs) - CURB_SEARCH_M, Math.max(...xs) + CURB_SEARCH_M];
   const [south, north] = [Math.min(...ys) - CURB_SEARCH_M, Math.max(...ys) + CURB_SEARCH_M];
   // By each curb's own box, since a long straight curb has no points near the block.
-  return curbs.filter((curb) => {
-    const cxs = curb.map((p) => p[0]);
-    const cys = curb.map((p) => p[1]);
-    return (
-      Math.max(...cxs) >= west &&
-      Math.min(...cxs) <= east &&
-      Math.max(...cys) >= south &&
-      Math.min(...cys) <= north
-    );
-  });
+  return curbsInBox(curbIndexOf(curbs), west, east, south, north);
 };
 
 /** Every curb a ray meets within reach, nearest first. */
@@ -108,8 +97,7 @@ const curbHits = (origin: Vec2, direction: Vec2, curbs: Vec2[][]): number[] => {
  * How far each curb sits from a block's centerline, or null when either can't be found or the
  * centerline runs down a median, where the nearest curbs are the island's.
  */
-export const curbHalfWidths = (centerline: Vec2[], curbs: Vec2[][]): CurbHalfWidths | null => {
-  if (centerline.length < 2) return null;
+const measureHalfWidths = (centerline: Vec2[], curbs: Vec2[][]): CurbHalfWidths | null => {
   const nearby = curbsAround(centerline, curbs);
   if (!nearby.length) return null;
   const right: number[] = [];
@@ -139,6 +127,26 @@ export const curbHalfWidths = (centerline: Vec2[], curbs: Vec2[][]): CurbHalfWid
   if (divided >= MIN_READINGS * 2) return null;
   if (right.length < MIN_READINGS || left.length < MIN_READINGS) return null;
   return { right: median(right), left: median(left) };
+};
+
+// A block's line is read again by every run along it and by each placing pass, so its answer is
+// kept per curbs array (fresh from each load, never changed in place) and per exact line.
+const halfWidthsByCurbs = new WeakMap<Vec2[][], Map<string, CurbHalfWidths | null>>();
+
+// String(-0) is "0"; kept apart so a kept answer only ever stands for the very same numbers.
+const coordinateKey = (value: number) => (Object.is(value, -0) ? '-0' : String(value));
+const lineKey = (line: Vec2[]) =>
+  line.map(([x, y]) => `${coordinateKey(x)},${coordinateKey(y)}`).join(' ');
+
+export const curbHalfWidths = (centerline: Vec2[], curbs: Vec2[][]): CurbHalfWidths | null => {
+  if (centerline.length < 2) return null;
+  let known = halfWidthsByCurbs.get(curbs);
+  if (!known) halfWidthsByCurbs.set(curbs, (known = new Map()));
+  const key = lineKey(centerline);
+  if (!known.has(key)) known.set(key, measureHalfWidths(centerline, curbs));
+  const widths = known.get(key);
+  // A copy, so a caller changing its answer can't change the next caller's.
+  return widths ? { ...widths } : null;
 };
 
 /**
@@ -173,27 +181,15 @@ export const curbLaneOffsets = (
   return placed;
 };
 
-/** Where other utilities' lanes sit across this block, as offsets from its centerline. */
-const lanesAcross = (centerline: Vec2[], runs: PipeRun[]): number[] => {
-  const [dx, dy] = directionOf(centerline);
-  return runs.flatMap((run) => {
-    if (run.path.length < 2) return [];
-    const [ex, ey] = directionOf(run.path);
-    if (Math.abs(dx * ex + dy * ey) < MIN_PARALLEL) return [];
-    const offset = sideOffset(centerline, midpoint(run.path));
-    return offset !== null && Math.abs(offset) <= MAX_LANE_FROM_CENTER_M ? [offset] : [];
-  });
-};
-
 const alongCurbsOf = <Run extends PipeRun>(
   run: Run,
   centerline: Vec2[],
   curbs: Vec2[][],
-  others: PipeRun[],
+  others: LaneFinder,
 ): Run[] => {
   const widths = curbHalfWidths(centerline, curbs);
   if (!widths) return [run];
-  const taken = lanesAcross(centerline, others);
+  const taken = others.across(centerline);
   const lane = (offset: number): Run => ({
     ...run,
     path: offsetPolyline(centerline, offset),
@@ -223,7 +219,7 @@ export const placeAlongCurbs = (
   utilities: ReadonlySet<UtilityKind>,
 ): PipeRun[] => {
   if (!utilities.size || !curbs.length) return runs;
-  const others = runs.filter((run) => !utilities.has(run.utility));
+  const others = laneFinder(runs.filter((run) => !utilities.has(run.utility)));
   // `buildPipes` makes one run per line of its group, in order.
   const seen = new Map<string, number>();
   return runs.flatMap((run) => {
@@ -254,6 +250,8 @@ export const placeFromCurbs = (
   if (!positions || !curbs.length) return runs;
   const seen = new Map<string, number>();
   const placed: PipeRun[] = [];
+  // Every run as it stands: the ones placed so far as placed, the rest as given.
+  const lanes = laneFinder(runs);
   for (const [i, run] of runs.entries()) {
     const position = positions[run.utility];
     // `buildPipes` makes one run per line of its group, in order.
@@ -275,14 +273,20 @@ export const placeFromCurbs = (
       continue;
     }
     // Lanes already placed on this block, including ones this pass moved.
-    const taken = lanesAcross(centerline, [...placed, ...runs.slice(i + 1)]);
+    const taken = lanes.across(centerline, i);
     const [at] = curbLaneOffsets(
       widths,
       taken,
       [current > 0 ? 1 : -1],
       (halfWidth) => position.shareOfHalfWidth * halfWidth,
     );
-    placed.push(at === undefined ? run : { ...run, path: offsetPolyline(centerline, at) });
+    if (at === undefined) {
+      placed.push(run);
+      continue;
+    }
+    const moved = { ...run, path: offsetPolyline(centerline, at) };
+    placed.push(moved);
+    lanes.replace(i, moved);
   }
   return placed;
 };
@@ -327,7 +331,9 @@ export const continueAlongCurbs = (
 ): Continuation[] => {
   if (!utilities.size || !curbs.length) return continuations;
   const segments = segmentsOf(frame, streets);
-  const others = [...runs, ...continuations].filter((run) => !utilities.has(run.utility));
+  const others = laneFinder(
+    [...runs, ...continuations].filter((run) => !utilities.has(run.utility)),
+  );
   return continuations.flatMap((run) => {
     if (!utilities.has(run.utility)) return [run];
     const segment = segmentUnder(run, segments, run.street);
