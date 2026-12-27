@@ -1497,7 +1497,9 @@ const indexPermits = (frame: LocalFrame) => {
           state.scene.runs.find((run) => run.ref === `permit-${index}`)?.flow,
           recordsAsOf(),
           state.scene.runs.some((run) => run.ref === `permit-${index}` && run.alongCurb),
-          LANE_RULES[state.region.id],
+          state.scene.runs.some((run) => run.ref === `permit-${index}` && run.outsideRule)
+            ? undefined
+            : LANE_RULES[state.region.id],
         ),
       callout: live
         ? {

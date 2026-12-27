@@ -681,3 +681,26 @@ describe('lines drawn by the San Diego subdivision rule', () => {
     expect(text).toContain('Inferred by rule');
   });
 });
+
+describe('San Diego permit lines outside the joint trench rule', () => {
+  it('keeps the standard offset wording on an older street', () => {
+    const { structured } = whatsUnderAnswer({
+      ...input,
+      serviceLots: [],
+      address: { ...nycAddress, label: '4365 Mount Abernathy Ave, San Diego', bbl: undefined },
+      region: SD,
+      report: report({
+        bbl: null,
+        mains: [
+          main({ utility: 'gas', permittees: ['SDG&E'], outsideRule: true }),
+          main({ utility: 'electric', ref: 'permit-1', permittees: ['SDG&E'] }),
+        ],
+      }),
+    });
+    const [gas, electric] = structured.utilities;
+    expect(gas!.placedBy).toBe(
+      'Excavation permits on this block, drawn at a standard offset in the street',
+    );
+    expect(electric!.placedBy).toContain('SDM-109 and SDM-111');
+  });
+});

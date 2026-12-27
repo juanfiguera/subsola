@@ -8,6 +8,7 @@ import {
   SD_STANDARD_DRAWINGS_URL,
   SD_TYPICAL_RIGHT_OF_WAY_FT,
   sdJointTrenchFt,
+  type LaneRule,
 } from './laneRule';
 import {
   STRAIGHT_WITHIN_M,
@@ -77,6 +78,44 @@ const drawnAlready = (line: Vec2[], runs: PipeRun[]) => {
     return distance <= SAME_STREET_M && fraction > 0 && fraction < 1;
   });
 };
+
+// A permit's block and a street segment are the same block when the block's middle is this close
+// to the segment and they run this nearly parallel; both come from SanGIS's road segments.
+const SAME_BLOCK_M = 8;
+
+/** Whether a centerline (local meters) runs along a street of a newer subdivision. */
+export const onSubdivisionStreet = (frame: LocalFrame, streets: StreetSegment[]) => {
+  const ruled = streets.flatMap((street) =>
+    street.subdivision
+      ? street.geometry.coordinates
+          .map((line) => line.map((p) => frame.toLocal(p)))
+          .filter((line) => line.length > 1)
+      : [],
+  );
+  return (line: Vec2[]): boolean => {
+    if (line.length < 2 || !ruled.length) return false;
+    const middle = midpoint(line);
+    const [dx, dy] = directionOf(line);
+    return ruled.some((segment) => {
+      const [ex, ey] = directionOf(segment);
+      return (
+        Math.abs(dx * ex + dy * ey) >= MIN_PARALLEL &&
+        closestOnPolyline(segment, middle).distance <= SAME_BLOCK_M
+      );
+    });
+  };
+};
+
+/**
+ * A city's lane rule for the records around one place: a rule for new construction only
+ * (`onlySubdivisions`) applies on the newer subdivisions' streets among them and nowhere else.
+ */
+export const scopeLaneRule = (
+  rule: LaneRule | undefined,
+  frame: LocalFrame,
+  streets: StreetSegment[],
+): LaneRule | undefined =>
+  rule?.onlySubdivisions ? { ...rule, appliesTo: onSubdivisionStreet(frame, streets) } : rule;
 
 /**
  * Where the rule draws a utility, as offsets from the street's centerline: on its joint trench

@@ -37,6 +37,14 @@ export interface LaneRule {
   sides?: Partial<Record<UtilityKind, UtilityLaneCalibration['preferredSide']>>;
   /** What the measurements say, for lines placed some other way (e.g. inside both curbs). */
   measured?: Partial<Record<UtilityKind, string>>;
+  /**
+   * The standard is for new construction only, so it places lines only on streets of subdivisions
+   * recorded after their utilities had to go underground (see subdivisionRule.ts); every other
+   * block keeps the generic spacing. `scopeLaneRule` turns this into `appliesTo` for an area.
+   */
+  onlySubdivisions?: true;
+  /** Whether the rule places lines on the block this centerline (local meters) runs along. */
+  appliesTo?: (line: Vec2[]) => boolean;
 }
 
 /**
@@ -132,10 +140,11 @@ const SD_JOINT_TRENCH_M = -sdJointTrenchFt(SD_TYPICAL_RIGHT_OF_WAY_FT) * FOOT_M;
 export const SD_JOINT_TRENCH_STANDARD =
   "The City of San Diego's Standard Drawings SDM-109 and SDM-111 (2021 edition) put gas, electric, street lights, phone and cable TV in one joint trench about 4 ft behind the curb in new construction (7 ft at catch basins), behind each curb. Older streets may differ.";
 
+// Only said of lines on streets of subdivisions recorded since May 5, 1970 (`onlySubdivisions`).
 const SD_DRAWN =
-  'It is drawn there behind one curb of a typical 56 ft street, not from a record of this line.';
+  "This street's lots come from a subdivision recorded after May 5, 1970, so it is drawn there behind one curb of a typical 56 ft street, not from a record of this line.";
 const SD_NUDGED =
-  'It is drawn a few feet from electric so the lines do not hide each other, behind one curb of a typical 56 ft street, not from a record of this line.';
+  "This street's lots come from a subdivision recorded after May 5, 1970, so it is drawn there, a few feet from electric so the lines do not hide each other, behind one curb of a typical 56 ft street, not from a record of this line.";
 
 /**
  * City of San Diego Standard Drawings SDM-109 "Underground Typical Location (New Construction)"
@@ -154,6 +163,7 @@ export const SD_STANDARD: LaneRule = {
     ['gas', SD_JOINT_TRENCH_M],
     ['telecom', SD_JOINT_TRENCH_M],
   ]),
+  onlySubdivisions: true,
   notes: {
     electric: `${SD_JOINT_TRENCH_STANDARD} ${SD_DRAWN}`,
     gas: `${SD_JOINT_TRENCH_STANDARD} ${SD_NUDGED}`,
@@ -253,6 +263,7 @@ export const ruleLateralM = (
 ): number | undefined => {
   const northEast = rule?.northEastM[utility];
   if (northEast === undefined || line.length < 2) return undefined;
+  if (rule?.appliesTo && !rule.appliesTo(line)) return undefined;
   const [a, b] = [line[0]!, line[line.length - 1]!];
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
   const eastWest = Math.abs(dx) >= Math.abs(dy);

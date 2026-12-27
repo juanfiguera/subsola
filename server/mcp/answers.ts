@@ -500,7 +500,7 @@ const placementOf = (main: MainOutFront, region: Region) => {
       ? `Excavation permits, with the lane set from ${main.digSpots} crew location ${main.digSpots === 1 ? 'note' : 'notes'}`
       : main.alongCurb
         ? `Excavation permits on this block. ${ALONG_CURB_NOTE}`
-        : ruleNote(LANE_RULES[region.id], main.utility)
+        : !main.outsideRule && ruleNote(LANE_RULES[region.id], main.utility)
           ? `Excavation permits on this block. ${ruleNote(LANE_RULES[region.id], main.utility)}`
           : 'Excavation permits on this block, drawn at a standard offset in the street',
     confidence: 'block-level' as Confidence,
