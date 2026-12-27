@@ -35,6 +35,19 @@ const MIN_SHARE = 0.5;
 const NEIGHBORS = 5;
 const LOCAL_STREET = '5';
 const DEDICATED = 'D';
+// Rule 15 defines a residential subdivision as "an area of five (5) or more lots"; smaller maps
+// are lot splits or condominium maps, which re-map old blocks downtown (a 2004 one-lot map on the
+// 400 block of Fir St). Counted from the lots SanGIS ties to a street in the city's box.
+const MIN_MAP_LOTS = 5;
+// And at least this many of its lots front the street, so one corner lot doesn't carry it.
+const MIN_STREET_LOTS = 2;
+/**
+ * SanGIS's road base was first loaded on 1980-04-01; a segment added later is a street that
+ * wasn't there then. Old streets whose lots were re-mapped after 1970 (downtown, North Park) were
+ * all in that first load, so only streets added since count: the subdivision built the street.
+ * This leaves out subdivisions of 1970 to 1980, whose streets were in the first load too.
+ */
+export const ROAD_BASE_FIRST_LOAD = Date.UTC(1980, 3, 1);
 
 const mapNumber = (mapnum: string | null | undefined) => {
   const digits = mapnum?.trim();
@@ -86,20 +99,23 @@ export const mapsRecordedFrom = (groups: LotGroup[], from: number): Map<string, 
 };
 
 /**
- * Each dedicated local street whose lots mostly come from subdivision maps recorded after the
- * electric rule, by road segment id, with the map most of them come from and which utilities the
+ * Each street whose lots mostly (and at least two of them) come from subdivision maps of five or
+ * more lots recorded after the electric rule, by road segment id, with the map most of them come from and which utilities the
  * rules required underground when it was recorded.
  */
 export const subdivisionStreets = (groups: LotGroup[]): Map<number, SubdivisionStreet> => {
   const electric = mapsRecordedFrom(groups, ELECTRIC_UNDERGROUND_FROM);
   const all = mapsRecordedFrom(groups, ALL_UNDERGROUND_FROM);
   const recordedOf = new Map<string, number>();
+  const mapLots = new Map<string, number>();
   const bySegment = new Map<number, LotGroup[]>();
   for (const group of groups) {
     if (group.roadsegid == null) continue;
     bySegment.set(group.roadsegid, [...(bySegment.get(group.roadsegid) ?? []), group]);
     const number = mapNumber(group.mapnum);
-    if (number !== null && group.recorded) recordedOf.set(String(number), group.recorded);
+    if (number === null || group.maptype !== SUBDIVISION_MAP) continue;
+    mapLots.set(String(number), (mapLots.get(String(number)) ?? 0) + group.lots);
+    if (group.recorded) recordedOf.set(String(number), group.recorded);
   }
   const streets = new Map<number, SubdivisionStreet>();
   for (const [segment, lots] of bySegment) {
@@ -109,10 +125,11 @@ export const subdivisionStreets = (groups: LotGroup[]): Map<number, SubdivisionS
       const number = mapNumber(group.mapnum);
       if (group.maptype !== SUBDIVISION_MAP || number === null) continue;
       if (!electric.get(String(number))) continue;
+      if ((mapLots.get(String(number)) ?? 0) < MIN_MAP_LOTS) continue;
       lotsOf.set(String(number), (lotsOf.get(String(number)) ?? 0) + group.lots);
     }
     const newer = [...lotsOf.values()].reduce((sum, count) => sum + count, 0);
-    if (!total || newer / total < MIN_SHARE) continue;
+    if (!total || newer < MIN_STREET_LOTS || newer / total < MIN_SHARE) continue;
     const [map] = [...lotsOf.entries()].sort((a, b) => b[1] - a[1])[0]!;
     const recorded = recordedOf.get(map);
     streets.set(segment, {
@@ -126,15 +143,22 @@ export const subdivisionStreets = (groups: LotGroup[]): Map<number, SubdivisionS
 
 /**
  * The rule's facts for one street, or undefined where it doesn't apply: only dedicated public
- * local streets, the kind the city's standard drawings lay out.
+ * local streets, the kind the city's standard drawings lay out, added to the road base after its
+ * first load.
  */
 export const subdivisionOf = (
-  row: Pick<StreetRow, 'roadsegid' | 'rightway' | 'dedstat' | 'segclass'>,
+  row: Pick<StreetRow, 'roadsegid' | 'rightway' | 'dedstat' | 'segclass' | 'addsegdt'>,
   streets: Map<number, SubdivisionStreet>,
 ): SubdivisionStreet | undefined => {
   if (row.roadsegid == null || row.dedstat !== DEDICATED || row.segclass !== LOCAL_STREET)
     return undefined;
+  if (!row.addsegdt || row.addsegdt <= ROAD_BASE_FIRST_LOAD) return undefined;
   const street = streets.get(row.roadsegid);
   if (!street) return undefined;
-  return row.rightway && row.rightway > 0 ? { ...street, rightOfWayFt: row.rightway } : street;
+  const streetAdded = new Date(row.addsegdt).toISOString().slice(0, 10);
+  return {
+    ...street,
+    streetAdded,
+    ...(row.rightway && row.rightway > 0 ? { rightOfWayFt: row.rightway } : {}),
+  };
 };

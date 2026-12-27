@@ -45,13 +45,15 @@ export const sdPermitSchema = z.object({
 });
 
 // The right of way's width in feet (0 or blank when not recorded), whether the city holds it as a
-// dedicated public street (D) or it is private (P) and others, and its class (5 is a local street).
+// dedicated public street (D) or it is private (P) and others, its class (5 is a local street),
+// and when the segment was added to SanGIS's road base (its first load is dated 1980-04-01).
 export const sdStreetSchema = z.object({
   roadsegid: number,
   rd30full: text,
   rightway: number,
   dedstat: text,
   segclass: text,
+  addsegdt: number,
   geometry: esriLine,
 });
 

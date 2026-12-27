@@ -50,6 +50,8 @@ export const subdivisionStreetSchema = z.object({
   map: z.string(),
   recorded: z.string().optional(),
   rightOfWayFt: z.number().positive().optional(),
+  /** When SanGIS added the street segment to its road base, after its 1980 first load. */
+  streetAdded: z.string().optional(),
   utilities: z.array(z.enum(['electric', 'telecom'])),
 });
 
