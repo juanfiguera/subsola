@@ -14,6 +14,7 @@ import { csvRowMatches, csvRows } from './csv';
 import { CITY_DATASETS, DATASETS, type DatasetSpec } from './datasets';
 import { onlyCity } from './city';
 import { keepsLastGood } from './lastGood';
+import { isRetryableArcgisError } from './arcgisRetry';
 import { annotation, planFallback, summary, type Outcome } from './fallback';
 import { sharedService, takeTurn } from './hostTurns';
 import { isPaused } from '../src/sources/catalog';
@@ -108,8 +109,8 @@ const arcgisUrl = (
 const LONG_URL = 1800;
 
 /**
- * An ArcGIS query's answer. A busy server answers 200 with a 5xx error in the body ("Wait timeout
- * for the request exceeded"), which is retried like an HTTP 5xx.
+ * An ArcGIS query's answer. Errors a busy or slow server gives in the body are retried like an
+ * HTTP 5xx; see arcgisRetry.ts for which.
  */
 const fetchArcgis = async (url: string): Promise<Record<string, unknown>> => {
   // Dallas's server turns away a query string past about 2,000 characters, which the columns its
@@ -122,10 +123,10 @@ const fetchArcgis = async (url: string): Promise<Record<string, unknown>> => {
       string,
       unknown
     >;
-    const code = (body.error as { code?: number } | undefined)?.code ?? 0;
     const delay = RETRY_DELAYS_MS[attempt];
-    if (code < 500 || delay === undefined) return body;
-    console.warn(`  retrying in ${delay / 1000}s after ArcGIS error ${code}`);
+    if (!isRetryableArcgisError(body.error) || delay === undefined) return body;
+    const { code, message } = body.error as { code: number; message?: string };
+    console.warn(`  retrying in ${delay / 1000}s after ArcGIS error ${code} (${message ?? ''})`);
     await sleep(delay);
   }
 };
