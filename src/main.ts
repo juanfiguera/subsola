@@ -59,7 +59,15 @@ import { LANE_RULES } from './scene/laneRule';
 import { linkAssets } from './scene/assetLinks';
 import { networkOf } from './scene/assetStyle';
 import { CONTEXT_RADIUS_M, lotReportAt, placeStreetSteps } from './street';
-import { mergeAssets, streetKey } from './sources/merge';
+import {
+  geometryKey,
+  groupKey,
+  lotKey,
+  mainKey,
+  mergeAssets,
+  spotKey,
+  streetKey,
+} from './sources/merge';
 import { CELL_REACH_M, cellAt, cellsAround, mergeBy, type Cell } from './tiles';
 import { builtCellsAround, gridCellBounds, gridCellOf, type GridCell } from './grid';
 import { fetchCell, fetchCellIndex, type CellIndex } from './sources/cells';
@@ -2337,7 +2345,7 @@ const loadStreet = async (
       (r) => [r.length],
     ).then(async (lots) => {
       if (!lots || signal.aborted) return;
-      state.serviceLots = mergeBy(state.serviceLots, lots, (lot) => lot.bbl);
+      state.serviceLots = mergeBy(state.serviceLots, lots, lotKey);
       await refresh();
       const permits = await track(
         ['connectionPermits', 'connectionPermitsHistoric'],
@@ -2415,7 +2423,7 @@ const mergeGround = (existing: GroundData | null, incoming: GroundData): GroundD
   if (!existing) return incoming;
   const merge = <C extends { features: { geometry: unknown }[] }>(a: C, b: C): C => ({
     ...a,
-    features: mergeBy(a.features, b.features, (f) => JSON.stringify(f.geometry)),
+    features: mergeBy(a.features, b.features, geometryKey),
   });
   return {
     curbs: merge(existing.curbs, incoming.curbs),
@@ -2430,7 +2438,7 @@ const nearPlace = (geometry: Geometry) =>
 
 /** New permit blocks join the end of the list, so earlier blocks keep their `permit-N` refs. */
 const addPermitGroups = (frame: LocalFrame, groups: Feature<Geometry, PermitGroupProperties>[]) => {
-  state.permitGroups = mergeBy(state.permitGroups, groups, (group) => group.properties.key);
+  state.permitGroups = mergeBy(state.permitGroups, groups, groupKey);
   state.active = activeWork(state.permitGroups, todayIn(state.region.timeZone));
   placeWorkZones(frame);
 };
@@ -2438,7 +2446,7 @@ const addPermitGroups = (frame: LocalFrame, groups: Feature<Geometry, PermitGrou
 /** New street work blocks join the end of the list, so earlier blocks keep their `work-N` refs. */
 const addWorkGroups = (frame: LocalFrame, groups: Feature<Geometry, WorkGroupProperties>[]) => {
   if (!groups.length) return;
-  state.workGroups = mergeBy(state.workGroups, groups, (group) => group.properties.key);
+  state.workGroups = mergeBy(state.workGroups, groups, groupKey);
   const today = todayIn(state.region.timeZone);
   state.openWork = state.workGroups
     .flatMap((group, groupIndex) => {
@@ -2646,12 +2654,12 @@ const loadGridCell = async (
   state.scene = { ...state.scene, ...buildGround(frame, state.groundData, state.streets) };
   addPermitGroups(frame, data.permitGroups);
   addWorkGroups(frame, data.workGroups);
-  state.serviceLots = mergeBy(state.serviceLots, data.serviceLots, (lot) => lot.bbl);
+  state.serviceLots = mergeBy(state.serviceLots, data.serviceLots, lotKey);
   // A main crossing several cells comes in each of them.
-  state.mains = mergeBy(state.mains, data.mains, (main) => main.id);
+  state.mains = mergeBy(state.mains, data.mains, mainKey);
   state.connectionPermits = new Map([...state.connectionPermits, ...data.connectionPermits]);
   state.assets = mergeAssets(state.assets, data.assets);
-  state.spots = mergeBy(state.spots, data.spots, (spot) => spot.lngLat.join(','));
+  state.spots = mergeBy(state.spots, data.spots, spotKey);
   const [west, south, east, north] = gridCellBounds(cell);
   const [left, bottom] = frame.toLocal([west, south]);
   const [right, top] = frame.toLocal([east, north]);

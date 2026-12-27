@@ -3,7 +3,7 @@ import type { Region } from '../../src/regions';
 import { useDepthStandards } from '../../src/depth';
 import { fetchCell, type CellData, type CellIndex } from '../../src/sources/cells';
 import { isRecycled } from '../../src/sources/mains';
-import { streetKey } from '../../src/sources/merge';
+import { geometryKey, groupKey, mainKey, spotKey, streetKey } from '../../src/sources/merge';
 import { streetsAgree, type StreetSegment } from '../../src/sources/streets';
 import { builtCellsAround } from '../../src/grid';
 import { mergeBy } from '../../src/tiles';
@@ -125,18 +125,12 @@ export const loadPlan = async (
     curbs: [],
   };
   for (const cell of cells) {
-    records.permitGroups = mergeBy(
-      records.permitGroups,
-      cell.permitGroups,
-      (g) => g.properties.key,
-    );
+    records.permitGroups = mergeBy(records.permitGroups, cell.permitGroups, groupKey);
     records.streets = mergeBy(records.streets, cell.streets, streetKey);
-    records.mains = mergeBy(records.mains, cell.mains, (main) => main.id);
-    records.spots = mergeBy(records.spots, cell.spots, (spot) => spot.lngLat.join(','));
-    curbs = mergeBy(curbs, cell.ground.curbs.features, (f) => JSON.stringify(f.geometry));
-    buildings = mergeBy(buildings, cell.ground.buildings.features, (f) =>
-      JSON.stringify(f.geometry),
-    );
+    records.mains = mergeBy(records.mains, cell.mains, mainKey);
+    records.spots = mergeBy(records.spots, cell.spots, spotKey);
+    curbs = mergeBy(curbs, cell.ground.curbs.features, geometryKey);
+    buildings = mergeBy(buildings, cell.ground.buildings.features, geometryKey);
   }
   records.curbs = curbsOf(frame, { type: 'FeatureCollection', features: curbs });
 
