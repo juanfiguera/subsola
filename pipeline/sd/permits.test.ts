@@ -20,6 +20,34 @@ describe('classifySdPermit', () => {
     ).toBe('Cox');
   });
 
+  it('reads the grading and mapping projects’ right of way permits the same way', () => {
+    // Scopes as the city filed them in 2026, under "Grading, ROW, Mapping - Standalone".
+    expect(
+      classifySdPermit(
+        null,
+        null,
+        'CLAIREMONT MESA; Right-of-Way permit for proposed public improvements associated with an existing SDU. Work to include (E) Gas Line Kill service, trenching, paving',
+        'Approval - Construction - Right Of Way Pmt-Const Plan',
+      ),
+    ).toEqual([{ utility: 'gas', owner: 'Other permit holder', assumed: false }]);
+    expect(
+      classifySdPermit(
+        null,
+        null,
+        'CLAIREMONT MESA; Minor Right of Way permit for proposed water service and meter box for existing duplex.',
+        'Approval - Construction - Right Of Way Pmt-Const Plan',
+      ),
+    ).toEqual([{ utility: 'water', owner: 'Other permit holder', assumed: false }]);
+    expect(
+      classifySdPermit(
+        null,
+        null,
+        'GREATER GOLDEN HILL; Right-of-Way permit for proposed public improvements associated with an existing SDU. Work to include replacement of the existing driveway',
+        'Approval - Construction - Right Of Way Pmt-Const Plan',
+      ),
+    ).toEqual([]);
+  });
+
   it("files SDG&E as electric when it doesn't say, and marks it assumed", () => {
     expect(
       classifySdPermit('SDG&E', null, "SDGE - 300000796946 to remove 35' wood pole", null),
@@ -159,6 +187,29 @@ describe('the portal CSV', () => {
         now,
       ),
     ).toBe(false);
+    // Filed under the project's grading and mapping type, the same right of way approval.
+    for (const approval of ['Right Of Way Pmt-Const Plan', 'Right Of Way Pmt'])
+      expect(
+        csvRowMatches(
+          {
+            PROJECT_TYPE: 'Grading, ROW, Mapping - Standalone',
+            APPROVAL_TYPE: `Approval - Construction - ${approval}`,
+          },
+          now,
+        ),
+      ).toBe(true);
+    // Its agreements, maps and grading permits aren't digs in the street.
+    for (const approval of [
+      'Approval - Process - Agreement',
+      'Map - Easement Dedication',
+      'Approval - Construction - Grading Pmt',
+    ])
+      expect(
+        csvRowMatches(
+          { PROJECT_TYPE: 'Grading, ROW, Mapping - Standalone', APPROVAL_TYPE: approval },
+          now,
+        ),
+      ).toBe(false);
     const before = matchOf('sdPermitsOld');
     expect(csvRowMatches({ APPROVAL_TYPE: 'Elec. Utility Undergrnd. Prgm' }, before)).toBe(true);
     expect(csvRowMatches({ APPROVAL_TYPE: 'Right Of Way Permit' }, before)).toBe(true);
