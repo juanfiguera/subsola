@@ -10,10 +10,12 @@ import { createBlockIndex, permitStreet, type DcBlock } from '../dc/blocks';
 import { classifySdPermit } from './permits';
 import { endKey, stormDrainCover, stormDrainMaterial, stormDrainSizeIn } from './drains';
 import { buildSdServices } from './services';
+import { subdivisionOf, subdivisionStreets } from './subdivisions';
 import type {
   sdHydrantSchema,
   sdInletSchema,
   sdLightSchema,
+  sdLotSchema,
   sdManholeSchema,
   sdPermitSchema,
   sdPolygonSchema,
@@ -103,6 +105,11 @@ export const buildSd = async ({ shardDataset, readRows, shards }: DcBuildTools) 
   // The cells the city's own streets reach. SanGIS buildings cover the county, and the city's
   // box takes in Chula Vista, National City and others; their buildings alone don't make a cell.
   const cityCells = new Set<string>();
+  const lots: z.infer<typeof sdLotSchema>[] = [];
+  for await (const row of readRows('sdLots')) lots.push(row as z.infer<typeof sdLotSchema>);
+  const subdivisions = subdivisionStreets(lots);
+  lots.length = 0;
+  let ruled = 0;
   await shardDataset(
     'sdStreets',
     (row: z.infer<typeof sdStreetSchema>) => {
@@ -114,11 +121,14 @@ export const buildSd = async ({ shardDataset, readRows, shards }: DcBuildTools) 
         street: name,
         path: paths.flat() as [number, number][],
       });
+      const subdivision = subdivisionOf(row, subdivisions);
+      if (subdivision) ruled += 1;
       const placements = everyCell(
         {
           full_street_name: name,
           borough: SD_BOROUGH,
           the_geom: { type: 'MultiLineString', coordinates: paths },
+          ...(subdivision ? { subdivision } : {}),
         },
         paths,
       );
@@ -126,6 +136,9 @@ export const buildSd = async ({ shardDataset, readRows, shards }: DcBuildTools) 
       return placements;
     },
     'centerline',
+  );
+  console.log(
+    `sdLots: ${subdivisions.size.toLocaleString()} road segments mostly fronted by lots of subdivisions recorded since May 5, 1970; ${ruled.toLocaleString()} dedicated local streets drawn by the rule`,
   );
 
   await shardDataset(

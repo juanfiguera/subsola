@@ -32,6 +32,8 @@ import type { Continuation, Junction } from '../scene/continuations';
 import { networkOf } from '../scene/assetStyle';
 import { lineCertainty } from '../scene/certainty';
 import { ALONG_CURB_NOTE } from '../scene/curbLanes';
+import { subdivisionRuleNote, subdivisionRuleSources } from '../scene/subdivisionRule';
+import type { SubdivisionStreet } from '../sources/streets';
 import { sourceLink } from './sourceLink';
 import { provenanceBlock, yearSpan } from './provenance';
 import { mapCredit, siteLinks } from './siteLinks';
@@ -1015,9 +1017,27 @@ export const cityCard = (
     <p class="fine">Map from ${sourceLink('OpenFreeMap', 'https://openfreemap.org/')}, built on OpenStreetMap.</p>`;
 };
 
+/** A line the subdivision rule drew: what it rests on, with each document linked. */
+const subdivisionCardBody = (run: Continuation, street: SubdivisionStreet) => {
+  const style = UTILITY_STYLES[run.utility];
+  const name = style.label.toLowerCase();
+  return `
+    ${backButton}
+    <span class="hood" style="--hood:${style.color}">${style.label}</span>
+    <h1 class="card-title">${escapeHtml(prettyAddress(run.street))}</h1>
+    ${confidenceTag('inferred')}
+    <p class="hero-line">No ${name} permit is on record for this block. The rules in force when this street's subdivision was recorded required ${name} lines to go underground, so the line is drawn where the city's standard puts them, lighter because it is inferred rather than recorded.</p>
+    ${depthBlock(run.utility)}
+    <p class="fine">${escapeHtml(subdivisionRuleNote(street, run.utility))}</p>
+    <p class="fine">${subdivisionRuleSources(run.utility)
+      .map((source) => sourceLink(source.name, source.url))
+      .join('<br>')}</p>`;
+};
+
 const continuationCardBody = (run: Continuation, flow?: SewerFlow) => {
   const style = UTILITY_STYLES[run.utility];
   const name = style.label.toLowerCase();
+  if (run.subdivision) return subdivisionCardBody(run, run.subdivision);
   return `
     ${backButton}
     <span class="hood" style="--hood:${style.color}">${style.label}</span>
@@ -1161,7 +1181,9 @@ export const continuationCard = (
 ) =>
   `${continuationCardBody(run, flow)}${provenanceBlock({
     certainty: 'estimated',
-    placed: 'Inferred: carried on from excavation permits on other blocks of this street.',
+    placed: run.subdivision
+      ? `Inferred by rule: the subdivision's recording date (map ${run.subdivision.map}) and the city's standard joint trench. No record places this line.`
+      : 'Inferred: carried on from excavation permits on other blocks of this street.',
     sources,
     recordsAsOf,
   })}`;

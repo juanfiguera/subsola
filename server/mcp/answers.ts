@@ -23,6 +23,7 @@ import { DEPTH_BASIS_LABELS, FEET_TO_METERS, formatFeet } from '../../src/depth'
 import { UTILITY_KINDS, UTILITY_STYLES, type UtilityKind } from '../../src/utilities';
 import { distanceMeters } from '../../src/geo';
 import { ALONG_CURB_NOTE } from '../../src/scene/curbLanes';
+import { subdivisionRuleNote } from '../../src/scene/subdivisionRule';
 import { isOpenOn } from '../../src/work';
 import { sharedViewSearch } from '../../src/share';
 import { ownerName, prettyAddress, titleCase } from '../../src/ui/dom';
@@ -481,6 +482,12 @@ const placementOf = (main: MainOutFront, region: Region) => {
       confidence: source.confidence,
     };
   }
+  if (main.subdivision)
+    return {
+      placement: 'inferred' as const,
+      placedBy: subdivisionRuleNote(main.subdivision, main.utility),
+      confidence: 'inferred' as Confidence,
+    };
   if (main.assumed)
     return {
       placement: 'inferred' as const,
