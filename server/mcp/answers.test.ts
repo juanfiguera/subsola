@@ -132,6 +132,20 @@ describe('whatsUnderAnswer', () => {
     expect(text).toContain('depth not published');
   });
 
+  it('says which private utilities no record places out front, in the text only', () => {
+    const { structured, text } = whatsUnderAnswer({
+      ...input,
+      address: nycAddress,
+      region: NYC,
+      report: report({ mains: [main({ digSpots: 3 })] }),
+    });
+    expect(text).toContain(
+      "- No public record places electric or telecom on this street. Con Edison, National Grid and Verizon don't publish where their lines run, so they may still be there.",
+    );
+    // Clients that cached the 1.6 output schema reject a new structured field.
+    expect(Object.keys(structured)).not.toContain('notOnRecord');
+  });
+
   it('reads the lead status from the lot record even with no line drawn to it', () => {
     const { structured, text } = whatsUnderAnswer({
       ...input,
