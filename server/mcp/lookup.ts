@@ -7,7 +7,15 @@ import type { PermitGroupProperties } from '../../src/sources/permits';
 import type { WorkGroupProperties } from '../../src/sources/work';
 import type { ConnectionPermit } from '../../src/sources/connections';
 import type { AssetFeature } from '../../src/sources/assets';
-import { mergeAssets, streetKey } from '../../src/sources/merge';
+import {
+  geometryKey,
+  groupKey,
+  lotKey,
+  mainKey,
+  mergeAssets,
+  spotKey,
+  streetKey,
+} from '../../src/sources/merge';
 import { builtCellsAround, type GridCell } from '../../src/grid';
 import { mergeBy } from '../../src/tiles';
 import { curbsOf } from '../../src/scene/build';
@@ -116,18 +124,18 @@ const mergeCell = (records: PlaceRecords, cell: CellData): PlaceRecords => ({
   permitGroups: mergeBy<Feature<Geometry, PermitGroupProperties>>(
     records.permitGroups,
     cell.permitGroups,
-    (group) => group.properties.key,
+    groupKey,
   ),
   workGroups: mergeBy<Feature<Geometry, WorkGroupProperties>>(
     records.workGroups,
     cell.workGroups,
-    (group) => group.properties.key,
+    groupKey,
   ),
   streets: mergeBy(records.streets, cell.streets, streetKey),
   // A main crossing several cells comes in each of them.
-  mains: mergeBy(records.mains, cell.mains, (main) => main.id),
-  serviceLots: mergeBy(records.serviceLots, cell.serviceLots, (lot) => lot.bbl),
-  spots: mergeBy(records.spots, cell.spots, (spot) => spot.lngLat.join(',')),
+  mains: mergeBy(records.mains, cell.mains, mainKey),
+  serviceLots: mergeBy(records.serviceLots, cell.serviceLots, lotKey),
+  spots: mergeBy(records.spots, cell.spots, spotKey),
   connectionPermits: new Map([...records.connectionPermits, ...cell.connectionPermits]),
   assets: mergeAssets(records.assets, cell.assets),
 });
@@ -139,10 +147,8 @@ export const mergeCells = (frame: LocalFrame, cells: CellData[]): PlaceRecords =
   let buildings: FeatureCollection['features'] = [];
   for (const cell of cells) {
     records = mergeCell(records, cell);
-    curbs = mergeBy(curbs, cell.ground.curbs.features, (f) => JSON.stringify(f.geometry));
-    buildings = mergeBy(buildings, cell.ground.buildings.features, (f) =>
-      JSON.stringify(f.geometry),
-    );
+    curbs = mergeBy(curbs, cell.ground.curbs.features, geometryKey);
+    buildings = mergeBy(buildings, cell.ground.buildings.features, geometryKey);
   }
   return {
     ...records,

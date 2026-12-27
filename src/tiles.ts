@@ -42,14 +42,30 @@ export const cellsAround = ([x, y]: Vec2, reachM: number): Cell[] => {
     .map(({ cell }) => cell);
 };
 
-/** `existing` plus whichever of `incoming` it doesn't already have, by `keyOf`. */
+/**
+ * The keys of a merged list, kept with the list (and the `keyOf` that made them) so the next
+ * merge needn't rebuild them. Every loaded cell merges into lists that grow with each cell, and
+ * some keys are whole geometries as JSON, so rebuilding them each time cost more and more. Merged
+ * lists are never changed in place; a key set moves to the new list a merge returns.
+ */
+const keysOfList = new WeakMap<object, { keyOf: (item: never) => string; keys: Set<string> }>();
+
+/**
+ * `existing` plus whichever of `incoming` it doesn't already have, by `keyOf`. Pass the same
+ * `keyOf` function each time (not a new arrow per call) to reuse the keys of the last merge.
+ */
 export const mergeBy = <T>(existing: T[], incoming: T[], keyOf: (item: T) => string): T[] => {
-  const seen = new Set(existing.map(keyOf));
+  const kept = keysOfList.get(existing);
+  // Taken off `existing` while it grows, so a merge that throws halfway leaves nothing stale.
+  keysOfList.delete(existing);
+  const seen = kept && kept.keyOf === keyOf ? kept.keys : new Set(existing.map(keyOf));
   const added = incoming.filter((item) => {
     const key = keyOf(item);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
-  return added.length ? [...existing, ...added] : existing;
+  const merged = added.length ? [...existing, ...added] : existing;
+  keysOfList.set(merged, { keyOf, keys: seen });
+  return merged;
 };
