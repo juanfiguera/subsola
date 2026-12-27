@@ -1,110 +1,95 @@
 /**
- * OpenStreetMap's manholes, street lamps and traffic signals for the five boroughs, from
- * Geofabrik's daily New York extract, or BBBike's weekly one when Geofabrik can't be reached. The
- * app never asks OpenStreetMap's volunteer-run Overpass servers, whose usage policy rules out
- * commercial use. Writes data/raw/osm/points.geojsonseq for build-cells. A night neither extract
- * downloads, the last good points are used instead, for up to LAST_GOOD_MAX_DAYS, so outside
- * servers can't stop every city's rebuild.
+ * OpenStreetMap's manholes, street lamps and traffic signals for the five boroughs. Writes
+ * data/raw/osm/points.geojsonseq for build-cells.
  *
- *   pnpm download-osm      needs osmium (brew install osmium-tool, apt install osmium-tool)
+ * Geofabrik's robots.txt lets only pyosmium fetch its extracts and diffs, so the nightly keeps a
+ * small filtered base of New York State's nodes (with the Actions cache's last good copies) and
+ * brings it up to date each night with pyosmium-up-to-date (pipeline/osmReplication.ts). The base
+ * is seeded once by hand from a download in a browser (pnpm osm-seed, docs/osm.md). The app never
+ * asks OpenStreetMap's volunteer-run Overpass servers, whose usage policy rules out commercial use.
+ *
+ * A night the update fails, the base as it stands is used if it is no older than
+ * LAST_GOOD_MAX_DAYS, then the last good points, so an outside server can't stop every city.
+ *
+ *   pnpm download-osm      needs osmium-tool and pyosmium-up-to-date (pipx install osmium)
  */
-import { execFile } from 'node:child_process';
-import { createWriteStream, existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { promisify } from 'node:util';
-import { OSM_FILTERS } from '../src/sources/assets';
-import { dataDir, LAST_GOOD_MAX_DAYS, lastGoodDir, osmPointsPath } from './paths';
+import { privateBucketStore, type Store } from './archive/store';
+import { ageInDays, OSM_BACKUP_KEY, OSM_SEED_KEY, type ReplicationHeader } from './osmReplication';
+import { exportPoints, readReplicationHeader, updateBase } from './osmTools';
+import { dataDir, LAST_GOOD_MAX_DAYS, lastGoodDir, osmBasePath, osmPointsPath } from './paths';
 
-// Geofabrik's daily New York State extract comes first. It moved each US state into its own
-// folder in November 2026, and in the same week refused connections from GitHub's runners, so
-// BBBike's weekly New York City extract (which covers NYC_BBOX) stands in when it can't be reached.
-const EXTRACTS = [
-  {
-    name: 'Geofabrik',
-    url: 'https://download.geofabrik.de/north-america/us/new-york/new-york-latest.osm.pbf',
-  },
-  { name: 'BBBike', url: 'https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf' },
-];
 // The five boroughs with a little margin; the build keeps only points in cells that have city data.
 const NYC_BBOX = '-74.27,40.49,-73.69,40.92';
 
-const run = promisify(execFile);
 const osmDir = join(dataDir, 'raw', 'osm');
-const extractPath = join(osmDir, 'new-york.osm.pbf');
 const lastGood = lastGoodDir('osm');
 const lastGoodPoints = join(lastGood, 'points.geojsonseq');
 const lastGoodSavedAt = join(lastGood, 'saved-at');
 
-/** A copy at least as new as the one published isn't fetched again. */
-const downloadExtract = async ({ name, url }: (typeof EXTRACTS)[number]) => {
-  const head = await fetch(url, { method: 'HEAD' });
-  if (!head.ok) throw new Error(`${name} HEAD returned ${head.status}`);
-  const published = new Date(head.headers.get('last-modified') ?? 0);
-  if (existsSync(extractPath) && (await stat(extractPath)).mtime >= published) {
-    console.log(`Extract from ${published.toISOString()} already here`);
-    return;
+type BaseSource = 'seed' | 'cache' | 'backup';
+
+/** Writes a base from R2 beside the cached one and swaps it in only once its header checks out. */
+const takeFromStore = async (store: Store, key: string): Promise<boolean> => {
+  const bytes = await store.read(key);
+  if (!bytes) return false;
+  const incoming = `${osmBasePath}.incoming.osm.pbf`;
+  await writeFile(incoming, bytes);
+  try {
+    const header = await readReplicationHeader(incoming);
+    console.log(`Base from R2 ${key}, sequence ${header.sequence} of ${header.baseUrl}`);
+  } catch (error) {
+    await rm(incoming, { force: true });
+    throw error;
   }
-  const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`${name} returned ${res.status}`);
-  const expected = Number(res.headers.get('content-length'));
-  const partPath = `${extractPath}.part`;
-  await pipeline(Readable.fromWeb(res.body as NodeReadableStream), createWriteStream(partPath));
-  const { size } = await stat(partPath);
-  if (expected && size !== expected)
-    throw new Error(`Extract cut off at ${size} of ${expected} bytes`);
-  await rename(partPath, extractPath);
+  await rename(incoming, osmBasePath);
+  return true;
+};
+
+/**
+ * A seed the owner uploaded wins, since it's there to replace a base too old to update; then the
+ * cached base; then last good night's backup in R2, for when the Actions cache was evicted.
+ */
+const loadBase = async (store: Store | null): Promise<BaseSource> => {
+  if (store && (await takeFromStore(store, OSM_SEED_KEY))) return 'seed';
+  if (existsSync(osmBasePath)) return 'cache';
+  if (store && (await takeFromStore(store, OSM_BACKUP_KEY))) return 'backup';
+  throw new Error(`No OpenStreetMap base at ${osmBasePath}; seed one with pnpm osm-seed`);
+};
+
+const cutPoints = async (header: ReplicationHeader) => {
+  await exportPoints(osmBasePath, NYC_BBOX, join(osmDir, 'nyc.osm.pbf'), osmPointsPath);
+  const points = (await readFile(osmPointsPath, 'utf8')).split('\n').filter(Boolean).length;
   console.log(
-    `Downloaded ${(size / 1e6).toFixed(0)} MB from ${name}, published ${published.toISOString()}`,
+    `${points.toLocaleString()} points as of ${header.timestamp.toISOString()} in ${osmPointsPath}`,
   );
 };
 
-/** The first extract that downloads; throws the last error when none does. */
-const downloadAnyExtract = async () => {
-  let lastError: unknown;
-  for (const extract of EXTRACTS) {
-    try {
-      await downloadExtract(extract);
-      return;
-    } catch (error) {
-      console.warn(`${extract.name} failed: ${(error as Error).message}`);
-      lastError = error;
-    }
+/** Cuts points from the base as it stands after a failed update; says whether it was recent enough. */
+const useBaseAsIs = async () => {
+  if (!existsSync(osmBasePath)) return false;
+  let header: ReplicationHeader;
+  try {
+    header = await readReplicationHeader(osmBasePath);
+  } catch (error) {
+    console.error(`The cached base is unreadable too: ${(error as Error).message}`);
+    return false;
   }
-  throw lastError;
-};
-
-const cutPoints = async () => {
-  await downloadAnyExtract();
-  const filtered = join(osmDir, 'filtered.osm.pbf');
-  const clipped = join(osmDir, 'nyc.osm.pbf');
-  // Tags first: it shrinks the extract to a few hundred thousand nodes, so the clip is quick.
-  await run('osmium', ['tags-filter', extractPath, ...OSM_FILTERS, '-o', filtered, '--overwrite']);
-  await run('osmium', ['extract', '-b', NYC_BBOX, filtered, '-o', clipped, '--overwrite']);
-  await run('osmium', [
-    'export',
-    clipped,
-    '-f',
-    'geojsonseq',
-    '--add-unique-id=type_id',
-    '--format-option=print_record_separator=false',
-    '-o',
-    osmPointsPath,
-    '--overwrite',
-  ]);
-  const points = (await readFile(osmPointsPath, 'utf8')).split('\n').filter(Boolean).length;
-  console.log(`${points.toLocaleString()} points in ${osmPointsPath}`);
+  if (!(ageInDays(header.timestamp) <= LAST_GOOD_MAX_DAYS)) return false;
+  await cutPoints(header);
+  console.log(
+    `::warning::OpenStreetMap points: update failed, using the base from ${header.timestamp.toISOString().slice(0, 10)}`,
+  );
+  return true;
 };
 
 /** Puts back the last good points after a failed night; says whether there were any recent enough. */
 const restoreLastGood = async () => {
   if (!existsSync(lastGoodPoints) || !existsSync(lastGoodSavedAt)) return false;
   const savedAt = (await readFile(lastGoodSavedAt, 'utf8')).trim();
-  const days = (Date.now() - Date.parse(savedAt)) / 86_400_000;
-  if (!(days <= LAST_GOOD_MAX_DAYS)) return false;
+  if (!(ageInDays(new Date(savedAt)) <= LAST_GOOD_MAX_DAYS)) return false;
   await copyFile(lastGoodPoints, osmPointsPath);
   console.log(
     `::warning::OpenStreetMap points: using the last good copy, from ${savedAt.slice(0, 10)}`,
@@ -112,19 +97,34 @@ const restoreLastGood = async () => {
   return true;
 };
 
+/** Keeps tonight's base in R2 too, so an evicted Actions cache doesn't mean seeding by hand again. */
+const backUp = async (store: Store, source: BaseSource) => {
+  try {
+    await store.write(OSM_BACKUP_KEY, await readFile(osmBasePath), 'application/octet-stream');
+    if (source === 'seed') await store.remove(OSM_SEED_KEY);
+  } catch (error) {
+    // The points are already good; a missed backup only matters if the cache is lost too.
+    console.log(`::warning::OpenStreetMap base not backed up to R2: ${(error as Error).message}`);
+  }
+};
+
 const main = async () => {
   await mkdir(osmDir, { recursive: true });
+  await mkdir(lastGood, { recursive: true });
+  const store = privateBucketStore(process.env, 'the OpenStreetMap base has no copy in R2');
+  let source: BaseSource;
   try {
-    await cutPoints();
+    source = await loadBase(store);
+    await cutPoints(await updateBase(osmBasePath));
   } catch (error) {
     console.error(error);
-    // With no copy recent enough the night fails, so a source that moved is noticed within a month.
-    if (!(await restoreLastGood())) throw error;
-    return;
+    // With nothing recent enough the night fails, so a feed that stopped is noticed within a month.
+    if ((await useBaseAsIs()) || (await restoreLastGood())) return;
+    throw error;
   }
-  await mkdir(lastGood, { recursive: true });
   await copyFile(osmPointsPath, lastGoodPoints);
   await writeFile(lastGoodSavedAt, new Date().toISOString());
+  if (store) await backUp(store, source);
 };
 
 await main();

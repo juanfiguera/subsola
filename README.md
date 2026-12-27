@@ -324,8 +324,9 @@ already say the data is public-records evidence, not a survey, and to call 811.
 **OpenStreetMap share-alike.** The `osm` layer in each cell file, and city signals de-duplicated
 against OSM, are an ODbL derivative database: they must stay under ODbL and free to download,
 with the attribution and a license link inside the data, whatever a paid tier charges for.
-OpenStreetMap points come only from Geofabrik's daily extract in the nightly build; the app
-never queries the volunteer-run Overpass servers, whose usage policy rules out commercial use.
+OpenStreetMap points come only from Geofabrik's New York extract, kept current in the nightly
+build with pyosmium-up-to-date as Geofabrik's robots.txt asks ([docs/osm.md](docs/osm.md)); the
+app never queries the volunteer-run Overpass servers, whose usage policy rules out commercial use.
 
 **Paused for their terms** (2026-11-15): Con Edison structures, DC Water mains and lead service
 lines, Denver Water's and San Diego's lead service line inventories, and San Diego's street lights
@@ -372,7 +373,8 @@ city and utility open data
 
 - **The full build:** `pnpm download` fetches every city's records (it resumes if stopped),
   `pnpm download-osm` adds OpenStreetMap's manholes, lamps and signals for New York (needs
-  `osmium-tool`), `pnpm build-cells` writes about 80,000 cells, `pnpm build-addresses` writes the
+  `osmium-tool`, `pipx install osmium` and a base seeded once by hand, see
+  [docs/osm.md](docs/osm.md)), `pnpm build-cells` writes about 80,000 cells, `pnpm build-addresses` writes the
   search box's address index ([docs/addresses.md](docs/addresses.md)), and `pnpm insights` writes
   the figures behind [subsola.com/insights](https://subsola.com/insights).
 - **Visual tests:** `pnpm test:visual` replays recorded network traffic and compares screenshots
