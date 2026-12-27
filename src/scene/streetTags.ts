@@ -1,5 +1,6 @@
 import type { StreetLabel } from './build';
 import { closestOnPolyline, pointAlong, polylineLength, type Vec2 } from './local';
+import { byNearestTag, byPath } from './labelOrder';
 
 // Street tags show for streets this close to the view center.
 const STREET_TAG_RADIUS_M = 200;
@@ -36,7 +37,13 @@ export const streetTagsNear = (
       .map((path) => ({ path, ...closestOnPolyline(path, center) }))
       .filter(({ distance }) => distance <= STREET_TAG_RADIUS_M);
     if (near.length === 0) continue;
-    const closest = near.reduce((best, item) => (item.distance < best.distance ? item : best));
+    // On a tie (the center on a corner both pieces end at), the same piece whatever their order.
+    const closest = near.reduce((best, item) =>
+      item.distance < best.distance ||
+      (item.distance === best.distance && byPath(item.path, best.path) < 0)
+        ? item
+        : best,
+    );
     const length = polylineLength(closest.path) || 1;
     const spots = NEAREST_SPOTS_PX.map(
       (shift) => closest.fraction + (shift * metersPerPixel) / length,
@@ -52,6 +59,5 @@ export const streetTagsNear = (
       });
     }
   }
-  const byDistance = (a: StreetTag, b: StreetTag) => a.distance - b.distance;
-  return [...nearest.sort(byDistance), ...blocks.sort(byDistance)];
+  return [...nearest.sort(byNearestTag), ...blocks.sort(byNearestTag)];
 };

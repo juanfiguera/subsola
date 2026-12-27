@@ -34,6 +34,7 @@ import type {
 import { piecesOf } from './build';
 import { gridBearing } from './orientation';
 import { streetTagsNear } from './streetTags';
+import { byNearestRun } from './labelOrder';
 import { summarizeFrames, type FrameSummary } from './frameSample';
 import {
   BLOCK_HALF_MAX_M,
@@ -929,7 +930,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         })
         .filter(({ at }) => distance2(at, center) <= LABEL_RADIUS_M)
         // Repeats are thinned on screen at placement, where it's known which ones fit.
-        .sort((a, b) => distance2(a.at, center) - distance2(b.at, center))
+        .sort(byNearestRun(center))
         .map(({ r, at }) => {
           const length = polylineLength(r.path) || 1;
           const from = nearestFraction(r.path, at);

@@ -1,7 +1,8 @@
 /**
- * Sends data/cells to the Cloudflare R2 bucket the app reads from. Only cells whose bytes changed
- * since the last upload are sent, index.json goes last so the app never sees an index pointing at
- * cells that aren't there yet, and cells the build no longer makes are removed after that.
+ * Sends data/cells, with the cells' detail files under detail/, to the Cloudflare R2 bucket the app
+ * reads from. Only cells whose bytes changed since the last upload are sent, index.json goes last
+ * so the app never sees an index pointing at cells that aren't there yet, and cells the build no
+ * longer makes are removed after that.
  * data/insights.json, when `pnpm insights` made one, goes up after the index as insights.json at
  * the bucket root for subsola.com/insights; a night without one leaves the last copy up.
  * The type-ahead index in data/addresses goes up under addresses/ beside the cells, its manifest
@@ -92,10 +93,14 @@ const main = async () => {
   const cellDir = join(dataDir, 'cells');
   const local = new Map<string, string>();
   const bytesOf = new Map<string, Buffer>();
-  for (const name of await readdir(cellDir)) {
-    const bytes = await readFile(join(cellDir, name));
-    local.set(name, md5(bytes));
-    bytesOf.set(name, bytes);
+  // Cells at the top, their detail files under detail/ (src/sources/cellDetail.ts).
+  for (const entry of await readdir(cellDir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    const bytes = await readFile(path);
+    const key = relative(cellDir, path);
+    local.set(key, md5(bytes));
+    bytesOf.set(key, bytes);
   }
   if (!local.has(INDEX_KEY)) throw new Error(`No ${INDEX_KEY} in ${cellDir}; run pnpm build-cells`);
   const addressDir = join(dataDir, 'addresses');
@@ -135,6 +140,11 @@ const main = async () => {
   console.log(
     `${local.size.toLocaleString()} local files, ${remote.size.toLocaleString()} in ${env.R2_BUCKET}: ` +
       `${cells.length.toLocaleString()} cells to send (${megabytes.toFixed(0)} MB), ${remove.length} to remove`,
+  );
+  const detailKey = (key: string) => key.startsWith('detail/');
+  console.log(
+    `  of which detail files: ${changed.filter(detailKey).length.toLocaleString()} to send, ` +
+      `${remove.filter(detailKey).length.toLocaleString()} to remove`,
   );
   const addressKey = (key: string) => key.startsWith('addresses/');
   console.log(

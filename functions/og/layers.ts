@@ -71,9 +71,7 @@ const picture = async ({ request, env, waitUntil }: Context) => {
         address,
         region,
         { cellsUrl, cellIndex: indexCacheFor(cellsUrl) },
-        {
-          reachM: CONTEXT_RADIUS_M,
-        },
+        { reachM: CONTEXT_RADIUS_M, detail: false },
       ),
       loadFonts(env, url.origin),
       startRenderer(),
