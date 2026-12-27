@@ -17,6 +17,8 @@ export interface UtilitySummary {
   /** Permit count per calendar year, for the history charts. */
   byYear: Map<number, number>;
   records: PermitRecord[];
+  /** Some of `records` still wait on their purposes (cellDetail.ts), so their list waits too. */
+  detailPending?: true;
 }
 
 const ASSET_UTILITY: Partial<Record<AssetKind, UtilityKind>> = {
@@ -44,8 +46,8 @@ export const summarize = (
   assets: AssetFeature[],
 ): UtilitySummary[] =>
   UTILITY_KINDS.map((utility) => {
-    const records = permitGroups
-      .filter((group) => group.properties.utility === utility)
+    const groups = permitGroups.filter((group) => group.properties.utility === utility);
+    const records = groups
       .flatMap((group) => group.properties.permits)
       .filter((record) => !record.noOpening)
       .sort(byPermitDayDesc);
@@ -67,6 +69,7 @@ export const summarize = (
       records,
       surveyedAssets: assets.filter((asset) => ASSET_UTILITY[asset.properties.kind] === utility)
         .length,
+      ...(groups.some((group) => group.properties.detailIn) && { detailPending: true as const }),
     };
   }).filter((summary) => summary.permitCount > 0 || summary.surveyedAssets > 0);
 
