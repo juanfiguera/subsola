@@ -3,6 +3,12 @@ import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import type { Region, RegionId } from '../../src/regions';
 import type { GeocodedAddress } from '../../src/sources/geocode';
 import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from '../../src/sources/cells';
+import {
+  fetchCellDetail,
+  pendingDetail,
+  withDetail,
+  withoutDetail,
+} from '../../src/sources/cellDetail';
 import type { PermitGroupProperties } from '../../src/sources/permits';
 import type { WorkGroupProperties } from '../../src/sources/work';
 import type { ConnectionPermit } from '../../src/sources/connections';
@@ -220,17 +226,57 @@ export const permitsOnly =
     spots: [],
   });
 
-const loadCells = async (deps: LookupDeps, cells: GridCell[], filter: CellFilter) => {
+/**
+ * A cell as `filter` keeps it, with the purposes and statuses of the blocks it kept read from the
+ * cell's detail file (cellDetail.ts) when `detail` asks for them. A detail file that fails is
+ * logged and the permits go without; the cell still counts as loaded.
+ */
+const loadCell = async (
+  deps: LookupDeps,
+  cell: GridCell,
+  filter: CellFilter,
+  detail: boolean,
+): Promise<CellData> => {
+  const kept = filter(
+    await fetchCell(deps.cellsUrl, cell, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)),
+  );
+  const [ref] = detail ? pendingDetail([...kept.permitGroups, ...kept.workGroups]) : [];
+  if (!ref) return kept;
+  try {
+    const read = await fetchCellDetail(
+      deps.cellsUrl,
+      ref,
+      AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    );
+    return {
+      ...kept,
+      permitGroups: withDetail(kept.permitGroups, read, 'permitGroups'),
+      workGroups: withDetail(kept.workGroups, read, 'workGroups'),
+    };
+  } catch (error) {
+    console.error(`[subsola mcp] detail for cell ${cell.key} failed`, String(error));
+    return {
+      ...kept,
+      permitGroups: withoutDetail(kept.permitGroups, ref),
+      workGroups: withoutDetail(kept.workGroups, ref),
+    };
+  }
+};
+
+const loadCells = async (
+  deps: LookupDeps,
+  cells: GridCell[],
+  filter: CellFilter,
+  detail: boolean,
+) => {
   const loaded: CellData[] = [];
   let failed = 0;
   for (let start = 0; start < cells.length; start += CELLS_AT_ONCE) {
     const batch = await Promise.allSettled(
-      cells
-        .slice(start, start + CELLS_AT_ONCE)
-        .map((cell) => fetchCell(deps.cellsUrl, cell, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS))),
+      cells.slice(start, start + CELLS_AT_ONCE).map((cell) => loadCell(deps, cell, filter, detail)),
     );
     for (const result of batch) {
-      if (result.status === 'fulfilled') loaded.push(filter(result.value));
+      if (result.status === 'fulfilled') loaded.push(result.value);
       else failed += 1;
     }
   }
@@ -283,7 +329,14 @@ export const placeAt = async (
     reachM,
     filter = forStreetAt,
     differs = false,
-  }: { reachM: number; filter?: (origin: Position) => CellFilter; differs?: boolean },
+    detail = true,
+  }: {
+    reachM: number;
+    filter?: (origin: Position) => CellFilter;
+    differs?: boolean;
+    /** Whether to read the permits' purposes and statuses; a picture of the lines needs neither. */
+    detail?: boolean;
+  },
 ): Promise<Lookup> => {
   let index: CellIndex;
   try {
@@ -296,7 +349,7 @@ export const placeAt = async (
   const wanted = builtCellsAround(frame, [0, 0], reachM, index.cells);
   if (!wanted.length) return { ok: false, reason: 'no-records', region: region.id };
 
-  const { loaded, failed } = await loadCells(deps, wanted, filter(address.lngLat));
+  const { loaded, failed } = await loadCells(deps, wanted, filter(address.lngLat), detail);
   // The count only: a cell's name says roughly where the address is.
   if (failed) console.error(`[subsola mcp] ${failed} of ${wanted.length} cells failed to load`);
   if (!loaded.length) return { ok: false, reason: 'data-unavailable', region: region.id };
