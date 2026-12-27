@@ -418,6 +418,9 @@ const houseSewer = (report: LotReport, region: Region): WhatsUnder['houseSewer']
           };
     }
     case 'sf': {
+      // Held back, so an empty record says nothing about the lot (PAUSED_SOURCES).
+      const paused = pausedNote('sfSideSewers');
+      if (paused) return { status: 'Not shown', detail: paused };
       const side = report.sideSewer;
       if (!side)
         return {

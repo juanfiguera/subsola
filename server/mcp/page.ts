@@ -1,5 +1,5 @@
 import { REGIONS, cityNames, type Region } from '../../src/regions';
-import { isPaused, SOURCES, type SourceKey } from '../../src/sources/catalog';
+import { isPaused, pausedLabel, SOURCES, type SourceKey } from '../../src/sources/catalog';
 import { KEEP_SECONDS, LIMITS } from './limit';
 import { CALL_KEEP_SECONDS } from './callLog';
 import { UPSTREAM_TIMEOUT_MS } from './lookup';
@@ -301,13 +301,13 @@ const coverageRow = (region: Region) => {
   const pipes = shown.length
     ? `<ul class="pipes">${shown.map((pipe) => `<li><span class="dot dot-${pipe.utility}" aria-hidden="true"></span>${escapeHtml(pipe.label)}</li>`).join('')}</ul>`
     : coverage.pipes.length
-      ? '<span class="no">Paused, asking for permission</span>'
+      ? `<span class="no">${escapeHtml(pausedLabel(coverage.pipes[0]!.source))}</span>`
       : '<span class="no">None published</span>';
   const lead =
     typeof coverage.serviceLines !== 'string'
       ? `<span class="no">${escapeHtml(coverage.serviceLines.none)}</span>`
       : isPaused(coverage.serviceLines)
-        ? '<span class="no">Paused, asking for permission</span>'
+        ? `<span class="no">${escapeHtml(pausedLabel(coverage.serviceLines))}</span>`
         : `<span class="yes">${ICONS.check}By address</span>`;
   return `<tr><th scope="row">${escapeHtml(region.name)}</th><td data-label="Permits">${permitsSince(region.id) ?? 'On record'}</td><td data-label="Pipe maps">${pipes}</td><td data-label="Lead lines">${lead}</td><td data-label="Before digging">${markout}</td></tr>`;
 };
