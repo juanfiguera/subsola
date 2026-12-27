@@ -189,6 +189,18 @@ describe('whatsUnderAnswer', () => {
     expect(structured.lot).toBeNull();
   });
 
+  it("says San Francisco's paused side sewers are held back, not missing", () => {
+    const { structured } = whatsUnderAnswer({
+      ...input,
+      address: { ...nycAddress, label: '1420 Market St, San Francisco, CA', bbl: undefined },
+      region: SF,
+      report: report({ bbl: null }),
+    });
+    expect(structured.houseSewer.status).toBe('Not shown');
+    expect(structured.houseSewer.detail).toContain('now asks for a sign-in');
+    expect(structured.houseSewer.detail).not.toContain('no entry');
+  });
+
   it("reads SPU's two pieces of a Seattle service and its side sewer map", () => {
     const seaLot: ServiceLot = {
       ...lot,

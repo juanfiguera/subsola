@@ -53,7 +53,7 @@ straight to one of these:
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | New York       | [33 Union Square West](https://subsola.com/?q=33%20Union%20Square%20West%2C%20New%20York%2C%20NY)                      | Steam, gas, lead lines and decades of permits       |
 | Washington, DC | [800 F St NW](https://subsola.com/?q=800%20F%20St%20NW%2C%20Washington%2C%20DC)                                        | Permits from every utility downtown                 |
-| San Francisco  | [1 Dr Carlton B Goodlett Pl](https://subsola.com/?q=1%20Dr%20Carlton%20B%20Goodlett%20Pl%2C%20San%20Francisco%2C%20CA) | The city's own sewer map, with measured depths      |
+| San Francisco  | [1 Dr Carlton B Goodlett Pl](https://subsola.com/?q=1%20Dr%20Carlton%20B%20Goodlett%20Pl%2C%20San%20Francisco%2C%20CA) | Permits, hydrants and street lights                 |
 | Los Angeles    | [200 N Spring St](https://subsola.com/?q=200%20N%20Spring%20St%2C%20Los%20Angeles%2C%20CA)                             | Sewers and storm drains from LA Sanitation          |
 | San Diego      | [100 W Broadway](https://subsola.com/?q=100%20W%20Broadway%2C%20San%20Diego%2C%20CA)                                   | Sewer and water mains from SanGIS                   |
 | Seattle        | [1420 5th Ave](https://subsola.com/?q=1420%205th%20Ave%2C%20Seattle%2C%20WA)                                           | Water, sewer and electric from the owners' own maps |
@@ -206,7 +206,7 @@ How much to trust each line:
 - **It's not a utility locate.** Call 811 before you dig. Most of these cities require two
   working days' notice; DC requires four. Each city's one-call center is linked on its map and in
   every answer.
-- **Positions are approximate unless an owner publishes them.** San Francisco's and Los Angeles's
+- **Positions are approximate unless an owner publishes them.** Los Angeles's
   sewers, Seattle's water, sewer and electric, San Diego's sewer and water, and Denver's and
   San Jose's sewers, and Miami's storm drains, follow the owners' maps. Everywhere else, a line means permits show that utility on that block,
   and it's drawn at a standard spot in the street.
@@ -336,6 +336,13 @@ built before the pause are filtered as they load (map, lot reports, MCP, share i
 reports and answers say the record is paused and link to the publisher's own map. Permission has
 been asked of each publisher; removing an entry brings the source back with the next build. San
 Diego's permits moved to the city's open data portal (PDDL) instead of being paused.
+
+**Paused after a new sign-in** (2026-12-26): San Francisco Public Works' sewer mains, side sewers
+and sewer structures. Their map service has answered "Token Required" since early December 2026.
+That reads as the owner's choice rather than an outage, so they're paused (`reason: 'restricted'`)
+while DataSF is asked whether the service is meant to be public, and SF pages point to Public
+Works' records request page. The nightly flags a source that starts asking for a sign-in from
+its first night, so a person makes this call before the 30 days of last good copies run out.
 
 </details>
 

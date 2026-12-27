@@ -1,6 +1,6 @@
 import { BASEMAP_CREDIT, CITY_CREDITS, linkCredit, NOT_ENDORSED, OSM_CREDIT } from '../attribution';
 import { REGIONS } from '../regions';
-import { PAUSED_SOURCES, SOURCES, type SourceKey } from '../sources/catalog';
+import { PAUSED_SOURCES, pausedLookupText, SOURCES, type SourceKey } from '../sources/catalog';
 import { CONTACT_LINK, SITE_NAME } from '../site';
 import { escapeHtml } from '../ui/dom';
 import { page } from './shell';
@@ -15,7 +15,7 @@ const pausedItems = () =>
   (Object.keys(PAUSED_SOURCES) as SourceKey[])
     .map((key) => {
       const paused = PAUSED_SOURCES[key]!;
-      return `<li>${escapeHtml(SOURCES[key].name)}, ${escapeHtml(SOURCES[key].publisher)}: <a href="${escapeHtml(paused.lookup)}">look it up on ${escapeHtml(paused.owner)}'s own site</a></li>`;
+      return `<li>${escapeHtml(SOURCES[key].name)}, ${escapeHtml(SOURCES[key].publisher)}: <a href="${escapeHtml(paused.lookup)}">${escapeHtml(pausedLookupText(paused))}</a></li>`;
     })
     .join('');
 
