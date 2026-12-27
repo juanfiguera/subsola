@@ -101,20 +101,55 @@ describe('subdivisionOf', () => {
   const streets = new Map([
     [50329, { map: '10807', recorded: '1983-12-23', utilities: ['electric' as const] }],
   ]);
+  // Carmel Pointe's segment was added to SanGIS's road base on 1985-06-01.
+  const carmelPointe = {
+    roadsegid: 50329,
+    rightway: 46,
+    dedstat: 'D',
+    segclass: '5',
+    addsegdt: day('1985-06-01'),
+  };
 
   it('applies only to dedicated local streets, with their right of way where recorded', () => {
-    expect(
-      subdivisionOf({ roadsegid: 50329, rightway: 46, dedstat: 'D', segclass: '5' }, streets),
-    ).toEqual({ map: '10807', recorded: '1983-12-23', utilities: ['electric'], rightOfWayFt: 46 });
-    expect(
-      subdivisionOf({ roadsegid: 50329, rightway: 0, dedstat: 'D', segclass: '5' }, streets),
-    ).toEqual({ map: '10807', recorded: '1983-12-23', utilities: ['electric'] });
+    expect(subdivisionOf(carmelPointe, streets)).toEqual({
+      map: '10807',
+      recorded: '1983-12-23',
+      utilities: ['electric'],
+      rightOfWayFt: 46,
+      streetAdded: '1985-06-01',
+    });
+    expect(subdivisionOf({ ...carmelPointe, rightway: 0 }, streets)).toEqual({
+      map: '10807',
+      recorded: '1983-12-23',
+      utilities: ['electric'],
+      streetAdded: '1985-06-01',
+    });
     // Private streets and collectors aren't laid out by the city's local street standard.
+    expect(subdivisionOf({ ...carmelPointe, dedstat: 'P' }, streets)).toBeUndefined();
+    expect(subdivisionOf({ ...carmelPointe, segclass: '4' }, streets)).toBeUndefined();
+  });
+
+  it('leaves out a street already in the road base’s 1980 first load, or with no date', () => {
     expect(
-      subdivisionOf({ roadsegid: 50329, rightway: 46, dedstat: 'P', segclass: '5' }, streets),
+      subdivisionOf({ ...carmelPointe, addsegdt: day('1980-04-01') }, streets),
     ).toBeUndefined();
-    expect(
-      subdivisionOf({ roadsegid: 50329, rightway: 46, dedstat: 'D', segclass: '4' }, streets),
-    ).toBeUndefined();
+    expect(subdivisionOf({ ...carmelPointe, addsegdt: null }, streets)).toBeUndefined();
+  });
+});
+
+describe('re-mapped old blocks', () => {
+  it('leaves out condominium and lot split maps of fewer than five lots', () => {
+    // A 2004 one-lot map on the 400 block of Fir St, downtown.
+    expect(subdivisionStreets([lots(29318, '14848', '2004-06-01', 1)]).has(29318)).toBe(false);
+    expect(subdivisionStreets([lots(5, '14000', '2001-01-01', 4)]).has(5)).toBe(false);
+  });
+
+  it('needs at least two of the map’s lots on the street', () => {
+    const streets = subdivisionStreets([
+      lots(1, '13130', '1994-05-01', 7),
+      lots(2, '13130', '1994-05-01', 1),
+    ]);
+    expect(streets.has(1)).toBe(true);
+    expect(streets.has(2)).toBe(false);
   });
 });

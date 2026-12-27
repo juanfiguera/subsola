@@ -188,3 +188,12 @@ describe('San Diego joint trench placement, by block', () => {
     expect(scopeLaneRule(SEA_PLAN_030, frame, [])).toBe(SEA_PLAN_030);
   });
 });
+
+describe('subdivisionRuleNote, street built by the subdivision', () => {
+  it('says when SanGIS added the street, after its 1980 first load', () => {
+    const note = subdivisionRuleNote({ ...carmelPointe, streetAdded: '1985-06-01' }, 'electric');
+    expect(note).toContain(
+      'SanGIS added the street to its road map in 1985, after its 1980 first load, so the subdivision built it.',
+    );
+  });
+});

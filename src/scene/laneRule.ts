@@ -140,11 +140,11 @@ const SD_JOINT_TRENCH_M = -sdJointTrenchFt(SD_TYPICAL_RIGHT_OF_WAY_FT) * FOOT_M;
 export const SD_JOINT_TRENCH_STANDARD =
   "The City of San Diego's Standard Drawings SDM-109 and SDM-111 (2021 edition) put gas, electric, street lights, phone and cable TV in one joint trench about 4 ft behind the curb in new construction (7 ft at catch basins), behind each curb. Older streets may differ.";
 
-// Only said of lines on streets of subdivisions recorded since May 5, 1970 (`onlySubdivisions`).
+// Only said of lines on streets built by subdivisions recorded since May 5, 1970 (`onlySubdivisions`).
 const SD_DRAWN =
-  "This street's lots come from a subdivision recorded after May 5, 1970, so it is drawn there behind one curb of a typical 56 ft street, not from a record of this line.";
+  'This street was built by a subdivision recorded after May 5, 1970, so it is drawn there behind one curb of a typical 56 ft street, not from a record of this line.';
 const SD_NUDGED =
-  "This street's lots come from a subdivision recorded after May 5, 1970, so it is drawn there, a few feet from electric so the lines do not hide each other, behind one curb of a typical 56 ft street, not from a record of this line.";
+  'This street was built by a subdivision recorded after May 5, 1970, so it is drawn there, a few feet from electric so the lines do not hide each other, behind one curb of a typical 56 ft street, not from a record of this line.';
 
 /**
  * City of San Diego Standard Drawings SDM-109 "Underground Typical Location (New Construction)"

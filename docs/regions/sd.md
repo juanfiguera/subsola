@@ -94,22 +94,31 @@ Not public: house sewer laterals, gas, electric and telecom routes.
   width of the city's dedicated local streets in `Roads_All`), 22 ft out, on one side
   (`SD_STANDARD` in `src/scene/laneRule.ts`). Electric is on the trench line, gas a lane out and
   telecom a lane in, so they don't hide each other.
-- **Lines by rule on newer subdivisions' streets.** Added 2026-12-27. On a dedicated local street
-  (`dedstat` D, `segclass` 5) whose lots mostly come from a subdivision map (`maptype` MAP)
-  recorded on or after May 5, 1970, electric is drawn behind both curbs where no permit or
-  carried-on line has it, marked Inferred (`pipeline/sd/subdivisions.ts`,
-  `src/scene/subdivisionRule.ts`). Sources: SDG&E's Electric Rule 15, sections A.3.a
-  ("underground Distribution Line Extensions are required for all new: (1) Residential
-  Subdivisions") and H.1.a (overhead only where "the lots ... existed as legally described
-  parcels prior to May 5, 1970"), https://www.sdge.com/sites/default/files/elec_elec-rules_erule15.pdf .
-  Telecom is drawn too only for maps recorded from January 1, 2000, when SDMC 144.0240(b)(1) took
-  effect ("all privately owned utility systems and service facilities needed to serve the
-  subdivision shall be installed underground"; O-18451). Gas isn't drawn: neither requires gas
-  service. SanGIS has no date for many maps; an undated map counts only if the five dated maps
-  numbered just below it were all recorded after the date (the county numbers maps in order: 2 of
-  4,569 dated maps are out of order around 1970). From the 2026-12-27 download: 13,490 road
-  segments qualify, 6,450 of them dedicated local streets. The right of way, where `Roads_All`
-  records it, sets the trench: half the width less 6 ft from the centerline.
+- **Lines by rule on newer subdivisions' streets.** Added 2026-12-27. A street qualifies when it is
+  a dedicated local street (`dedstat` D, `segclass` 5) that SanGIS added to its road base
+  (`addsegdt`) after the base's first load on 1980-04-01, so the street itself is newer, and at
+  least half of its lots, and at least two, come from subdivision maps (`maptype` MAP) of five or
+  more lots (Rule 15's definition of a residential subdivision) recorded on or after May 5, 1970.
+  Old streets whose lots were re-mapped later, downtown condominium maps of one lot (400 Fir St, 2004) and East Village and Hillcrest maps of 8 to 17 lots on 10th Av (2001), were all in the
+  1980 load and drop out. Subdivisions of 1970 to 1980 drop out too: their streets were in the
+  first load. Measured on the 2026-12-27 download: 6,450 dedicated local segments by lots alone,
+  6,080 with maps of five or more lots, 5,525 with two lots on the street, 3,199 with the road
+  base date; none on downtown, Little Italy, East Village, North Park or Hillcrest street names.
+  On those streets electric is drawn behind both curbs where no permit or carried-on line has it,
+  marked Inferred, and permit lines for gas, electric and telecom go in the joint trench
+  (`SD_STANDARD`, scoped by `scopeLaneRule`); every other street keeps the generic spacing
+  (`pipeline/sd/subdivisions.ts`, `src/scene/subdivisionRule.ts`). Sources: SDG&E's Electric
+  Rule 15, sections A.3.a ("underground Distribution Line Extensions are required for all new:
+  (1) Residential Subdivisions") and H.1.a (overhead only where "the lots ... existed as legally
+  described parcels prior to May 5, 1970"),
+  https://www.sdge.com/sites/default/files/elec_elec-rules_erule15.pdf . Telecom is drawn too only
+  for maps recorded from January 1, 2000, when SDMC 144.0240(b)(1) took effect ("all privately
+  owned utility systems and service facilities needed to serve the subdivision shall be installed
+  underground"; O-18451). Gas isn't drawn: neither requires gas service. SanGIS has no date for
+  many maps; an undated map counts only if the five dated maps numbered just below it were all
+  recorded after the date (the county numbers maps in order: 2 of 4,569 dated maps are out of
+  order around 1970). The right of way, where `Roads_All` records it, sets the trench: half the
+  width less 6 ft from the centerline.
 - **811**: DigAlert (USA South), at least two working days ahead (Gov. Code §4216.2).
 - **Depths**: water mains at least 3 ft of cover, transmission mains 5 ft (Standard Drawing
   SDW-110); sewers measured, house laterals 5 to 7 ft below the top of the curb at the property

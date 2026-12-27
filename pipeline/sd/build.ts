@@ -138,7 +138,7 @@ export const buildSd = async ({ shardDataset, readRows, shards }: DcBuildTools) 
     'centerline',
   );
   console.log(
-    `sdLots: ${subdivisions.size.toLocaleString()} road segments mostly fronted by lots of subdivisions recorded since May 5, 1970; ${ruled.toLocaleString()} dedicated local streets drawn by the rule`,
+    `sdLots: ${subdivisions.size.toLocaleString()} road segments mostly fronted by lots of subdivisions of 5 or more lots recorded since May 5, 1970; ${ruled.toLocaleString()} of them dedicated local streets added to the road base after 1980, drawn by the rule`,
   );
 
   await shardDataset(
