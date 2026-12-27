@@ -2,7 +2,7 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { PermitGroupProperties } from '../sources/permits';
 import type { AssetFeature, AssetKind } from '../sources/assets';
 import type { SewerFlow } from './slope';
-import type { StreetSegment } from '../sources/streets';
+import type { StreetSegment, SubdivisionStreet } from '../sources/streets';
 import { depthStandards, drawnDepthFt } from '../depth';
 import type { UtilityKind } from '../utilities';
 import { isRecycled, type SurveyedMain } from '../sources/mains';
@@ -69,6 +69,8 @@ export interface PipeRun {
   radiusM?: number;
   /** Drawn just inside one curb, where the city's owner lays it; see curbLanes.ts. */
   alongCurb?: true;
+  /** Drawn by rule for a street in a newer subdivision; see subdivisionRule.ts. */
+  subdivision?: SubdivisionStreet;
 }
 
 /** A run cut into short pieces, so the x-ray lens and selection can light it piece by piece. */

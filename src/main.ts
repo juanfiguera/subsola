@@ -1599,11 +1599,13 @@ const indexContinuations = (continuations: Continuation[]) => {
           run,
           state.scene.runs.find((other) => other.ref === run.ref)?.flow,
           recordsAsOf(),
-          permitSourcesFor(run.utility),
+          run.subdivision ? ['sdLots', 'sdStreets'] : permitSourcesFor(run.utility),
         ),
       callout: {
         title: style.label,
-        detail: `No ${style.label.toLowerCase()} permit on this block; continued from adjacent blocks.`,
+        detail: run.subdivision
+          ? `No ${style.label.toLowerCase()} permit on this block; inferred from when the subdivision was recorded.`
+          : `No ${style.label.toLowerCase()} permit on this block; continued from adjacent blocks.`,
       },
       confidence: 'inferred',
       center: midpoint(run.path),

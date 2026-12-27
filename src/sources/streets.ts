@@ -40,8 +40,26 @@ export const streetRowSchema = z.object({
   the_geom: multiLineSchema.optional(),
 });
 
+/**
+ * A street built in a subdivision recorded after its utilities had to go underground (San Diego,
+ * pipeline/sd/subdivisions.ts): the county map that made most of its lots, when it was recorded
+ * where SanGIS dates it, the street's right of way, and which utilities the rules then required
+ * underground. See src/scene/subdivisionRule.ts.
+ */
+export const subdivisionStreetSchema = z.object({
+  map: z.string(),
+  recorded: z.string().optional(),
+  rightOfWayFt: z.number().positive().optional(),
+  utilities: z.array(z.enum(['electric', 'telecom'])),
+});
+
+export type SubdivisionStreet = z.infer<typeof subdivisionStreetSchema>;
+
 /** A street from the build, which outside NYC names its region instead ("WASHINGTON"). */
-export const builtStreetRowSchema = streetRowSchema.extend({ borough: z.string().optional() });
+export const builtStreetRowSchema = streetRowSchema.extend({
+  borough: z.string().optional(),
+  subdivision: subdivisionStreetSchema.optional(),
+});
 
 export type StreetRow = z.infer<typeof builtStreetRowSchema>;
 
@@ -62,6 +80,7 @@ export interface StreetSegment {
   /** As DOT permits name it, e.g. "QUEENS". */
   borough: string;
   geometry: z.infer<typeof multiLineSchema>;
+  subdivision?: SubdivisionStreet;
 }
 
 export const streetsFromRows = (rows: StreetRow[]): StreetSegment[] =>
@@ -73,6 +92,7 @@ export const streetsFromRows = (rows: StreetRow[]): StreetSegment[] =>
             permitName: toPermitStreetName(row.full_street_name),
             borough: row.borough ?? BOROUGH_BY_CODE[row.boroughcode ?? ''] ?? '',
             geometry: row.the_geom,
+            ...(row.subdivision ? { subdivision: row.subdivision } : {}),
           },
         ]
       : [],
