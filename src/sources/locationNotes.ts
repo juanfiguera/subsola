@@ -44,7 +44,7 @@ const SUFFIXES: Record<string, string> = {
  * One spelling per street, so a crew's "37TH ST" matches DOT's "37 STREET". A bare name like
  * "STEINWAY" keeps no suffix; `matchesStreet` lets it match "STEINWAY STREET".
  */
-export const streetKey = (name: string) =>
+const spellStreet = (name: string) =>
   name
     .toUpperCase()
     .replace(/[.]/g, '')
@@ -53,6 +53,21 @@ export const streetKey = (name: string) =>
     .filter(Boolean)
     .map((word) => SUFFIXES[word] ?? word)
     .join(' ');
+
+// Placing dig notes compares every note's street with every nearby street name, the same few
+// hundred names over and over, so each spelling is worked out once. Cleared past this many so a
+// long session can't grow it without end.
+const MAX_SPELLINGS_KEPT = 10_000;
+const spellings = new Map<string, string>();
+
+export const streetKey = (name: string): string => {
+  const known = spellings.get(name);
+  if (known !== undefined) return known;
+  if (spellings.size >= MAX_SPELLINGS_KEPT) spellings.clear();
+  const key = spellStreet(name);
+  spellings.set(name, key);
+  return key;
+};
 
 export const matchesStreet = (written: string, permitName: string) => {
   const [a, b] = [streetKey(written), streetKey(permitName)];
