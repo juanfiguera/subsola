@@ -58,8 +58,11 @@ Not public: house sewer laterals, gas, electric and telecom routes.
 
 - **Permits from the portal.** Moved off the map server's `DoIT_Public/DSDPermits/MapServer/0`
   and `/1` on 2026-11-15 for its terms. The portal's issued approvals CSV (580 MB, updated
-  daily) holds the same records and columns: `PROJECT_TYPE` Right of Way - Dry Utilities or
-  Minor - Rapid Review with an `APPROVAL_TYPE` starting Approval - Construction - Right Of Way
+  daily) holds the same records and columns: `PROJECT_TYPE` Right of Way - Dry Utilities,
+  Minor - Rapid Review, or Grading, ROW, Mapping - Standalone (added 2026-12-27: a development's
+  right of way permits are filed under its grading and mapping project; 726 issued in 2026, 421
+  of them naming a utility's work, mostly water and sewer services) with an `APPROVAL_TYPE`
+  starting Approval - Construction - Right Of Way
   (Accela, 9,516 rows), or an `APPROVAL_TYPE` of Right Of Way Permit, its Const Plan, or the
   undergrounding program (PTS, 32,332). Every issued permit the map server had is in it, plus
   those issued since; the map server also listed 7,311 never issued, which were dropped anyway.

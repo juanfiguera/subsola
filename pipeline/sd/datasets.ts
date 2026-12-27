@@ -189,9 +189,14 @@ const approvals = (name: SourceKey, match: Record<string, RegExp>): DatasetSpec 
 
 // Construction permits in the street. Traffic control permits are left out: they're the lane
 // closures for the same digs, and would count each one twice. Accela (2021 on) files them by
-// project type; PTS, before it, by approval type alone.
+// project type; PTS, before it, by approval type alone. A right of way permit that comes with a
+// development's grading or mapping is filed under that project's type, "Grading, ROW, Mapping -
+// Standalone", though its approval is the same right of way construction permit: 726 of them
+// were issued in 2026, many for gas, electric, water and sewer service trenches. The utility is
+// read from the permit's text either way, so street work that isn't a utility's is still dropped.
 const PERMITS_NOW = {
-  PROJECT_TYPE: /^(Right of Way - Dry Utilities|Right of Way - Minor - Rapid Review)$/,
+  PROJECT_TYPE:
+    /^(Right of Way - Dry Utilities|Right of Way - Minor - Rapid Review|Grading, ROW, Mapping - Standalone)$/,
   APPROVAL_TYPE: /^Approval - Construction - Right Of Way/,
 };
 const PERMITS_BEFORE = {
