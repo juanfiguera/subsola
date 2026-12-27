@@ -18,6 +18,7 @@ import {
 } from '../sources/catalog';
 import { CURB_VALVE_FROM_CURB_M } from '../scene/services';
 import { ALONG_CURB_NOTE } from '../scene/curbLanes';
+import { notOnRecordNote } from '../notOnRecord';
 import {
   SD_JOINT_TRENCH_DRAWINGS,
   SDGE_RULE_15,
@@ -663,6 +664,14 @@ const placedBy = (main: MainOutFront) =>
             ? 'Inside the nearer curb'
             : 'Standard offset';
 
+const notOnRecordParagraph = (report: LotReport, region: Region) => {
+  const note = notOnRecordNote(
+    report.mains.map((main) => main.utility),
+    region,
+  );
+  return note ? `<p class="report-note">${escapeHtml(note)}</p>` : '';
+};
+
 const mainsTable = (report: LotReport) =>
   `<table class="report-table">
     <thead><tr><th>Utility</th><th>From lot line</th><th>Expected depth</th><th>Positioned from</th><th>Permits on this block</th><th>Main permittees</th></tr></thead>
@@ -861,7 +870,7 @@ export const lotReportHtml = (
         ${lotLineNote(report.lotLine) ? `<p class="report-note">${escapeHtml(lotLineNote(report.lotLine)!)}</p>` : ''}
         ${
           report.mains.length
-            ? `${sectionDrawing(report)}${mainsTable(report)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}${ruleNotes(report)}`
+            ? `${sectionDrawing(report)}${mainsTable(report)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}${ruleNotes(report)}${notOnRecordParagraph(report, heading.region)}`
             : '<p>No utility excavation permits on record within 80 ft of this lot line. This does not mean the street is empty: a line that has not been excavated since records begin will not appear here.</p>'
         }
       </section>

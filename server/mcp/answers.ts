@@ -3,6 +3,7 @@ import { lotLineNote } from '../../src/frontage';
 import type { Feature, Geometry, Position } from 'geojson';
 import type { LotReport, MainOutFront } from '../../src/report';
 import { lotName, type Region } from '../../src/regions';
+import { notOnRecordNote } from '../../src/notOnRecord';
 import type { GeocodedAddress } from '../../src/sources/geocode';
 import type { PermitGroupProperties, PermitRecord } from '../../src/sources/permits';
 import { scrubContacts, scrubPurpose } from '../../src/sources/permits';
@@ -720,7 +721,14 @@ export const whatsUnderAnswer = ({
   // Only New York publishes the rest of its street openings. Text only: clients that cached the
   // 1.6 output schema reject a new structured field.
   const otherWork = lotOtherWork(address.lngLat, region.id === 'nyc' ? workGroups : null, today);
-  return { structured, text: whatsUnderText(structured, lotLineNote(report.lotLine), otherWork) };
+  const notOnRecord = notOnRecordNote(
+    structured.utilities.map((main) => main.utility),
+    region,
+  );
+  return {
+    structured,
+    text: whatsUnderText(structured, lotLineNote(report.lotLine), otherWork, notOnRecord),
+  };
 };
 
 const depthText = (depth: WhatsUnder['utilities'][number]['depth']) => {
@@ -735,6 +743,7 @@ export const whatsUnderText = (
   answer: WhatsUnder,
   lotLine: string | null = null,
   otherWork: ReturnType<typeof lotOtherWork> = null,
+  notOnRecord: string | null = null,
 ) => {
   const lines = [
     ...matchedLine(answer),
@@ -769,6 +778,8 @@ export const whatsUnderText = (
       `- ${main.label}${size}: about ${main.distanceFromLotLineFt} ft from the lot line as drawn, ${depthText(main.depth)}. Position from: ${main.placedBy}. Confidence: ${main.confidence}.${permits}`,
     );
   }
+  // Text only, like other work: clients that cached the 1.6 output schema reject a new field.
+  if (answer.utilities.length && notOnRecord) lines.push(`- ${notOnRecord}`);
   lines.push(
     '',
     `Water service line (lead status): ${answer.leadServiceLine.status}. ${answer.leadServiceLine.detail}`,
