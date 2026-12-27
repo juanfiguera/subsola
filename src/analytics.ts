@@ -117,17 +117,35 @@ let client: PostHog | null = null;
 // Events before PostHog has loaded, sent once it has with the time they happened.
 const waiting: [AnalyticsEvent, AnalyticsProperties, Date][] = [];
 
-/** After the page has loaded and the browser has a moment, so PostHog never slows the first view. */
-const whenIdle = (task: () => void) => {
+// However long the page's own work takes, PostHog loads after at most this long, so a visit
+// whose street never builds (no WebGL, a failed load) is still counted.
+const MAX_HOLD_MS = 10_000;
+
+/**
+ * After the page has loaded, whatever `after` waits for has happened (or the hold ran out), and
+ * the browser has a moment, so PostHog's library never competes with the first view.
+ */
+const whenIdle = (task: () => void, after: Promise<unknown> | undefined) => {
   const soon = () =>
     'requestIdleCallback' in window
       ? requestIdleCallback(task, { timeout: 3000 })
       : setTimeout(task, 1500);
-  if (document.readyState === 'complete') soon();
-  else window.addEventListener('load', soon, { once: true });
+  const afterLoad = () => {
+    if (document.readyState === 'complete') soon();
+    else window.addEventListener('load', soon, { once: true });
+  };
+  if (!after) return afterLoad();
+  const holdOver = new Promise((resolve) => setTimeout(resolve, MAX_HOLD_MS));
+  // Loads either way: a hold that fails mustn't stop the events.
+  void Promise.race([after, holdOver]).then(afterLoad, afterLoad);
 };
 
-export const startAnalytics = (key: string | undefined, { page, city }: PageOptions) => {
+export const startAnalytics = (
+  key: string | undefined,
+  { page, city }: PageOptions,
+  /** What the page's first view needs done before PostHog loads (the map's first street). */
+  { after }: { after?: Promise<unknown> } = {},
+) => {
   if (!key) return;
   const visit = recordVisit();
   whenIdle(() => {
@@ -159,7 +177,7 @@ export const startAnalytics = (key: string | undefined, { page, city }: PageOpti
           posthog.capture(event, properties, { timestamp });
       })
       .catch((error: unknown) => console.info('[subsola] analytics did not load', error));
-  });
+  }, after);
 };
 
 export const track = (event: AnalyticsEvent, properties: AnalyticsProperties = {}) => {
