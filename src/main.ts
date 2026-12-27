@@ -178,7 +178,15 @@ startErrorReporting({
   release: import.meta.env.VITE_SENTRY_RELEASE as string | undefined,
 });
 reloadOnStaleChunks();
-startAnalytics(import.meta.env.VITE_POSTHOG_KEY as string | undefined, { page: 'map' });
+// PostHog's library is about 115 KB compressed, so it waits for the first street to be built
+// rather than share the network and main thread with it. Events before then are queued.
+let firstStreetBuilt: () => void = () => undefined;
+const firstStreet = new Promise<void>((resolve) => (firstStreetBuilt = resolve));
+startAnalytics(
+  import.meta.env.VITE_POSTHOG_KEY as string | undefined,
+  { page: 'map' },
+  { after: firstStreet },
+);
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -2978,6 +2986,7 @@ const loadAddressFromBuild = async (
   markStage('building the street');
   await refresh();
   markStage('street built');
+  firstStreetBuilt();
   trackEvent('street_loaded', {
     city: state.region.id,
     cells: cells.length,
