@@ -23,6 +23,7 @@ import { DEPTH_BASIS_LABELS, FEET_TO_METERS, formatFeet } from '../../src/depth'
 import { UTILITY_KINDS, UTILITY_STYLES, type UtilityKind } from '../../src/utilities';
 import { distanceMeters } from '../../src/geo';
 import { ALONG_CURB_NOTE } from '../../src/scene/curbLanes';
+import { subdivisionRuleNote } from '../../src/scene/subdivisionRule';
 import { isOpenOn } from '../../src/work';
 import { sharedViewSearch } from '../../src/share';
 import { ownerName, prettyAddress, titleCase } from '../../src/ui/dom';
@@ -481,6 +482,12 @@ const placementOf = (main: MainOutFront, region: Region) => {
       confidence: source.confidence,
     };
   }
+  if (main.subdivision)
+    return {
+      placement: 'inferred' as const,
+      placedBy: subdivisionRuleNote(main.subdivision, main.utility),
+      confidence: 'inferred' as Confidence,
+    };
   if (main.assumed)
     return {
       placement: 'inferred' as const,
@@ -493,7 +500,7 @@ const placementOf = (main: MainOutFront, region: Region) => {
       ? `Excavation permits, with the lane set from ${main.digSpots} crew location ${main.digSpots === 1 ? 'note' : 'notes'}`
       : main.alongCurb
         ? `Excavation permits on this block. ${ALONG_CURB_NOTE}`
-        : ruleNote(LANE_RULES[region.id], main.utility)
+        : !main.outsideRule && ruleNote(LANE_RULES[region.id], main.utility)
           ? `Excavation permits on this block. ${ruleNote(LANE_RULES[region.id], main.utility)}`
           : 'Excavation permits on this block, drawn at a standard offset in the street',
     confidence: 'block-level' as Confidence,

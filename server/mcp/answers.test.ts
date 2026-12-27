@@ -8,7 +8,7 @@ import {
   whatsUnderOutput,
   type RecentDigsInput,
 } from './answers';
-import { DC, LA, NYC, SEA, SF } from '../../src/regions';
+import { DC, LA, NYC, SD, SEA, SF } from '../../src/regions';
 import type { LotReport, MainOutFront } from '../../src/report';
 import type { GeocodedAddress } from '../../src/sources/geocode';
 import type { ServiceLot } from '../../src/sources/services';
@@ -627,5 +627,80 @@ describe('recentDigsAnswer', () => {
     const { text } = digs();
     expect(text).toContain('No utility digs on record within 150 m');
     expect(text).toContain('https://www.newyork-811.com/');
+  });
+});
+
+describe('lines drawn by the San Diego subdivision rule', () => {
+  it('reports them as inferred by rule, never as permits or surveyed, and keeps the notice', () => {
+    const sdAddress: GeocodedAddress = {
+      label: '12452 Carmel Pointe, San Diego',
+      lngLat: [-117.2155, 32.9455],
+      street: 'CARMEL POINTE',
+      borough: 'SAN DIEGO',
+      bbl: undefined,
+    };
+    const { structured, text } = whatsUnderAnswer({
+      ...input,
+      serviceLots: [],
+      address: sdAddress,
+      region: SD,
+      report: report({
+        bbl: null,
+        mains: [
+          main({
+            utility: 'electric',
+            ref: 'rule-electric-0',
+            distanceM: 1.8,
+            assumed: true,
+            digs: 0,
+            firstYear: null,
+            lastYear: null,
+            permittees: [],
+            subdivision: {
+              map: '10807',
+              recorded: '1983-12-23',
+              rightOfWayFt: 46,
+              utilities: ['electric'],
+            },
+          }),
+        ],
+      }),
+    });
+    expect(whatsUnderOutput.parse(structured)).toEqual(structured);
+    const [electric] = structured.utilities;
+    expect(electric).toMatchObject({
+      placement: 'inferred',
+      confidence: 'Inferred',
+      permitsOnBlock: null,
+      permittees: [],
+    });
+    expect(electric!.placedBy).toMatch(/^Inferred by rule, not from any permit or map/);
+    expect(electric!.placedBy).toContain("SDG&E's Electric Rule 15 (sections A.3.a and H.1.a)");
+    expect(electric!.placedBy).toContain('SDM-109 and SDM-111 (2021 edition)');
+    expect(structured.notice).toContain('lines with no permit on record may not appear');
+    expect(text).toContain('Inferred by rule');
+  });
+});
+
+describe('San Diego permit lines outside the joint trench rule', () => {
+  it('keeps the standard offset wording on an older street', () => {
+    const { structured } = whatsUnderAnswer({
+      ...input,
+      serviceLots: [],
+      address: { ...nycAddress, label: '4365 Mount Abernathy Ave, San Diego', bbl: undefined },
+      region: SD,
+      report: report({
+        bbl: null,
+        mains: [
+          main({ utility: 'gas', permittees: ['SDG&E'], outsideRule: true }),
+          main({ utility: 'electric', ref: 'permit-1', permittees: ['SDG&E'] }),
+        ],
+      }),
+    });
+    const [gas, electric] = structured.utilities;
+    expect(gas!.placedBy).toBe(
+      'Excavation permits on this block, drawn at a standard offset in the street',
+    );
+    expect(electric!.placedBy).toContain('SDM-109 and SDM-111');
   });
 });

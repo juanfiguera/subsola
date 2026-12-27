@@ -18,6 +18,13 @@ import {
 } from '../sources/catalog';
 import { CURB_VALVE_FROM_CURB_M } from '../scene/services';
 import { ALONG_CURB_NOTE } from '../scene/curbLanes';
+import {
+  SD_JOINT_TRENCH_DRAWINGS,
+  SDGE_RULE_15,
+  SDMC_144_0240,
+  SUBDIVISION_RULE_SHORT,
+  subdivisionRuleNote,
+} from '../scene/subdivisionRule';
 import { depthStandards, FEET_TO_METERS, describeDepth, formatFeet } from '../depth';
 import { RECYCLED_WATER, UTILITY_STYLES } from '../utilities';
 import { isRecycled, isStormDrain, type SurveyedMain } from '../sources/mains';
@@ -646,13 +653,15 @@ const mapOf = (main: SurveyedMain) =>
 const placedBy = (main: MainOutFront) =>
   main.surveyed
     ? `${possessive(SOURCES[main.surveyed.source].publisher)} map of its ${mapOf(main.surveyed)}`
-    : main.assumed
-      ? 'Inferred, no permit on this block'
-      : main.digSpots
-        ? `Permit location notes (${plural(main.digSpots, 'excavation')})`
-        : main.alongCurb
-          ? 'Inside the nearer curb'
-          : 'Standard offset';
+    : main.subdivision
+      ? SUBDIVISION_RULE_SHORT
+      : main.assumed
+        ? 'Inferred, no permit on this block'
+        : main.digSpots
+          ? `Permit location notes (${plural(main.digSpots, 'excavation')})`
+          : main.alongCurb
+            ? 'Inside the nearer curb'
+            : 'Standard offset';
 
 const mainsTable = (report: LotReport) =>
   `<table class="report-table">
@@ -765,8 +774,20 @@ const sfSources = () =>
 const laSources = () =>
   `excavation permits from ${sourceLink(SOURCES.laPermitsArchived.name, SOURCES.laPermitsArchived.url)}, LA Bureau of Engineering, with the utility read from the contact's email domain. Sewers, house connections and storm drains from ${sourceLink(SOURCES.laSewers.name, SOURCES.laSewers.url)}, ${sourceLink(SOURCES.laSideSewers.name, SOURCES.laSideSewers.url)} and ${sourceLink(SOURCES.laStormDrains.name, SOURCES.laStormDrains.url)}, LA Sanitation. Sidewalks from StreetsLA's ${sourceLink(SOURCES.laSidewalks.name, SOURCES.laSidewalks.url)}. Streets, buildings and street assets from the City of Los Angeles GeoHub.`;
 
+/** Each line drawn by the subdivision rule, with the rule and its sources in full. */
+const ruleNotes = (report: LotReport) =>
+  report.mains
+    .flatMap((main) =>
+      main.subdivision
+        ? [
+            `<p class="report-note">${escapeHtml(UTILITY_STYLES[main.utility].label)}: ${escapeHtml(subdivisionRuleNote(main.subdivision, main.utility))}</p>`,
+          ]
+        : [],
+    )
+    .join('');
+
 const sdSources = () =>
-  `right of way permits from ${sourceLink('Approvals for development projects', SOURCES.sdPermits.url)}, City of San Diego Development Services, with the utility read from the company named. Sewers, water mains and recycled water mains from ${sourceLink(SOURCES.sdSewers.name, SOURCES.sdSewers.url)}, ${sourceLink(SOURCES.sdWaterMains.name, SOURCES.sdWaterMains.url)} and ${sourceLink(SOURCES.sdRecycledMains.name, SOURCES.sdRecycledMains.url)}, City of San Diego Public Utilities, and storm drains from ${sourceLink(SOURCES.sdStormDrains.name, SOURCES.sdStormDrains.url)}, City of San Diego Stormwater, as published by SanGIS.${isPaused('sdServiceLines') ? '' : ` Water service material from the city's ${sourceLink(SOURCES.sdServiceLines.name, SOURCES.sdServiceLines.url)}.`} Streets and buildings derived from SanGIS data.`;
+  `right of way permits from ${sourceLink('Approvals for development projects', SOURCES.sdPermits.url)}, City of San Diego Development Services, with the utility read from the company named. Sewers, water mains and recycled water mains from ${sourceLink(SOURCES.sdSewers.name, SOURCES.sdSewers.url)}, ${sourceLink(SOURCES.sdWaterMains.name, SOURCES.sdWaterMains.url)} and ${sourceLink(SOURCES.sdRecycledMains.name, SOURCES.sdRecycledMains.url)}, City of San Diego Public Utilities, and storm drains from ${sourceLink(SOURCES.sdStormDrains.name, SOURCES.sdStormDrains.url)}, City of San Diego Stormwater, as published by SanGIS.${isPaused('sdServiceLines') ? '' : ` Water service material from the city's ${sourceLink(SOURCES.sdServiceLines.name, SOURCES.sdServiceLines.url)}.`} Streets, lots and buildings derived from SanGIS data. Lines drawn by rule on streets of newer subdivisions follow ${sourceLink(SDGE_RULE_15.name, SDGE_RULE_15.url)}, ${sourceLink(SDMC_144_0240.name, SDMC_144_0240.url)} and ${sourceLink(SD_JOINT_TRENCH_DRAWINGS.name, SD_JOINT_TRENCH_DRAWINGS.url)}.`;
 
 const seaSources = () =>
   `Street Use utility permits from ${sourceLink(SOURCES.seaPermits.name, SOURCES.seaPermits.url)}, SDOT, with the utility read from the company that held each permit. Sewers, side sewers, water mains and water services from ${sourceLink(SOURCES.seaSewers.name, SOURCES.seaSewers.url)}, ${sourceLink(SOURCES.seaSideSewers.name, SOURCES.seaSideSewers.url)}, ${sourceLink(SOURCES.seaWaterMains.name, SOURCES.seaWaterMains.url)} and ${sourceLink(SOURCES.seaServiceLines.name, SOURCES.seaServiceLines.url)}, Seattle Public Utilities. Underground electric lines and structures from ${sourceLink(SOURCES.seaElectricLines.name, SOURCES.seaElectricLines.url)} and ${sourceLink(SOURCES.seaElectricStructures.name, SOURCES.seaElectricStructures.url)}, Seattle City Light, generalized for public use. Streets, buildings and street assets from the City of Seattle's open data.`;
@@ -840,7 +861,7 @@ export const lotReportHtml = (
         ${lotLineNote(report.lotLine) ? `<p class="report-note">${escapeHtml(lotLineNote(report.lotLine)!)}</p>` : ''}
         ${
           report.mains.length
-            ? `${sectionDrawing(report)}${mainsTable(report)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}`
+            ? `${sectionDrawing(report)}${mainsTable(report)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}${ruleNotes(report)}`
             : '<p>No utility excavation permits on record within 80 ft of this lot line. This does not mean the street is empty: a line that has not been excavated since records begin will not appear here.</p>'
         }
       </section>

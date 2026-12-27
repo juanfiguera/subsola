@@ -44,11 +44,40 @@ export const sdPermitSchema = z.object({
   GIS_LONGITUDE: csvDegrees,
 });
 
+// The right of way's width in feet (0 or blank when not recorded), whether the city holds it as a
+// dedicated public street (D) or it is private (P) and others, its class (5 is a local street),
+// and when the segment was added to SanGIS's road base (its first load is dated 1980-04-01).
 export const sdStreetSchema = z.object({
   roadsegid: number,
   rd30full: text,
+  rightway: number,
+  dedstat: text,
+  segclass: text,
+  addsegdt: number,
   geometry: esriLine,
 });
+
+/**
+ * Lots grouped on the server by the road segment they front and the map that created them: how
+ * many lots, and the map's recording date (blank for many maps, old and new). Only the map type,
+ * number and date are asked for; never the editors' ids or the parcels' owners.
+ */
+export const sdLotSchema = z.object({
+  roadsegid: number,
+  mapnum: text,
+  maptype: text,
+  recorded: number,
+  lots: z.number(),
+});
+
+const lotStatistics: NonNullable<NonNullable<DatasetSpec['arcgis']>['statistics']> = {
+  groupBy: ['roadsegid', 'mapnum', 'maptype'],
+  out: [
+    { type: 'max', field: 'recdate', as: 'recorded' },
+    { type: 'count', field: 'objectid', as: 'lots' },
+  ],
+};
+const LOTS_ON_STREETS = 'roadsegid IS NOT NULL';
 
 export const sdPolygonSchema = z.object({ geometry: esriPolygon });
 
@@ -189,9 +218,14 @@ const approvals = (name: SourceKey, match: Record<string, RegExp>): DatasetSpec 
 
 // Construction permits in the street. Traffic control permits are left out: they're the lane
 // closures for the same digs, and would count each one twice. Accela (2021 on) files them by
-// project type; PTS, before it, by approval type alone.
+// project type; PTS, before it, by approval type alone. A right of way permit that comes with a
+// development's grading or mapping is filed under that project's type, "Grading, ROW, Mapping -
+// Standalone", though its approval is the same right of way construction permit: 726 of them
+// were issued in 2026, many for gas, electric, water and sewer service trenches. The utility is
+// read from the permit's text either way, so street work that isn't a utility's is still dropped.
 const PERMITS_NOW = {
-  PROJECT_TYPE: /^(Right of Way - Dry Utilities|Right of Way - Minor - Rapid Review)$/,
+  PROJECT_TYPE:
+    /^(Right of Way - Dry Utilities|Right of Way - Minor - Rapid Review|Grading, ROW, Mapping - Standalone)$/,
   APPROVAL_TYPE: /^Approval - Construction - Right Of Way/,
 };
 const PERMITS_BEFORE = {
@@ -207,6 +241,21 @@ export const SD_DATASETS: DatasetSpec[] = [
     optional: false,
   }),
   layer('sdBuildings', sdPolygonSchema, 'objectid', { within: SD_BOUNDS }),
+  // About 40,000 groups from the county's 525,000 lots, in 11 pages of ids; the lots themselves,
+  // with their shapes, would be hundreds of megabytes.
+  {
+    ...layer('sdLots', sdLotSchema, 'objectid', { pageRows: 50_000 }),
+    // Not an outFields list: the groups and statistics asked for, so a change starts over.
+    select: JSON.stringify(lotStatistics),
+    arcgis: {
+      layer: SOURCES.sdLots.id,
+      orderBy: 'objectid',
+      where: LOTS_ON_STREETS,
+      within: SD_BOUNDS,
+      byId: true,
+      statistics: lotStatistics,
+    },
+  },
   layer('sdSewerManholes', sdManholeSchema, 'objectid'),
   layer('sdSewers', sdSewerSchema, 'objectid'),
   layer('sdWaterMains', sdWaterMainSchema, 'objectid'),

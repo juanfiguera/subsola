@@ -14,6 +14,7 @@ import { buildPipes, buildSurveyedMains, lanesFromDigSpots, type PipeRun } from 
 import { buildDigSpots, type DigSpot, type NamedStreet } from './scene/digSpots';
 import { buildServices, type ServiceLine } from './scene/services';
 import { continueAlongStreets, type Continuation, type Junction } from './scene/continuations';
+import { inferFromSubdivisions, scopeLaneRule } from './scene/subdivisionRule';
 import {
   continueAlongCurbs,
   curbLaneUtilities,
@@ -77,7 +78,9 @@ export function* placeStreetSteps(
   city: RegionId,
 ): Generator<void, PlacedStreet> {
   const groups = records.permitGroups;
-  const spaced = buildPipes(frame, groups, new Map(), LANE_RULES[city]);
+  // San Diego's joint trench standard places lines only on newer subdivisions' streets.
+  const laneRule = scopeLaneRule(LANE_RULES[city], frame, records.streets);
+  const spaced = buildPipes(frame, groups, new Map(), laneRule);
   const pathsByRef = new Map<string, Vec2[][]>();
   for (const run of spaced.runs) {
     const paths = pathsByRef.get(run.ref);
@@ -94,7 +97,6 @@ export function* placeStreetSteps(
     records.curbs,
   );
   yield;
-  const laneRule = LANE_RULES[city];
   const lanes = lanesFromDigSpots(frame, groups, digSpots, laneRule);
   const laned = lanes.size ? buildPipes(frame, groups, lanes, laneRule) : spaced;
   const alongCurbs = curbLaneUtilities(city);
@@ -125,6 +127,9 @@ export function* placeStreetSteps(
     records.streets,
     alongCurbs,
   );
+  // Last, so a permit's line or one carried on from the street always wins over the rule's, and
+  // the rule's two lines a street aren't joined at corners as if they were one.
+  const ruled = inferFromSubdivisions(frame, records.streets, [...pipes.runs, ...continuations]);
   const ground = groundLookup(
     records.spots.map((spot) => ({
       position: frame.toLocal(spot.lngLat),
@@ -143,7 +148,7 @@ export function* placeStreetSteps(
       .filter((run) => run.surveyed?.source !== 'dcMains' && run.utility !== 'electric')
       .map((run) => run.utility),
   );
-  const placed = [...pipes.runs, ...continuations, ...junctions]
+  const placed = [...pipes.runs, ...continuations, ...ruled, ...junctions]
     .filter((run) => !mapped.has(run.utility))
     .map(withFlow);
   yield;
@@ -160,7 +165,7 @@ export function* placeStreetSteps(
   return {
     runs: [...placed, ...surveyed],
     points: pipes.points,
-    continuations,
+    continuations: [...continuations, ...ruled],
     junctions,
     services,
     digSpots,

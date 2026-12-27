@@ -10,7 +10,7 @@ import type { ActiveWork } from './work';
 import type { UtilityKind } from './utilities';
 import { closestOnPolyline, distance2, type Vec2 } from './scene/local';
 import { isStormDrain, type SurveyedMain } from './sources/mains';
-import { addressMatchKey } from './sources/streets';
+import { addressMatchKey, type SubdivisionStreet } from './sources/streets';
 import type { LotLine } from './frontage';
 
 /** One utility's line in the street in front of the lot, as the map draws it. */
@@ -32,6 +32,10 @@ export interface MainOutFront {
   surveyed?: SurveyedMain;
   /** Drawn inside the nearer curb, where the owner lays it on both sides of the street. */
   alongCurb?: true;
+  /** At the generic spacing, outside the blocks the city's lane rule covers. */
+  outsideRule?: true;
+  /** Drawn by rule for a street in a newer subdivision, with no record of it; see subdivisionRule.ts. */
+  subdivision?: SubdivisionStreet;
 }
 
 export interface NearbyFixture {
@@ -160,6 +164,7 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
             lastYear: null,
             permittees: [],
             ...(run.alongCurb ? { alongCurb: true as const } : {}),
+            ...(run.subdivision ? { subdivision: run.subdivision } : {}),
           },
         ];
       const group = groupOf(run.ref);
@@ -179,6 +184,7 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
           lastYear: group.properties.lastYear,
           permittees: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name),
           ...(run.alongCurb ? { alongCurb: true as const } : {}),
+          ...(run.outsideRule ? { outsideRule: true as const } : {}),
         },
       ];
     })

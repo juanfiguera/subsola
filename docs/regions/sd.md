@@ -17,6 +17,7 @@ the app learns about the city only where it differs.
 | ---------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Right of way permits   | Portal `approvals_issued_datasd.csv` (Accela, 2021 on, and PTS)                     | Construction permits in the street, 42k issued, cut from the one CSV of approvals. The holder is often a person ("SDGE, Betty Blanford"); the company is read from it, the title or scope; the person is never kept. No traffic control. |
 | Blocks                 | SanGIS `Roads_All`, `ljurisdic` or `rjurisdic` = SD                                 | 57k road segments (`roadsegid`). Permits are matched to the nearest segment on the street their address names.                                                                                                                           |
+| Lots                   | SanGIS `Lots`, grouped on the server by `roadsegid`, `mapnum`, `maptype`            | 49k groups (lots, latest `recdate`) from 247k lots in the city's box, in 11 requests. Dates the subdivision behind each street for the rule below. No owners or editor ids are read.                                                     |
 | Buildings              | SanGIS `Building_Outlines`, inside the city's box                                   | Countywide layer; only buildings in cells the city's streets reach are kept. No heights.                                                                                                                                                 |
 | Sewers                 | SanGIS `Sewer_Main_SD` and `Sewer_Manhole_SD`                                       | 77k mains with upstream and downstream inverts, 65k manholes with rim elevations, so depth is measured.                                                                                                                                  |
 | Water mains            | SanGIS `Water_Main_SD`                                                              | 111k mains with size, material, year and distribution or transmission. No depth: drawn at the city's minimum cover.                                                                                                                      |
@@ -58,8 +59,11 @@ Not public: house sewer laterals, gas, electric and telecom routes.
 
 - **Permits from the portal.** Moved off the map server's `DoIT_Public/DSDPermits/MapServer/0`
   and `/1` on 2026-11-15 for its terms. The portal's issued approvals CSV (580 MB, updated
-  daily) holds the same records and columns: `PROJECT_TYPE` Right of Way - Dry Utilities or
-  Minor - Rapid Review with an `APPROVAL_TYPE` starting Approval - Construction - Right Of Way
+  daily) holds the same records and columns: `PROJECT_TYPE` Right of Way - Dry Utilities,
+  Minor - Rapid Review, or Grading, ROW, Mapping - Standalone (added 2026-12-27: a development's
+  right of way permits are filed under its grading and mapping project; 726 issued in 2026, 421
+  of them naming a utility's work, mostly water and sewer services) with an `APPROVAL_TYPE`
+  starting Approval - Construction - Right Of Way
   (Accela, 9,516 rows), or an `APPROVAL_TYPE` of Right Of Way Permit, its Const Plan, or the
   undergrounding program (PTS, 32,332). Every issued permit the map server had is in it, plus
   those issued since; the map server also listed 7,311 never issued, which were dropped anyway.
@@ -81,6 +85,40 @@ Not public: house sewer laterals, gas, electric and telecom routes.
 - **Water and sewer permits are few.** The city's own pipe work doesn't need these permits. Its
   mapped networks stand in: with water and sewer mains on their routes, none is guessed from
   permits.
+- **Gas, electric and telecom across the street.** Permit lines for these sit in the joint
+  trench that City of San Diego Standard Drawings SDM-109 ("Underground Typical Location (New
+  Construction)") and SDM-111 ("Utility Locations in Local and Major Streets, Prime Arterials and
+  Expressways"), 2021 edition, put 4 ft behind the curb, with 10 ft typical from curb to property
+  line; SDM-111 note 1 makes it 7 ft at catch basins. The scene has no San Diego curbs, so the
+  trench is placed from the centerline of a typical 56 ft right of way (the most common recorded
+  width of the city's dedicated local streets in `Roads_All`), 22 ft out, on one side
+  (`SD_STANDARD` in `src/scene/laneRule.ts`). Electric is on the trench line, gas a lane out and
+  telecom a lane in, so they don't hide each other.
+- **Lines by rule on newer subdivisions' streets.** Added 2026-12-27. A street qualifies when it is
+  a dedicated local street (`dedstat` D, `segclass` 5) that SanGIS added to its road base
+  (`addsegdt`) after the base's first load on 1980-04-01, so the street itself is newer, and at
+  least half of its lots, and at least two, come from subdivision maps (`maptype` MAP) of five or
+  more lots (Rule 15's definition of a residential subdivision) recorded on or after May 5, 1970.
+  Old streets whose lots were re-mapped later, downtown condominium maps of one lot (400 Fir St, 2004) and East Village and Hillcrest maps of 8 to 17 lots on 10th Av (2001), were all in the
+  1980 load and drop out. Subdivisions of 1970 to 1980 drop out too: their streets were in the
+  first load. Measured on the 2026-12-27 download: 6,450 dedicated local segments by lots alone,
+  6,080 with maps of five or more lots, 5,525 with two lots on the street, 3,199 with the road
+  base date; none on downtown, Little Italy, East Village, North Park or Hillcrest street names.
+  On those streets electric is drawn behind both curbs where no permit or carried-on line has it,
+  marked Inferred, and permit lines for gas, electric and telecom go in the joint trench
+  (`SD_STANDARD`, scoped by `scopeLaneRule`); every other street keeps the generic spacing
+  (`pipeline/sd/subdivisions.ts`, `src/scene/subdivisionRule.ts`). Sources: SDG&E's Electric
+  Rule 15, sections A.3.a ("underground Distribution Line Extensions are required for all new:
+  (1) Residential Subdivisions") and H.1.a (overhead only where "the lots ... existed as legally
+  described parcels prior to May 5, 1970"),
+  https://www.sdge.com/sites/default/files/elec_elec-rules_erule15.pdf . Telecom is drawn too only
+  for maps recorded from January 1, 2000, when SDMC 144.0240(b)(1) took effect ("all privately
+  owned utility systems and service facilities needed to serve the subdivision shall be installed
+  underground"; O-18451). Gas isn't drawn: neither requires gas service. SanGIS has no date for
+  many maps; an undated map counts only if the five dated maps numbered just below it were all
+  recorded after the date (the county numbers maps in order: 2 of 4,569 dated maps are out of
+  order around 1970). The right of way, where `Roads_All` records it, sets the trench: half the
+  width less 6 ft from the centerline.
 - **811**: DigAlert (USA South), at least two working days ahead (Gov. Code §4216.2).
 - **Depths**: water mains at least 3 ft of cover, transmission mains 5 ft (Standard Drawing
   SDW-110); sewers measured, house laterals 5 to 7 ft below the top of the curb at the property
