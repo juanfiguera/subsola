@@ -70,7 +70,7 @@ import {
 } from './sources/merge';
 import { CELL_REACH_M, cellAt, cellsAround, mergeBy, type Cell } from './tiles';
 import { builtCellsAround, gridCellBounds, gridCellOf, type GridCell } from './grid';
-import { fetchCell, fetchCellIndex, type CellIndex } from './sources/cells';
+import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from './sources/cells';
 import { createDataFetch } from './sources/dataFallback';
 import type { Continuation, Junction } from './scene/continuations';
 import { createCityMap } from './city/cityMap';
@@ -2583,6 +2583,11 @@ const builtCellsAtOnce = () => (phone.matches ? 3 : 6);
 const maxBuiltCells = () => (phone.matches ? 48 : 120);
 let cellIndexTask: Promise<CellIndex | null> | null = null;
 let cellIndex: CellIndex | null = null;
+// Started as the page opens, so the index (about half a megabyte) downloads while the address is
+// still being found rather than after. What a failure means is worked out when a search first
+// reads it (`builtCells`); until then a failure mustn't be reported as unhandled.
+const indexDownload = CELLS_URL ? fetchCellIndex(CELLS_URL, undefined, dataFetch.fetch) : null;
+indexDownload?.catch(() => undefined);
 // Where this visit's city data comes from, for ?debug.
 let dataSource = CELLS_URL ? 'citywide build (loading)' : 'live (no build configured)';
 
@@ -2593,29 +2598,46 @@ let dataSource = CELLS_URL ? 'citywide build (loading)' : 'live (no build config
  * because it fails quietly: work networks are a likely cause.
  */
 const builtCells = () =>
-  (cellIndexTask ??= CELLS_URL
-    ? fetchCellIndex(CELLS_URL, undefined, dataFetch.fetch)
-        .then((index) => {
-          const base = new URL(
-            CELLS_URL.replace('https://data.subsola.com', dataFetch.base()),
-            location.href,
-          );
-          dataSource = `citywide build (${base.host}${base.pathname.replace(/\/$/, '')})`;
-          return index;
-        })
-        .catch((error: unknown) => {
-          console.warn('[subsola] citywide build index failed, loading live instead', error);
-          const reason = isNetworkFailure(error) ? 'network' : String(error).slice(0, 80);
-          dataSource = `live: the build failed to load (${reason})`;
-          trackEvent('data_fallback', { reason });
-          return null;
-        })
-    : Promise.resolve(null));
+  (cellIndexTask ??=
+    CELLS_URL && indexDownload
+      ? indexDownload
+          .then((index) => {
+            const base = new URL(
+              CELLS_URL.replace('https://data.subsola.com', dataFetch.base()),
+              location.href,
+            );
+            dataSource = `citywide build (${base.host}${base.pathname.replace(/\/$/, '')})`;
+            return index;
+          })
+          .catch((error: unknown) => {
+            console.warn('[subsola] citywide build index failed, loading live instead', error);
+            const reason = isNetworkFailure(error) ? 'network' : String(error).slice(0, 80);
+            dataSource = `live: the build failed to load (${reason})`;
+            trackEvent('data_fallback', { reason });
+            return null;
+          })
+      : Promise.resolve(null));
+
+// The cell under the address, read for the street grid's bearing and kept for the full load, so
+// it is fetched and parsed once. Only that search's load takes it.
+let addressCell: { key: string; signal: AbortSignal; data: Promise<CellData> } | null = null;
+
+/** A built cell, the one already read for the bearing if this is that search's. */
+const fetchBuiltCell = (cellsUrl: string, cell: GridCell, signal: AbortSignal) => {
+  const kept = addressCell;
+  const fresh = () => fetchCell(cellsUrl, cell, signal, dataFetch.fetch);
+  if (!kept) return fresh();
+  const ours = kept.key === cell.key && kept.signal === signal;
+  // Taken once; one left from an earlier search is dropped.
+  if (ours || kept.signal !== signal) addressCell = null;
+  // A failed read for the bearing gets a second try here, as it did when each fetched its own.
+  return ours ? kept.data.catch(fresh) : fresh();
+};
 
 /**
  * Which way to turn the map so the streets at the address run straight up and across, from the
- * built cell under it. The browser keeps the cell, so the full load doesn't fetch it again.
- * North up without a build, or if the cell can't be read.
+ * built cell under it. The full load reuses the cell (`fetchBuiltCell`) rather than fetch it
+ * again. North up without a build, or if the cell can't be read.
  */
 const streetGridBearing = async (
   address: GeocodedAddress,
@@ -2626,7 +2648,9 @@ const streetGridBearing = async (
   const cell = gridCellOf(address.lngLat);
   if (!index || !CELLS_URL || !(cell.key in index.cells)) return 0;
   try {
-    const { streets } = await fetchCell(CELLS_URL, cell, signal, dataFetch.fetch);
+    const data = fetchCell(CELLS_URL, cell, signal, dataFetch.fetch);
+    addressCell = { key: cell.key, signal, data };
+    const { streets } = await data;
     const paths = streets.flatMap((street) =>
       street.geometry.coordinates.map((line) => line.map((point) => frame.toLocal(point))),
     );
@@ -2646,7 +2670,7 @@ const loadGridCell = async (
   const frame = state.frame;
   if (!frame || !CELLS_URL) return;
   const data = await forCell(cell, 'built cell', signal, () =>
-    fetchCell(CELLS_URL, cell, signal, dataFetch.fetch),
+    fetchBuiltCell(CELLS_URL, cell, signal),
   );
   if (!data || signal.aborted) return;
   state.streets = mergeBy(state.streets, data.streets, streetKey);
