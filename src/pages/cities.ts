@@ -72,7 +72,7 @@ export const CITY_FACTS: Partial<Record<RegionId, CityFacts>> = {
   },
   sd: {
     mapAddress: '100 W Broadway, San Diego',
-    permits: ['sdPermits', 'sdPermitsOld'],
+    permits: ['sdPermits', 'sdPermitsOld', 'sdGasPermits', 'sdCrewPermits'],
     mains: ['sdWaterMains', 'sdSewers', 'sdStormDrains', 'sdRecycledMains'],
     unmapped: 'Recycled water mains are drawn in purple, the color locators paint them.',
     serviceLines: 'sdServiceLines',

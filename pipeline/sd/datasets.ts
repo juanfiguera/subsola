@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { SOURCES, type SourceKey } from '../../src/sources/catalog';
 import type { DatasetSpec } from '../datasets';
 import { esriLine, esriPoint, esriPolygon } from '../dc/datasets';
+import { SD_BUILDING_TYPES } from './permits';
 
 /**
  * The City of San Diego's permits from its open data portal, its street layers on
@@ -205,19 +206,29 @@ const layer = (
   optional,
 });
 
-/** Permits cut from the portal's one CSV of every issued approval; both sets come from it. */
-const approvals = (name: SourceKey, match: Record<string, RegExp>): DatasetSpec => ({
+// Building permits are read only for whether they name gas service, and where: never the holder,
+// who is usually the owner of the house.
+export const sdGasPermitSchema = sdPermitSchema
+  .omit({ APPROVAL_PERMIT_HOLDER: true })
+  .extend({ APPROVAL_SCOPE: text });
+
+/** Permits cut from the portal's one CSV of every issued approval; every set comes from it. */
+const approvals = (
+  name: SourceKey,
+  match: Record<string, RegExp>,
+  { schema = sdPermitSchema, optional = false }: { schema?: z.ZodObject; optional?: boolean } = {},
+): DatasetSpec => ({
   name,
   id: SOURCES[name].id,
-  schema: sdPermitSchema,
-  select: Object.keys(sdPermitSchema.shape).join(','),
+  schema,
+  select: Object.keys(schema.shape).join(','),
   pageRows: 5000,
   csv: { url: SOURCES[name].id, match },
-  optional: false,
+  optional,
 });
 
-// Construction permits in the street. Traffic control permits are left out: they're the lane
-// closures for the same digs, and would count each one twice. Accela (2021 on) files them by
+// Construction permits in the street. Traffic control permits are read on their own, as street
+// work: they're often the lane closures for the same digs, and would count each one twice. Accela (2021 on) files them by
 // project type; PTS, before it, by approval type alone. A right of way permit that comes with a
 // development's grading or mapping is filed under that project's type, "Grading, ROW, Mapping -
 // Standalone", though its approval is the same right of way construction permit: 726 of them
@@ -236,6 +247,17 @@ const PERMITS_BEFORE = {
 export const SD_DATASETS: DatasetSpec[] = [
   approvals('sdPermits', PERMITS_NOW),
   approvals('sdPermitsOld', PERMITS_BEFORE),
+  // Lane closures and night work. They have no scope: the holder says whose crew it was.
+  approvals(
+    'sdCrewPermits',
+    { APPROVAL_TYPE: /^(Traffic Control Permit|Construction Noise Permit)$/ },
+    { optional: true },
+  ),
+  approvals(
+    'sdGasPermits',
+    { APPROVAL_TYPE: SD_BUILDING_TYPES, 'PROJECT_TITLE|PROJECT_SCOPE|APPROVAL_SCOPE': /\bgas\b/i },
+    { schema: sdGasPermitSchema, optional: true },
+  ),
   layer('sdStreets', sdStreetSchema, 'objectid', {
     where: "ljurisdic = 'SD' OR rjurisdic = 'SD'",
     optional: false,

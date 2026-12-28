@@ -505,6 +505,10 @@ export const SOURCES = {
   laSignals: laLayer('LADOT/MapServer/30', 'Traffic Signals', 'LADOT', 'surveyed'),
   sdPermits: sdApprovals('Right of way permits (Accela, 2021 on)'),
   sdPermitsOld: sdApprovals('Right of way permits (PTS, before 2021)'),
+  // Who worked in the street, listed as street work and never drawn as a line, and buildings whose
+  // permits name gas service, which put an SDG&E main on the block; see pipeline/sd/permits.ts.
+  sdCrewPermits: sdApprovals('Traffic control and construction noise permits'),
+  sdGasPermits: sdApprovals('Building permits naming gas service'),
   sdStreets: sanGisLayer('Roads_All', 'Road segments', 'SanGIS', 'context'),
   sdBuildings: sanGisLayer('Building_Outlines', 'Building outlines', 'SanGIS', 'context'),
   // Which subdivision map created the lots on each street, and when it was recorded; the date
