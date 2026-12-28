@@ -44,10 +44,15 @@ three months behind (pyosmium-up-to-date refuses to update a file that old).
 
 1. In a browser, open https://download.geofabrik.de/north-america/us/new-york/ and download
    `new-york-latest.osm.pbf` (about 480 MB). A person downloading from the page is what the
-   server is for; robots.txt is about automated clients.
-2. Run `pnpm osm-seed ~/Downloads/new-york-latest.osm.pbf` (needs `osmium-tool`, and `.env.r2`
-   with `R2_ARCHIVE_BUCKET`). It filters the extract, checks it updates from Geofabrik's New York
-   feed, writes the local base, and uploads it as `osm/new-york-seed.osm.pbf`.
+   server is for; robots.txt is about automated clients. The file can arrive with its date in
+   the name instead, as `new-york-261226.osm.pbf`; either works, so pass whichever is in
+   Downloads (`ls ~/Downloads/new-york-*.osm.pbf`).
+2. Run `pnpm osm-seed ~/Downloads/new-york-latest.osm.pbf`, with the file's real name. It needs
+   `osmium-tool`, the R2 keys in `.env.r2`, and `R2_ARCHIVE_BUCKET`, the private archive bucket
+   the nightly uses; if `.env.r2` doesn't set it, give it on the command line:
+   `R2_ARCHIVE_BUCKET=<bucket> pnpm osm-seed <file>`. It filters the extract, checks it updates
+   from Geofabrik's New York feed, writes the local base, and uploads it as
+   `osm/new-york-seed.osm.pbf`.
 3. The next nightly takes the seed in place of its cached base, updates it, and deletes the seed
    once the night is good.
 
