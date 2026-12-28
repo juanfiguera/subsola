@@ -18,8 +18,13 @@ import { osmBasePath } from './paths';
 
 const main = async () => {
   const extract = process.argv[2];
-  if (!extract || !existsSync(extract))
-    throw new Error('Usage: pnpm osm-seed <path to new-york-latest.osm.pbf from Geofabrik>');
+  if (!extract)
+    throw new Error('Usage: pnpm osm-seed <path to the New York .osm.pbf from Geofabrik>');
+  // Geofabrik's file can download as new-york-latest.osm.pbf or with its date, new-york-261226.
+  if (!existsSync(extract))
+    throw new Error(
+      `No file at ${extract}. The download may carry its date in the name: try ls ~/Downloads/new-york-*.osm.pbf`,
+    );
   await mkdir(dirname(osmBasePath), { recursive: true });
   const filtered = `${osmBasePath}.seed.osm.pbf`;
   const header = await filterBase(extract, filtered);
