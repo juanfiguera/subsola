@@ -10,10 +10,11 @@ const ESCAPES: Record<string, string> = {
 export const escapeHtml = (value: unknown) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]!);
 
-// Company suffixes and agencies that read wrong in title case ("Llc"). NYC's geocoder names
-// landmarks in capitals too: "NYPD TIMES SQUARE SUBSTATION", "PS 41".
+// Company suffixes and agencies that read wrong in title case ("Llc"), and the Roman numerals
+// firms number themselves with ("P & T II"). NYC's geocoder names landmarks in capitals too:
+// "NYPD TIMES SQUARE SUBSTATION", "PS 41".
 const ACRONYMS =
-  /\b(Llc|Lp|Llp|Nyc|Dep|Ddc|Dot|Dc|Ddot|Rcn|At&T|Pg&E|Sfpuc|Nypd|Fdny|Mta|Nycha|Cuny|Suny|Nyu|Usps|Ymca|Ywca|Lirr|Dmv|Jfk|Ps|Jhs)\b/g;
+  /\b(Llc|Lp|Llp|Nyc|Dep|Ddc|Dot|Dc|Ddot|Rcn|At&T|Pg&E|Sfpuc|Nypd|Fdny|Mta|Nycha|Cuny|Suny|Nyu|Usps|Ymca|Ywca|Lirr|Dmv|Jfk|Ps|Jhs|Ii|Iii|Iv)\b/g;
 
 export const titleCase = (value: string) =>
   value

@@ -29,7 +29,7 @@ export const groupWork = (
     { geometry: Geometry; surveyed: boolean; records: WorkRecord[] }
   >();
   for (const { row, dataset } of rows) {
-    if (classifyPermit(row.permittypedesc, row.permitteename)) continue;
+    if (classifyPermit(row.permittypedesc, row.permitteename, row.boroughname ?? '')) continue;
     const work = classifyWork(row.permittypedesc, row.permitseriesshortdesc);
     if (!work) continue;
     const { surveyed, geometry } = placePermitRow(row, locateBlock);

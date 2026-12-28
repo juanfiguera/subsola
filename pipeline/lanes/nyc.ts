@@ -226,7 +226,7 @@ async function crewNotes(
         ].join('|');
         if (seen.has(key)) continue;
         const type = (row.permittypedesc ?? '').toUpperCase();
-        const utility = classifyPermit(type, row.permitteename ?? '');
+        const utility = classifyPermit(type, row.permitteename ?? '', row.boroughname ?? '');
         if (!utility || utility === 'capital' || !MAIN_WORK.test(type) || NOT_RUN.test(type))
           continue;
         const offsets = parseLocationNote(note).filter(
@@ -283,7 +283,11 @@ export async function observations(
   for (const row of inspections) {
     count('inspections with a curb distance');
     const type = (row.permittype ?? '').toUpperCase();
-    const utility = classifyPermit(type, row.permitteename ?? '');
+    const utility = classifyPermit(
+      type,
+      row.permitteename ?? '',
+      BOROUGH_BY_LETTER[(row.permitnumber ?? '').charAt(0)] ?? '',
+    );
     if (!utility || utility === 'capital') continue;
     count('utility permit');
     if (!MAIN_WORK.test(type) || NOT_RUN.test(type)) continue;
