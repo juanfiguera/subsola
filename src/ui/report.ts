@@ -658,11 +658,13 @@ const placedBy = (main: MainOutFront) =>
       ? SUBDIVISION_RULE_SHORT
       : main.assumed
         ? 'Inferred, no permit on this block'
-        : main.digSpots
-          ? `Permit location notes (${plural(main.digSpots, 'excavation')})`
-          : main.alongCurb
-            ? 'Inside the nearer curb'
-            : 'Standard offset';
+        : main.gasService
+          ? 'Building permits naming gas service, standard offset'
+          : main.digSpots
+            ? `Permit location notes (${plural(main.digSpots, 'excavation')})`
+            : main.alongCurb
+              ? 'Inside the nearer curb'
+              : 'Standard offset';
 
 const notOnRecordParagraph = (report: LotReport, region: Region) => {
   const note = notOnRecordNote(

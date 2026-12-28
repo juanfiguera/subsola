@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { lotLineNote } from '../../src/frontage';
 import type { Feature, Geometry, Position } from 'geojson';
 import type { LotReport, MainOutFront } from '../../src/report';
+import { BUILDING_PERMIT_HOLDER } from '../../src/sources/gasService';
 import { lotName, type Region } from '../../src/regions';
 import { notOnRecordNote } from '../../src/notOnRecord';
 import type { GeocodedAddress } from '../../src/sources/geocode';
@@ -495,15 +496,18 @@ const placementOf = (main: MainOutFront, region: Region) => {
       placedBy: 'Carried on from the rest of the street; no permit for it on this block',
       confidence: 'inferred' as Confidence,
     };
+  const evidence = main.gasService
+    ? 'Building permits on this block naming gas service, which SDG&E supplies by main'
+    : 'Excavation permits on this block';
   return {
     placement: 'permits' as const,
     placedBy: main.digSpots
       ? `Excavation permits, with the lane set from ${main.digSpots} crew location ${main.digSpots === 1 ? 'note' : 'notes'}`
       : main.alongCurb
-        ? `Excavation permits on this block. ${ALONG_CURB_NOTE}`
+        ? `${evidence}. ${ALONG_CURB_NOTE}`
         : !main.outsideRule && ruleNote(LANE_RULES[region.id], main.utility)
-          ? `Excavation permits on this block. ${ruleNote(LANE_RULES[region.id], main.utility)}`
-          : 'Excavation permits on this block, drawn at a standard offset in the street',
+          ? `${evidence}. ${ruleNote(LANE_RULES[region.id], main.utility)}`
+          : `${evidence}, drawn at a standard offset in the street`,
     confidence: 'block-level' as Confidence,
   };
 };
@@ -767,13 +771,20 @@ export const whatsUnderText = (
     const filers = main.permittees.length
       ? ` Most often filed by: ${main.permittees.join('; ')}`
       : '';
-    // A block known only from permits to open its manholes or store material has no digs to count.
+    // A block known only from permits to open its manholes or store material has no digs to count;
+    // in San Diego, only from buildings' permits naming gas service, filed by their owners.
+    const gasServiceOnly =
+      main.permitsOnBlock === 0 &&
+      main.permittees.length === 1 &&
+      main.permittees[0] === BUILDING_PERMIT_HOLDER;
     const permits =
       main.permitsOnBlock === null
         ? ''
-        : main.permitsOnBlock === 0
-          ? ` No excavation permits on this block, only permits to open its manholes or use the street${years}.${filers}`
-          : ` ${main.permitsOnBlock} ${main.permitsOnBlock === 1 ? 'permit' : 'permits'} on this block${years}.${filers}`;
+        : gasServiceOnly
+          ? ` No excavation permits on this block, only building permits naming gas service${years}.`
+          : main.permitsOnBlock === 0
+            ? ` No excavation permits on this block, only permits to open its manholes or use the street${years}.${filers}`
+            : ` ${main.permitsOnBlock} ${main.permitsOnBlock === 1 ? 'permit' : 'permits'} on this block${years}.${filers}`;
     lines.push(
       `- ${main.label}${size}: about ${main.distanceFromLotLineFt} ft from the lot line as drawn, ${depthText(main.depth)}. Position from: ${main.placedBy}. Confidence: ${main.confidence}.${permits}`,
     );
