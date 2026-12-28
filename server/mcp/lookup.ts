@@ -24,7 +24,7 @@ import {
 } from '../../src/sources/merge';
 import { builtCellsAround, type GridCell } from '../../src/grid';
 import { mergeBy } from '../../src/tiles';
-import { curbsOf } from '../../src/scene/build';
+import { curbsOf } from '../../src/scene/ground';
 import { createFrame, ringsOf, type LocalFrame } from '../../src/scene/local';
 import { distanceMeters } from '../../src/geo';
 import type { StreetRecords } from '../../src/street';

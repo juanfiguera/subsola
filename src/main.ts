@@ -46,7 +46,6 @@ import { lotStreetWork } from './streetWork';
 import { RECYCLED_WATER, UTILITY_KINDS, UTILITY_STYLES, type UtilityKind } from './utilities';
 import {
   createFrame,
-  ringsOf,
   linesOf,
   distance2,
   midpoint,
@@ -54,20 +53,19 @@ import {
   type LocalFrame,
   type Vec2,
 } from './scene/local';
-import { buildAssets, buildGround, emptyScene, piecesOf, type SceneData } from './scene/build';
+import { buildAssets, emptyScene, piecesOf, type SceneData } from './scene/build';
+import {
+  addGround,
+  emptyGround,
+  streetLabels,
+  type GroundGeometry,
+  type GroundStore,
+} from './scene/ground';
 import { LANE_RULES } from './scene/laneRule';
 import { linkAssets } from './scene/assetLinks';
 import { networkOf } from './scene/assetStyle';
 import { CONTEXT_RADIUS_M, lotReportAt, placeStreetSteps } from './street';
-import {
-  geometryKey,
-  groupKey,
-  lotKey,
-  mainKey,
-  mergeAssets,
-  spotKey,
-  streetKey,
-} from './sources/merge';
+import { groupKey, lotKey, mainKey, mergeAssets, spotKey, streetKey } from './sources/merge';
 import { CELL_REACH_M, cellAt, cellsAround, mergeBy, type Cell } from './tiles';
 import { builtCellsAround, gridCellBounds, gridCellOf, type GridCell } from './grid';
 import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from './sources/cells';
@@ -405,14 +403,13 @@ interface AppState {
   /** Aerial tiles for the area; images fill in as they arrive. */
   photo: PhotoTile[] | null;
   /** Curbs, roadbed, sidewalks and buildings as loaded, so cells loaded later merge in. */
-  groundData: GroundData | null;
+  /** The ground built so far, cell by cell; see scene/ground.ts. */
+  groundBuilt: GroundStore;
   /** Comparing digs from this year on; kept from street to street, like the layer switches. */
   since: number | null;
   /** The city the loaded street is in, which decides geocoder, photo, depth rules and wording. */
   region: Region;
 }
-
-type GroundData = Awaited<ReturnType<typeof fetchStreetGeometry>>;
 
 /** Layer switches this browser flipped away from the defaults; see layerPrefs.ts. */
 let layerChoices = readLayerChoices();
@@ -448,7 +445,7 @@ const state: AppState = {
   probe: null,
   digDepthFt: 3,
   photo: null,
-  groundData: null,
+  groundBuilt: emptyGround(),
   since: null,
   region: NYC,
 };
@@ -1372,13 +1369,13 @@ const renderReport = async () => {
   ]);
   const [, hood] = address.label.split(',').map((part) => part.trim());
   // Outer rings of the loaded buildings, for an address set far back from its street.
-  const buildings = (state.groundData?.buildings.features ?? []).flatMap((feature) =>
-    ringsOf(feature.geometry).flatMap((polygon) => (polygon[0] ? [polygon[0]] : [])),
+  const localBuildings = state.groundBuilt.buildings.flatMap((building) =>
+    building.polygon[0] ? [building.polygon[0]] : [],
   );
   const report = lotReportAt(
     state.frame!,
     address,
-    { ...state, buildings },
+    { ...state, localBuildings },
     state.scene,
     state.active,
   );
@@ -2208,7 +2205,7 @@ const loadStreet = async (
     probing: false,
     probe: null,
     photo: photoFor(frame),
-    groundData: null,
+    groundBuilt: emptyGround(),
   });
   detailReads = new Map();
   mergeInOrder = createOrderedMerge(MERGE_PATIENCE_MS);
@@ -2329,8 +2326,7 @@ const loadStreet = async (
       if (signal.aborted) return;
       state.streets = mergeBy(state.streets, streets ?? [], streetKey);
       if (geometry) {
-        state.groundData = mergeGround(state.groundData, geometry);
-        state.scene = { ...state.scene, ...buildGround(frame, state.groundData, state.streets) };
+        addToGround(frame, geometry);
         // Curb valves are placed on the curbs, so the service lines are redone with them.
         void refresh();
       }
@@ -2463,18 +2459,17 @@ const MAX_REACH_M = 450;
 let cellsLoading = 0;
 let extendTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Ground features from two overlapping loads, each kept once. */
-const mergeGround = (existing: GroundData | null, incoming: GroundData): GroundData => {
-  if (!existing) return incoming;
-  const merge = <C extends { features: { geometry: unknown }[] }>(a: C, b: C): C => ({
-    ...a,
-    features: mergeBy(a.features, b.features, geometryKey),
-  });
-  return {
-    curbs: merge(existing.curbs, incoming.curbs),
-    roadbed: merge(existing.roadbed, incoming.roadbed),
-    sidewalks: merge(existing.sidewalks, incoming.sidewalks),
-    buildings: merge(existing.buildings, incoming.buildings),
+/** Builds the new features of a load into the ground, and the street labels again. */
+const addToGround = (frame: LocalFrame, geometry: GroundGeometry) => {
+  state.groundBuilt = addGround(state.groundBuilt, frame, geometry);
+  const { roads, sidewalks, curbs, buildings } = state.groundBuilt;
+  state.scene = {
+    ...state.scene,
+    roads,
+    sidewalks,
+    curbs,
+    buildings,
+    labels: streetLabels(frame, state.streets),
   };
 };
 
@@ -2553,8 +2548,7 @@ const loadCell = async (cell: Cell, signal: AbortSignal) => {
   if (signal.aborted) return;
   state.streets = mergeBy(state.streets, streets ?? [], streetKey);
   if (geometry) {
-    state.groundData = mergeGround(state.groundData, geometry);
-    state.scene = { ...state.scene, ...buildGround(frame, state.groundData, state.streets) };
+    addToGround(frame, geometry);
   }
   state.photo = withPhoto(photoFor(frame, cell.bounds, 1));
   if (state.ground === 'photo') loadPhoto();
@@ -2777,8 +2771,7 @@ const loadGridCell = async (
   await mergeInOrder(download, (data) => {
     if (!data || signal.aborted) return;
     state.streets = mergeBy(state.streets, data.streets, streetKey);
-    state.groundData = mergeGround(state.groundData, data.ground);
-    state.scene = { ...state.scene, ...buildGround(frame, state.groundData, state.streets) };
+    addToGround(frame, data.ground);
     addPermitGroups(frame, data.permitGroups);
     addWorkGroups(frame, data.workGroups);
     state.serviceLots = mergeBy(state.serviceLots, data.serviceLots, lotKey);
@@ -2808,15 +2801,15 @@ const markBuiltStatuses = () => {
   if (state.region === SJ) return markBuiltSjStatuses();
   if (state.region === MIA) return markBuiltMiaStatuses();
   if (state.region !== NYC) return markBuiltDcStatuses();
-  const ground = state.groundData;
+  const ground = state.groundBuilt;
   const records = state.permitGroups.flatMap((group) => group.properties.permits);
   const connections = [...state.connectionPermits.values()].flat();
   const counts: Partial<Record<SourceKey, number>> = {
     centerline: state.streets.length,
-    curbs: ground?.curbs.features.length ?? 0,
-    roadbed: ground?.roadbed.features.length ?? 0,
-    sidewalks: ground?.sidewalks.features.length ?? 0,
-    buildings: ground?.buildings.features.length ?? 0,
+    curbs: ground.counts.curbs,
+    roadbed: ground.counts.roadbed,
+    sidewalks: ground.counts.sidewalks,
+    buildings: ground.counts.buildings,
     permitsCurrent: records.filter((record) => record.dataset === 'permitsCurrent').length,
     permitsHistoric: records.filter((record) => record.dataset === 'permitsHistoric').length,
     serviceLines: state.serviceLots.length,
@@ -2849,7 +2842,7 @@ const markBuiltStatuses = () => {
 
 /** DC's sources card: its own layers, counted from what the build brought in. */
 const markBuiltDcStatuses = () => {
-  const ground = state.groundData;
+  const ground = state.groundBuilt;
   const fromSource = (key: SourceKey) =>
     state.assets.filter(
       (asset) =>
@@ -2858,10 +2851,10 @@ const markBuiltDcStatuses = () => {
   const counts: Partial<Record<SourceKey, number>> = {
     dcPermits: state.permitGroups.flatMap((group) => group.properties.permits).length,
     dcBlocks: state.streets.length,
-    dcCurbs: ground?.curbs.features.length ?? 0,
-    dcRoads: ground?.roadbed.features.length ?? 0,
-    dcSidewalks: ground?.sidewalks.features.length ?? 0,
-    dcBuildings: ground?.buildings.features.length ?? 0,
+    dcCurbs: ground.counts.curbs,
+    dcRoads: ground.counts.roadbed,
+    dcSidewalks: ground.counts.sidewalks,
+    dcBuildings: ground.counts.buildings,
     dcElevations: state.spots.length,
     dcHydrants: fromSource('dcHydrants'),
     dcInlets: fromSource('dcInlets'),
@@ -2878,15 +2871,15 @@ const markBuiltDcStatuses = () => {
 
 /** San Francisco's sources card, counted the same way. */
 const markBuiltSfStatuses = () => {
-  const ground = state.groundData;
+  const ground = state.groundBuilt;
   const fromSource = (key: SourceKey) =>
     state.assets.filter((asset) => asset.properties.sourceKey === key).length;
   const counts: Partial<Record<SourceKey, number>> = {
     sfPermits: state.permitGroups.flatMap((group) => group.properties.permits).length,
     sfStreets: state.streets.length,
-    sfCurbs: ground?.curbs.features.length ?? 0,
-    sfRoads: ground?.roadbed.features.length ?? 0,
-    sfBuildings: ground?.buildings.features.length ?? 0,
+    sfCurbs: ground.counts.curbs,
+    sfRoads: ground.counts.roadbed,
+    sfBuildings: ground.counts.buildings,
     sfSewerNodes: fromSource('sfSewerNodes'),
     sfHydrantsLow: fromSource('sfHydrantsLow'),
     sfHydrantsHigh: fromSource('sfHydrantsHigh'),
@@ -2899,14 +2892,14 @@ const markBuiltSfStatuses = () => {
 
 /** Los Angeles's sources card, counted the same way. */
 const markBuiltLaStatuses = () => {
-  const ground = state.groundData;
+  const ground = state.groundBuilt;
   const fromSource = (key: SourceKey) =>
     state.assets.filter((asset) => asset.properties.sourceKey === key).length;
   const counts: Partial<Record<SourceKey, number>> = {
     laPermitsArchived: state.permitGroups.flatMap((group) => group.properties.permits).length,
     laStreets: state.streets.length,
-    laBuildings: ground?.buildings.features.length ?? 0,
-    laSidewalks: ground?.sidewalks.features.length ?? 0,
+    laBuildings: ground.counts.buildings,
+    laSidewalks: ground.counts.sidewalks,
     laSewers: state.mains.filter((main) => main.source === 'laSewers').length,
     laSideSewers: state.mains.filter((main) => main.source === 'laSideSewers').length,
     laStormDrains: state.mains.filter((main) => main.source === 'laStormDrains').length,
@@ -2922,14 +2915,14 @@ const markBuiltLaStatuses = () => {
 
 /** San Diego's sources card, counted the same way. */
 const markBuiltSdStatuses = () => {
-  const ground = state.groundData;
+  const ground = state.groundBuilt;
   const fromSource = (key: SourceKey) =>
     state.assets.filter((asset) => asset.properties.sourceKey === key).length;
   const records = state.permitGroups.flatMap((group) => group.properties.permits);
   const counts: Partial<Record<SourceKey, number>> = {
     sdPermits: records.length,
     sdStreets: state.streets.length,
-    sdBuildings: ground?.buildings.features.length ?? 0,
+    sdBuildings: ground.counts.buildings,
     sdSewers: state.mains.filter((main) => main.source === 'sdSewers').length,
     sdWaterMains: state.mains.filter((main) => main.source === 'sdWaterMains').length,
     sdStormDrains: state.mains.filter((main) => main.source === 'sdStormDrains').length,
@@ -2947,13 +2940,13 @@ const markBuiltSdStatuses = () => {
 
 /** Seattle's sources card, counted the same way. */
 const markBuiltSeaStatuses = () => {
-  const ground = state.groundData;
+  const ground = state.groundBuilt;
   const fromSource = (key: SourceKey) =>
     state.assets.filter((asset) => asset.properties.sourceKey === key).length;
   const counts: Partial<Record<SourceKey, number>> = {
     seaPermits: state.permitGroups.flatMap((group) => group.properties.permits).length,
     seaStreets: state.streets.length,
-    seaBuildings: ground?.buildings.features.length ?? 0,
+    seaBuildings: ground.counts.buildings,
     seaSewers: state.mains.filter((main) => main.source === 'seaSewers').length,
     seaWaterMains: state.mains.filter((main) => main.source === 'seaWaterMains').length,
     seaServiceLines: state.serviceLots.length,
@@ -2971,7 +2964,7 @@ const markBuiltSeaStatuses = () => {
 
 /** Denver's sources card, counted the same way. */
 const markBuiltDenStatuses = () => {
-  const ground = state.groundData;
+  const ground = state.groundBuilt;
   const fromSource = (key: SourceKey) =>
     state.assets.filter(
       (asset) =>
@@ -2980,7 +2973,7 @@ const markBuiltDenStatuses = () => {
   const counts: Partial<Record<SourceKey, number>> = {
     denPermits: state.permitGroups.flatMap((group) => group.properties.permits).length,
     denStreets: state.streets.length,
-    denBuildings: ground?.buildings.features.length ?? 0,
+    denBuildings: ground.counts.buildings,
     denSewers: state.mains.filter((main) => main.source === 'denSewers').length,
     denStormDrains: state.mains.filter((main) => main.source === 'denStormDrains').length,
     denServiceLines: state.serviceLots.length,
@@ -2998,7 +2991,7 @@ const markBuiltChiStatuses = () => {
   const counts: Partial<Record<SourceKey, number>> = {
     chiPermits: state.permitGroups.flatMap((group) => group.properties.permits).length,
     chiStreets: state.streets.length,
-    chiBuildings: state.groundData?.buildings.features.length ?? 0,
+    chiBuildings: state.groundBuilt.counts.buildings,
   };
   for (const [key, count] of Object.entries(counts))
     setStatus(key as SourceKey, { state: 'ok', count });
@@ -3012,7 +3005,7 @@ const markBuiltDalStatuses = () => {
     dalPermitLines: records,
     dalPermitPoints: records,
     dalStreets: state.streets.length,
-    dalBuildings: state.groundData?.buildings.features.length ?? 0,
+    dalBuildings: state.groundBuilt.counts.buildings,
     dalServiceLines: state.serviceLots.length,
   };
   for (const [key, count] of Object.entries(counts))
@@ -3029,7 +3022,7 @@ const markBuiltSjStatuses = () => {
     sjPermitPoints: records,
     sjPermitParcels: records,
     sjStreets: state.streets.length,
-    sjBuildings: state.groundData?.buildings.features.length ?? 0,
+    sjBuildings: state.groundBuilt.counts.buildings,
     sjSewers: state.mains.filter((main) => main.source === 'sjSewers').length,
     sjStormDrains: state.mains.filter((main) => main.source === 'sjStormDrains').length,
     sjSewerManholes: fromSource('sjSewerManholes'),
@@ -3053,7 +3046,7 @@ const markBuiltMiaStatuses = () => {
     miaPermitAreas: records,
     miaBoundary: 1,
     miaStreets: state.streets.length,
-    miaBuildings: state.groundData?.buildings.features.length ?? 0,
+    miaBuildings: state.groundBuilt.counts.buildings,
     miaStormDrains: state.mains.filter((main) => main.source === 'miaStormDrains').length,
     miaInlets: fromSource('miaInlets'),
     miaStormManholes: fromSource('miaStormManholes'),
