@@ -4,6 +4,7 @@ import { sinceChoices, splitAtYear, type UtilitySummary } from '../brief';
 import type { RecordsFreshness } from './freshness';
 import type { AssetProperties } from '../sources/assets';
 import type { PermitGroupProperties, PermitRecord } from '../sources/permits';
+import { onlyGasService } from '../sources/gasService';
 import { WORK_LABELS, type WorkGroupProperties } from '../sources/work';
 import { shownHolder } from '../sources/holders';
 import { permitDateText, permitDay } from '../sources/permitDay';
@@ -441,7 +442,7 @@ const runCardBody = (
     <span class="hood" style="--hood:${style.color}">${style.label}</span>
     <h1 class="card-title">${escapeHtml(prettyAddress(street.split(' between ')[0] ?? street))}</h1>
     ${confidenceTag('block-level')}
-    <p class="hero-line">${escapeHtml(props.count ? `${plural(props.count, 'excavation permit')} on this block` : `No excavation permits on this block, only ${plural(props.permits.length, 'permit')} to open its manholes or use the sidewalk`)}${props.firstYear ? escapeHtml(`, ${props.firstYear === props.lastYear ? props.firstYear : `${props.firstYear} to ${props.lastYear}`}`) : ''}. Most recent permittee: ${escapeHtml(owner.replace(/\.$/, ''))}.</p>
+    <p class="hero-line">${escapeHtml(props.count ? `${plural(props.count, 'excavation permit')} on this block` : onlyGasService(props.count, props.permits) ? `No excavation permits on this block, only ${plural(props.permits.length, 'building permit')} naming gas service, which SDG&E supplies by main` : `No excavation permits on this block, only ${plural(props.permits.length, 'permit')} to open its manholes or use the sidewalk`)}${props.firstYear ? escapeHtml(`, ${props.firstYear === props.lastYear ? props.firstYear : `${props.firstYear} to ${props.lastYear}`}`) : ''}. Most recent permittee: ${escapeHtml(owner.replace(/\.$/, ''))}.</p>
     ${liveUntil ? `<p class="live-banner"><span class="live-dot" aria-hidden="true"></span>Street opening permitted until ${escapeHtml(liveUntil)}</p>` : ''}
     ${depthBlock(props.utility)}
     ${flowBlock(flow)}

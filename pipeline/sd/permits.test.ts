@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifySdPermit } from './permits';
+import { classifySdPermit, namesGasService, sdCrewOwner, sdHundredBlock } from './permits';
 import { atPermitOffice, sdPermitDates, sdPermitStreet } from './build';
 import { csvRowMatches } from '../csv';
 import { SD_DATASETS, sdPermitSchema } from './datasets';
@@ -224,5 +224,90 @@ describe('atPermitOffice', () => {
     expect(atPermitOffice([-117.163345, 32.718317])).toBe(true);
     expect(atPermitOffice([-117.163257387, 32.717787035])).toBe(true);
     expect(atPermitOffice([-117.1612, 32.7193])).toBe(false);
+  });
+});
+
+describe('utility crews in the street', () => {
+  const matchOf = (name: string) => SD_DATASETS.find((spec) => spec.name === name)!.csv!.match;
+
+  it('downloads only traffic control and construction noise permits', () => {
+    const crews = matchOf('sdCrewPermits');
+    expect(csvRowMatches({ APPROVAL_TYPE: 'Traffic Control Permit' }, crews)).toBe(true);
+    expect(csvRowMatches({ APPROVAL_TYPE: 'Construction Noise Permit' }, crews)).toBe(true);
+    expect(csvRowMatches({ APPROVAL_TYPE: 'Transportation Permit' }, crews)).toBe(false);
+  });
+
+  it('names a utility company from the holder, and never a contractor or a person', () => {
+    // Holders as the city filed them in 2026.
+    expect(sdCrewOwner('SDG&E')).toBe('SDG&E');
+    expect(sdCrewOwner('AT&T CALIFORNIA')).toBe('AT&T');
+    expect(sdCrewOwner('Charter Communications')).toBe('Spectrum');
+    expect(sdCrewOwner('COX COMMUNICATIONS INC')).toBe('Cox');
+    expect(sdCrewOwner('MCImetro Access Transmission Services LLC')).toBe('Verizon');
+    expect(sdCrewOwner('ARIUM NETWORKS')).toBe('Telecom provider');
+    expect(sdCrewOwner('Traffic Management Inc')).toBeNull();
+    expect(sdCrewOwner('Albert Dechico')).toBeNull();
+    expect(sdCrewOwner(null)).toBeNull();
+  });
+});
+
+describe('building permits naming gas service', () => {
+  const matchOf = (name: string) => SD_DATASETS.find((spec) => spec.name === name)!.csv!.match;
+
+  it('downloads plumbing, mechanical and building permits that say gas, anywhere in their text', () => {
+    const gas = matchOf('sdGasPermits');
+    const row = (type: string, scope: string) => ({ APPROVAL_TYPE: type, APPROVAL_SCOPE: scope });
+    expect(
+      csvRowMatches(
+        row(
+          'No-Plan - Residential - Combination Mech/Elec/Plum',
+          '40 gallon natural gas water heater',
+        ),
+        gas,
+      ),
+    ).toBe(true);
+    expect(
+      csvRowMatches({ APPROVAL_TYPE: 'Plumbing Pmt', PROJECT_SCOPE: 'Relocate gas meter' }, gas),
+    ).toBe(true);
+    expect(csvRowMatches(row('Plumbing Pmt', 'Water heater replacement'), gas)).toBe(false);
+    // Street permits are read as digs, not here.
+    expect(
+      csvRowMatches(
+        row('Approval - Construction - Right Of Way Pmt-Const Plan', 'gas service'),
+        gas,
+      ),
+    ).toBe(false);
+    expect(csvRowMatches(row('Approval - Construction - Fire Pmt - Suppression', 'gas'), gas)).toBe(
+      false,
+    );
+  });
+
+  it("reads SDG&E's gas, not gasoline, medical gas or propane", () => {
+    // Scopes as the city filed them in 2025 and 2026.
+    for (const scope of [
+      '40 Gallon natural gas water heater replacement like for like',
+      'Replace existing gas meter',
+      'The gas line from the meter to the house had a leak,',
+      'Replace gas FAU and AC, with new heat pump and Air Handler',
+      'new gas fireplace',
+    ])
+      expect(namesGasService(scope)).toBe(true);
+    for (const scope of [
+      'tenant improvement of an existing gas station. Work to include a fuel island upgrade',
+      'electrical, mechanical, plumbing & medical gas work at (E) dental office',
+      'gas/propane line runs to pool equipment',
+      'new equipment pads for future bulk gas storage tanks',
+      'a new methane gas detection system in the garage',
+      'Water heater replacement',
+    ])
+      expect(namesGasService(scope)).toBe(false);
+  });
+
+  it('shows the hundred block, never the building’s address', () => {
+    expect(sdHundredBlock('4020 San Ardo Cv, San Diego, CA')).toBe('4000 block of San Ardo Cv');
+    expect(sdHundredBlock('4065 1/3 Carmel Brooks Wy, San Diego, CA')).toBe(
+      '4000 block of Carmel Brooks Wy',
+    );
+    expect(sdHundredBlock('45 05th Av')).toBe('0 block of 5th Av');
   });
 });

@@ -52,4 +52,14 @@ describe('csvRowMatches', () => {
     expect(csvRowMatches({ TYPE: 'Right of Way - Dry Utilities', KIND: 'C' }, match)).toBe(false);
     expect(csvRowMatches({ TYPE: 'Right of Way - Dry Utilities' }, match)).toBe(false);
   });
+
+  it('takes any of the columns a key names', () => {
+    const match = { TYPE: /^Plumbing/, 'TITLE|SCOPE': /\bgas\b/i };
+    expect(csvRowMatches({ TYPE: 'Plumbing Pmt', SCOPE: 'New gas water heater' }, match)).toBe(
+      true,
+    );
+    expect(csvRowMatches({ TYPE: 'Plumbing Pmt', TITLE: 'Gas line repair' }, match)).toBe(true);
+    expect(csvRowMatches({ TYPE: 'Plumbing Pmt', SCOPE: 'Water heater' }, match)).toBe(false);
+    expect(csvRowMatches({ TYPE: 'Sign', SCOPE: 'Gas line' }, match)).toBe(false);
+  });
 });

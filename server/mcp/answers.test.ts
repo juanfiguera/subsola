@@ -1,3 +1,4 @@
+import { BUILDING_PERMIT_HOLDER } from '../../src/sources/gasService';
 import { describe, expect, it } from 'vitest';
 import type { Feature, Geometry } from 'geojson';
 import {
@@ -716,5 +717,35 @@ describe('San Diego permit lines outside the joint trench rule', () => {
       'Excavation permits on this block, drawn at a standard offset in the street',
     );
     expect(electric!.placedBy).toContain('SDM-109 and SDM-111');
+  });
+  it('says gas known only from building permits came from them, with no digs and no filer', () => {
+    const { structured, text } = whatsUnderAnswer({
+      ...input,
+      serviceLots: [],
+      address: { ...nycAddress, label: '4365 Mount Abernathy Ave, San Diego', bbl: undefined },
+      region: SD,
+      report: report({
+        bbl: null,
+        mains: [
+          main({
+            utility: 'gas',
+            digs: 0,
+            firstYear: 2025,
+            lastYear: 2026,
+            permittees: [BUILDING_PERMIT_HOLDER],
+            outsideRule: true,
+            gasService: true,
+          }),
+        ],
+      }),
+    });
+    expect(structured.utilities[0]!.placedBy).toBe(
+      'Building permits on this block naming gas service, which SDG&E supplies by main, drawn at a standard offset in the street',
+    );
+    expect(text).toContain(
+      'No excavation permits on this block, only building permits naming gas service (2025 to 2026).',
+    );
+    expect(text).not.toContain('manholes');
+    expect(text).not.toContain('Most often filed by');
   });
 });
