@@ -36,7 +36,20 @@ describe('classifyPermit', () => {
     ['COMMERCIAL REFUSE CONTAINER', 'AVID WASTE SYSTEMS, INC.', null],
     ['REPLACE SIDEWALK', 'HOMEOWNER', null],
   ])('%s by %s -> %s', (type, permittee, expected) => {
-    expect(classifyPermit(type, permittee)).toBe(expected);
+    expect(classifyPermit(type, permittee, 'MANHATTAN')).toBe(expected);
+  });
+
+  it.each([
+    ['MANHATTAN', 'steam'],
+    ['Manhattan', 'steam'],
+    // No borough on the row: keep the permit's own word for it.
+    ['', 'steam'],
+    // Con Edison's steam system is Manhattan only; these are plumbers' building heating work.
+    ['BRONX', null],
+    ['BROOKLYN', null],
+    ['QUEENS', null],
+  ])('REPAIR STEAM in %s -> %s', (borough, expected) => {
+    expect(classifyPermit('REPAIR STEAM', 'MARIC MECHANICAL, INC.', borough)).toBe(expected);
   });
 });
 

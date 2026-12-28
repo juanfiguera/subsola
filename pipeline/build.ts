@@ -208,7 +208,11 @@ const main = async () => {
     for (const dataset of ['permitsCurrent', 'permitsHistoric'] as PermitDataset[]) {
       const counts = { read: 0, rejected: 0 };
       for await (const row of readRows({ ...specOf(dataset), schema: permitSchema }, counts)) {
-        const utility = classifyPermit(row.permittypedesc, row.permitteename);
+        const utility = classifyPermit(
+          row.permittypedesc,
+          row.permitteename,
+          row.boroughname ?? '',
+        );
         const borough = row.boroughname ?? '';
         if (utility) {
           const tally = (stats.permits[borough] ??= { utilityRows: 0, withGeometry: 0, placed: 0 });
@@ -261,7 +265,7 @@ const main = async () => {
       for (const { row, dataset } of rows) {
         if (!placed.has(`${dataset}|${row.permitnumber}`)) continue;
         const borough = row.boroughname ?? '';
-        const tally = classifyPermit(row.permittypedesc, row.permitteename)
+        const tally = classifyPermit(row.permittypedesc, row.permitteename, row.boroughname ?? '')
           ? stats.permits[borough]
           : stats.work[borough];
         if (tally) tally.placed += 1;
