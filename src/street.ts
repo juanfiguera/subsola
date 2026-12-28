@@ -233,6 +233,8 @@ export const lotReportAt = (
     streets?: StreetSegment[];
     /** Building outer rings in lng/lat, for the same. */
     buildings?: Position[][];
+    /** Or the same already in the frame's meters, as the app's built ground keeps them. */
+    localBuildings?: Vec2[][];
   },
   placed: Pick<PlacedStreet, 'runs' | 'services' | 'digSpots'>,
   active: ActiveWork[],
@@ -247,7 +249,11 @@ export const lotReportAt = (
         label: street.label,
         paths: street.geometry.coordinates.map((line) => line.map((point) => frame.toLocal(point))),
       })),
-      buildingsNear(frame, origin, records.buildings ?? []),
+      records.localBuildings
+        ? records.localBuildings.filter((ring) =>
+            ring.some((point) => distance2(point, origin) <= OWN_BUILDING_SEARCH_M),
+          )
+        : buildingsNear(frame, origin, records.buildings ?? []),
       origin,
     ),
     bbl: address.bbl ?? lotOf(address, records.serviceLots),

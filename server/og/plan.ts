@@ -7,7 +7,7 @@ import { geometryKey, groupKey, mainKey, spotKey, streetKey } from '../../src/so
 import { streetsAgree, type StreetSegment } from '../../src/sources/streets';
 import { builtCellsAround } from '../../src/grid';
 import { mergeBy } from '../../src/tiles';
-import { curbsOf } from '../../src/scene/build';
+import { curbsOf } from '../../src/scene/ground';
 import { createFrame, type LocalFrame, type Vec2 } from '../../src/scene/local';
 import { placeStreet, type StreetRecords } from '../../src/street';
 import { distanceMeters } from '../../src/geo';

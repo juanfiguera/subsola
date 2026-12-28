@@ -1,4 +1,4 @@
-import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import type { Feature, Geometry } from 'geojson';
 import type { PermitGroupProperties } from '../sources/permits';
 import type { AssetFeature, AssetKind } from '../sources/assets';
 import type { SewerFlow } from './slope';
@@ -6,19 +6,16 @@ import type { StreetSegment, SubdivisionStreet } from '../sources/streets';
 import { depthStandards, drawnDepthFt } from '../depth';
 import type { UtilityKind } from '../utilities';
 import { isRecycled, type SurveyedMain } from '../sources/mains';
-import { streetName } from '../ui/dom';
 import type { ServiceLine } from './services';
 import type { DigSpot } from './digSpots';
 import { LANE_GAP_M, LATERAL_M, ruleLateralM, type LaneRule } from './laneRule';
+import { addGround, emptyGround, streetLabels, type GroundGeometry } from './ground';
 import {
   closestOnPolyline,
   densify,
-  headingDegrees,
   linesOf,
-  midpoint,
   offsetPolyline,
   pointsOf,
-  ringsOf,
   sideOffset,
   straighten,
   STRAIGHT_WITHIN_M,
@@ -369,60 +366,15 @@ export const buildAssets = (frame: LocalFrame, assets: AssetFeature[]): ScenePoi
   }));
 
 /** Curb lines in local meters, which place crews' dig notes and the curb valve. */
-export const curbsOf = (frame: LocalFrame, curbs: FeatureCollection): Vec2[][] =>
-  curbs.features.flatMap((f) =>
-    linesOf(f.geometry).map((line) => line.map((p) => frame.toLocal(p))),
-  );
-
+/**
+ * Every feature's ground built at once, with the streets' labels. The app adds each cell's to a
+ * GroundStore as it arrives instead (ground.ts); this is the same, for everything in one go.
+ */
 export const buildGround = (
   frame: LocalFrame,
-  geometry: {
-    curbs: FeatureCollection;
-    roadbed: FeatureCollection;
-    sidewalks: FeatureCollection;
-    buildings: FeatureCollection;
-  },
+  geometry: GroundGeometry,
   streets: StreetSegment[],
 ): Pick<SceneData, 'roads' | 'sidewalks' | 'curbs' | 'buildings' | 'labels'> => {
-  const project = (ring: number[][]) => ring.map((p) => frame.toLocal(p));
-  const polygonsOf = (collection: FeatureCollection) =>
-    collection.features.flatMap((f) => ringsOf(f.geometry).map((poly) => poly.map(project)));
-  const roads = polygonsOf(geometry.roadbed);
-  const sidewalks = polygonsOf(geometry.sidewalks);
-  const curbs = curbsOf(frame, geometry.curbs);
-  const buildings = geometry.buildings.features.flatMap((f) =>
-    ringsOf(f.geometry).map((poly) => ({
-      polygon: poly.map(project),
-      heightM: Math.max(3, Number(f.properties?.heightM) || 0),
-    })),
-  );
-
-  // One label per street, on its longest segment, laid flat along the road like paint.
-  const longest = new Map<string, { path: Vec2[]; length: number }>();
-  const pathsByStreet = new Map<string, Vec2[][]>();
-  for (const street of streets) {
-    for (const line of street.geometry.coordinates) {
-      const path = line.map((p) => frame.toLocal(p));
-      pathsByStreet.set(street.label, [...(pathsByStreet.get(street.label) ?? []), path]);
-      const length = path
-        .slice(1)
-        .reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i]![0], p[1] - path[i]![1]), 0);
-      const current = longest.get(street.label);
-      if (!current || length > current.length) longest.set(street.label, { path, length });
-    }
-  }
-  const labels = [...longest.entries()].map(([text, { path }]) => {
-    let angle = headingDegrees(path);
-    // Keep text upright from the default camera.
-    if (angle > 90) angle -= 180;
-    if (angle < -90) angle += 180;
-    return {
-      text: streetName(text),
-      position: midpoint(path),
-      angle,
-      paths: pathsByStreet.get(text) ?? [path],
-    };
-  });
-
-  return { roads, sidewalks, curbs, buildings, labels };
+  const { roads, sidewalks, curbs, buildings } = addGround(emptyGround(), frame, geometry);
+  return { roads, sidewalks, curbs, buildings, labels: streetLabels(frame, streets) };
 };
