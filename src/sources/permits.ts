@@ -56,11 +56,21 @@ const TELECOM_COMPANIES =
  * (dumpsters, sidewalk repair, crane placement, and so on).
  * Order matters: permit types like "REPAIR ELECTRIC/COMMUNICATIONS" are shared between
  * Con Edison and telecom carriers, so the permittee breaks the tie.
+ * `borough` is DOT's borough name; blank when the row has none.
  */
-export const classifyPermit = (type: string, permittee: string): UtilityKind | null => {
+export const classifyPermit = (
+  type: string,
+  permittee: string,
+  borough: string,
+): UtilityKind | null => {
   const t = type.toUpperCase();
   const who = permittee.toUpperCase();
-  if (/STEAM/.test(t)) return 'steam';
+  if (/STEAM/.test(t)) {
+    // Con Edison's steam mains run only in Manhattan. "Steam" permits elsewhere are building
+    // heating work by plumbers, not a district line, so they stay plain street work.
+    const known = borough.trim().toUpperCase();
+    return known && known !== 'MANHATTAN' ? null : 'steam';
+  }
   if (/GAS/.test(t)) return 'gas';
   if (/SEWER|CATCH BASIN/.test(t)) return 'sewer';
   if (/WATER|HYDRANT/.test(t)) return 'water';
@@ -282,7 +292,7 @@ export const groupPermits = (
     { geometry: Geometry; surveyed: boolean; records: PermitRecord[] }
   >();
   for (const { row, dataset } of rows) {
-    const utility = classifyPermit(row.permittypedesc, row.permitteename);
+    const utility = classifyPermit(row.permittypedesc, row.permitteename, row.boroughname ?? '');
     if (!utility) continue;
     const { surveyed, geometry } = placePermitRow(row, locateBlock);
     if (!geometry || !keep(geometry)) continue;
