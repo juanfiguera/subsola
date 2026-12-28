@@ -4,7 +4,10 @@ name: Nightly build
 # A full rebuild takes about 90 minutes and also picks up rows the cities deleted or corrected.
 on:
   schedule:
-    - cron: '0 8 * * *' # 4 am in New York during daylight time, 3 am in winter
+    # Overnight in every city we read, from New York (3:37 am in winter) to the Pacific (12:37 am),
+    # so the run reads the cities' portals when their own users are fewest. Off the hour because
+    # GitHub says schedules at the start of an hour are the likeliest to be delayed.
+    - cron: '37 8 * * *'
   workflow_dispatch:
 
 concurrency:
