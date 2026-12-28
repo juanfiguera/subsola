@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownerName, prettyAddress, streetName } from './dom';
+import { ownerName, prettyAddress, streetName, titleCase } from './dom';
 
 describe('streetName', () => {
   it('keeps a DC quadrant in capitals', () => {
@@ -41,5 +41,12 @@ describe('prettyAddress', () => {
   it("keeps the agencies in NYC's landmark names in capitals", () => {
     expect(prettyAddress('NYPD TIMES SQUARE SUBSTATION')).toBe('NYPD Times Square Substation');
     expect(prettyAddress('PS 41 GREENWICH VILLAGE SCHOOL')).toBe('PS 41 Greenwich Village School');
+  });
+});
+
+describe('titleCase', () => {
+  it('keeps the Roman numerals in company names', () => {
+    expect(titleCase('P & T II CONTRACTING CORP.')).toBe('P & T II Contracting Corp.');
+    expect(titleCase('JLJ IV ENTERPRISES,INC.')).toBe('Jlj IV Enterprises,Inc.');
   });
 });
