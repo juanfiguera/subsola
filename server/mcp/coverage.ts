@@ -85,7 +85,7 @@ export const COVERAGE: Partial<Record<RegionId, CityCoverage>> = {
     serviceLines: { none: 'Not published' },
   },
   sd: {
-    permits: ['sdPermits', 'sdPermitsOld'],
+    permits: ['sdPermits', 'sdPermitsOld', 'sdGasPermits', 'sdCrewPermits'],
     pipes: [
       { source: 'sdSewers', label: 'Sewer', utility: 'sewer' },
       { source: 'sdWaterMains', label: 'Water', utility: 'water' },

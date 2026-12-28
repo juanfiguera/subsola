@@ -73,7 +73,8 @@ export interface DatasetSpec {
   };
   /**
    * Set for a dataset a portal publishes only as one CSV file. The rows whose columns match each
-   * pattern are kept, with the `select` columns, as text.
+   * pattern are kept, with the `select` columns, as text. A key may name several columns,
+   * "TITLE|SCOPE", any of which can match.
    */
   csv?: { url: string; match: Record<string, RegExp> };
   /** The Socrata portal's resource URL, for a dataset not on NYC Open Data. */

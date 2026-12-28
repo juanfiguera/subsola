@@ -1,13 +1,22 @@
-import type { Geometry } from 'geojson';
+import type { Feature, Geometry } from 'geojson';
 import type { z } from 'zod';
 import { permitGroupFeature, scrubPurpose, type PermitRecord } from '../../src/sources/permits';
+import { byPermitDayDesc } from '../../src/sources/permitDay';
+import { BUILDING_PERMIT_HOLDER, SD_GAS_SERVICE_TYPE } from '../../src/sources/gasService';
+import type { WorkGroupProperties, WorkRecord } from '../../src/sources/work';
 import { gridCellOf } from '../../src/grid';
 import { SD_BOROUGH } from '../../src/sources/sdGeocode';
 import type { BuiltMainRow } from '../../src/sources/mains';
 import { everyCell, middleCell } from '../placement';
 import { asset, ringsToPolygons, type DcBuildTools } from '../dc/build';
 import { createBlockIndex, permitStreet, type DcBlock } from '../dc/blocks';
-import { classifySdPermit } from './permits';
+import {
+  classifySdPermit,
+  namesGasService,
+  SAME_DIG_DAYS,
+  sdCrewOwner,
+  sdHundredBlock,
+} from './permits';
 import { endKey, stormDrainCover, stormDrainMaterial, stormDrainSizeIn } from './drains';
 import { buildSdServices } from './services';
 import { subdivisionOf, subdivisionStreets } from './subdivisions';
@@ -16,6 +25,7 @@ import type {
   sdInletSchema,
   sdLightSchema,
   sdLotSchema,
+  sdGasPermitSchema,
   sdManholeSchema,
   sdPermitSchema,
   sdPolygonSchema,
@@ -412,7 +422,15 @@ export const buildSd = async ({ shardDataset, readRows, shards }: DcBuildTools) 
     'assets',
   );
 
-  return groupSdPermits([readRows('sdPermits'), readRows('sdPermitsOld')], blocks, shards);
+  return groupSdPermits(
+    {
+      rightOfWay: [readRows('sdPermits'), readRows('sdPermitsOld')],
+      gas: [readRows('sdGasPermits')],
+      crews: [readRows('sdCrewPermits')],
+    },
+    blocks,
+    shards,
+  );
 };
 
 // Owners of the recycled water mains other than the city, in their own names.
@@ -430,19 +448,64 @@ const sentenceCase = (text: string) => {
   return lower ? `${lower[0]!.toUpperCase()}${lower.slice(1)}` : lower;
 };
 
-/** Groups the permits by block and utility, as the other cities' are. Returns how many groups. */
+type PermitRow = z.infer<typeof sdPermitSchema>;
+type GasPermitRow = z.infer<typeof sdGasPermitSchema>;
+
+const DAY_MS = 86_400_000;
+const dayNumber = (isoDay: string) => Date.parse(`${isoDay}T00:00:00Z`) / DAY_MS;
+
+const anchorOf = (geometry: Geometry) =>
+  geometry.type === 'Point'
+    ? geometry.coordinates
+    : geometry.type === 'LineString'
+      ? geometry.coordinates[Math.floor(geometry.coordinates.length / 2)]!
+      : null;
+
+/**
+ * Groups the right of way permits by block and utility, as the other cities' are, adding buildings'
+ * gas service and listing utility crews' traffic control and noise permits as street work.
+ * Returns how many permit groups.
+ */
 const groupSdPermits = async (
-  sources: AsyncIterable<unknown>[],
+  { rightOfWay, gas, crews }: Record<'rightOfWay' | 'gas' | 'crews', AsyncIterable<unknown>[]>,
   blocks: DcBlock[],
   shards: DcBuildTools['shards'],
 ) => {
   const nearestBlock = createBlockIndex(blocks, SD_MIDDLE);
   const blockByKey = new Map(blocks.map((block) => [block.key, block]));
-  const groups = new Map<string, { geometry: Geometry; records: Map<string, PermitRecord> }>();
   const counts = { read: 0, utility: 0, assumed: 0, placeholder: 0, unissued: 0, onBlock: 0 };
-  for (const rows of sources)
+
+  /** Where a permit goes: its block, or its own point; null for the permit office's placeholder. */
+  const placeOf = (row: Pick<PermitRow, 'GIS_ADDRESS' | 'GIS_LATITUDE' | 'GIS_LONGITUDE'>) => {
+    if (row.GIS_LONGITUDE === null || row.GIS_LATITUDE === null) return null;
+    if (PLACEHOLDER.test(row.GIS_ADDRESS?.trim() ?? '')) return null;
+    const at: [number, number] = [row.GIS_LONGITUDE, row.GIS_LATITUDE];
+    const block = nearestBlock(at, sdPermitStreet(row.GIS_ADDRESS));
+    // At the office with its own street nowhere near: the point is the placeholder.
+    if (!block && atPermitOffice(at)) return null;
+    const geometry: Geometry = block
+      ? { type: 'LineString', coordinates: blockByKey.get(block.key)!.path }
+      : { type: 'Point', coordinates: at };
+    return {
+      key: block ? block.key : `${at[0].toFixed(5)},${at[1].toFixed(5)}`,
+      geometry,
+      onBlock: !!block,
+    };
+  };
+
+  const groups = new Map<string, { geometry: Geometry; records: Map<string, PermitRecord> }>();
+  const addRecord = (place: { key: string; geometry: Geometry }, record: PermitRecord) => {
+    const key = `${record.utility}|sd|${place.key}`;
+    const group = groups.get(key) ?? { geometry: place.geometry, records: new Map() };
+    group.records.set(record.permitNumber, record);
+    groups.set(key, group);
+  };
+  // Each company's digs by block, as days, to tell a crew's lane closure for one from other work.
+  const digDays = new Map<string, number[]>();
+
+  for (const rows of rightOfWay)
     for await (const raw of rows) {
-      const row = raw as z.infer<typeof sdPermitSchema>;
+      const row = raw as PermitRow;
       counts.read += 1;
       const scope = row.PROJECT_SCOPE ? decodeEntities(row.PROJECT_SCOPE) : null;
       const works = classifySdPermit(
@@ -452,7 +515,8 @@ const groupSdPermits = async (
         row.APPROVAL_TYPE,
       );
       if (!works.length || row.GIS_LONGITUDE === null || row.GIS_LATITUDE === null) continue;
-      if (PLACEHOLDER.test(row.GIS_ADDRESS?.trim() ?? '')) {
+      const place = placeOf(row);
+      if (!place) {
         counts.placeholder += 1;
         continue;
       }
@@ -462,26 +526,14 @@ const groupSdPermits = async (
         continue;
       }
       counts.utility += 1;
-      const at: [number, number] = [row.GIS_LONGITUDE, row.GIS_LATITUDE];
-      const block = nearestBlock(at, sdPermitStreet(row.GIS_ADDRESS));
-      // At the office with its own street nowhere near: the point is the placeholder.
-      if (!block && atPermitOffice(at)) {
-        counts.utility -= 1;
-        counts.placeholder += 1;
-        continue;
-      }
-      const place = block ? block.key : `${at[0].toFixed(5)},${at[1].toFixed(5)}`;
-      const geometry: Geometry = block
-        ? { type: 'LineString', coordinates: blockByKey.get(block.key)!.path }
-        : { type: 'Point', coordinates: at };
-      if (block) counts.onBlock += 1;
-      const permitNumber = row.APPROVAL_ID;
+      if (place.onBlock) counts.onBlock += 1;
       for (const work of works) {
         if (work.assumed) counts.assumed += 1;
-        const key = `${work.utility}|sd|${place}`;
-        const group = groups.get(key) ?? { geometry, records: new Map() };
-        group.records.set(permitNumber, {
-          permitNumber,
+        const days = digDays.get(`${place.key}|${work.owner}`) ?? [];
+        days.push(dayNumber(dates.issued!));
+        digDays.set(`${place.key}|${work.owner}`, days);
+        addRecord(place, {
+          permitNumber: row.APPROVAL_ID,
           utility: work.utility,
           type: work.assumed
             ? 'Right of way permit, gas or electric not stated'
@@ -499,22 +551,128 @@ const groupSdPermits = async (
           mentionsMain: /\bmain\b/i.test(scope ?? ''),
           dataset: 'sdPermits',
         });
-        groups.set(key, group);
       }
     }
+
+  // A building with gas service fronts SDG&E's main. The permit opens no street, so it counts as
+  // no dig and stands in only where the block has no gas digs of its own (permitGroupFeature).
+  const gasCounts = { read: 0, kept: 0, notGas: 0, noPlace: 0 };
+  for (const rows of gas)
+    for await (const raw of rows) {
+      const row = raw as GasPermitRow;
+      gasCounts.read += 1;
+      const text = [row.PROJECT_TITLE, row.PROJECT_SCOPE, row.APPROVAL_SCOPE]
+        .map((part) => (part ? decodeEntities(part) : ''))
+        .join(' ');
+      if (!namesGasService(text)) {
+        gasCounts.notGas += 1;
+        continue;
+      }
+      const dates = sdPermitDates(row);
+      const place = dates && placeOf(row);
+      if (!place) {
+        gasCounts.noPlace += 1;
+        continue;
+      }
+      gasCounts.kept += 1;
+      addRecord(place, {
+        permitNumber: row.APPROVAL_ID,
+        utility: 'gas',
+        type: SD_GAS_SERVICE_TYPE,
+        permittee: BUILDING_PERMIT_HOLDER,
+        ...dates,
+        status: row.APPROVAL_STATUS?.trim() || undefined,
+        street: sdHundredBlock(row.GIS_ADDRESS),
+        locationNote: undefined,
+        mentionsMain: false,
+        dataset: 'sdPermits',
+        noOpening: true,
+      });
+    }
+
   for (const [key, { geometry, records }] of groups) {
-    const feature = permitGroupFeature(key, geometry, [...records.values()]);
-    const anchor =
-      geometry.type === 'Point'
-        ? geometry.coordinates
-        : geometry.type === 'LineString'
-          ? geometry.coordinates[Math.floor(geometry.coordinates.length / 2)]!
-          : null;
+    const anchor = anchorOf(geometry);
     if (!anchor) continue;
-    await shards.add(gridCellOf(anchor).key, 'permitGroups', feature);
+    await shards.add(
+      gridCellOf(anchor).key,
+      'permitGroups',
+      permitGroupFeature(key, geometry, [...records.values()]),
+    );
   }
+
+  // Utility crews' lane closures and night work: who worked on the block and when, but not which
+  // utility, where in the street, or whether anything was dug, so they're street work, never a
+  // line. One near a dig the same company has on the block is that dig's, and is left out.
+  const crewCounts = { read: 0, kept: 0, notUtility: 0, sameDig: 0, noPlace: 0 };
+  const crewGroups = new Map<string, { geometry: Geometry; records: WorkRecord[] }>();
+  for (const rows of crews)
+    for await (const raw of rows) {
+      const row = raw as PermitRow;
+      crewCounts.read += 1;
+      const owner = sdCrewOwner(
+        row.APPROVAL_PERMIT_HOLDER ? decodeEntities(row.APPROVAL_PERMIT_HOLDER) : null,
+      );
+      if (!owner) {
+        crewCounts.notUtility += 1;
+        continue;
+      }
+      const dates = sdPermitDates(row);
+      const place = dates && placeOf(row);
+      if (!place) {
+        crewCounts.noPlace += 1;
+        continue;
+      }
+      const day = dayNumber(dates.issued!);
+      if (
+        digDays.get(`${place.key}|${owner}`)?.some((dig) => Math.abs(dig - day) <= SAME_DIG_DAYS)
+      ) {
+        crewCounts.sameDig += 1;
+        continue;
+      }
+      crewCounts.kept += 1;
+      const group = crewGroups.get(place.key) ?? { geometry: place.geometry, records: [] };
+      group.records.push({
+        permitNumber: row.APPROVAL_ID,
+        type: row.APPROVAL_TYPE?.trim() || 'Traffic Control Permit',
+        permittee: owner,
+        ...dates,
+        status: row.APPROVAL_STATUS?.trim() || undefined,
+        street: withoutLeadingZeros(row.GIS_ADDRESS?.split(',')[0]?.trim() ?? ''),
+        purpose: undefined,
+        locationNote: undefined,
+        dataset: 'sdPermits',
+        work: 'other',
+      });
+      crewGroups.set(place.key, group);
+    }
+  for (const [key, { geometry, records }] of crewGroups) {
+    records.sort(byPermitDayDesc);
+    const years = records.map((record) => Number(record.issued!.slice(0, 4)));
+    const anchor = anchorOf(geometry);
+    if (!anchor) continue;
+    const feature: Feature<Geometry, WorkGroupProperties> = {
+      type: 'Feature',
+      geometry,
+      properties: {
+        key: `work|sd|${key}`,
+        count: records.length,
+        firstYear: Math.min(...years),
+        lastYear: Math.max(...years),
+        permits: records,
+        geometryKind: geometry.type.includes('Line') ? 'segment' : 'point',
+      },
+    };
+    await shards.add(gridCellOf(anchor).key, 'workGroups', feature);
+  }
+
   console.log(
     `sdPermits: ${counts.utility.toLocaleString()} utility dig records of ${counts.read.toLocaleString()}, ${counts.assumed.toLocaleString()} SDG&E filed as electric without saying, ${counts.placeholder.toLocaleString()} on the permit office's placeholder address, ${counts.unissued.toLocaleString()} never issued, ${counts.onBlock.toLocaleString()} on a block, ${groups.size.toLocaleString()} groups`,
+  );
+  console.log(
+    `sdGasPermits: ${gasCounts.kept.toLocaleString()} building permits naming gas service of ${gasCounts.read.toLocaleString()} (${gasCounts.notGas.toLocaleString()} gas that isn't SDG&E's, ${gasCounts.noPlace.toLocaleString()} unissued or unplaced)`,
+  );
+  console.log(
+    `sdCrewPermits: ${crewCounts.kept.toLocaleString()} utility crews' traffic control and noise permits of ${crewCounts.read.toLocaleString()} (${crewCounts.notUtility.toLocaleString()} not a utility's, ${crewCounts.sameDig.toLocaleString()} beside the same company's dig, ${crewCounts.noPlace.toLocaleString()} unissued or unplaced), in ${crewGroups.size.toLocaleString()} street work groups`,
   );
   return groups.size;
 };

@@ -1,5 +1,6 @@
 import type { Feature, Geometry } from 'geojson';
 import type { PermitGroupProperties, PermitRecord } from './sources/permits';
+import { onlyGasService } from './sources/gasService';
 import { byPermitDayDesc } from './sources/permitDay';
 import type { AssetKind } from './sources/assets';
 import type { ConnectionPermit } from './sources/connections';
@@ -36,6 +37,8 @@ export interface MainOutFront {
   outsideRule?: true;
   /** Drawn by rule for a street in a newer subdivision, with no record of it; see subdivisionRule.ts. */
   subdivision?: SubdivisionStreet;
+  /** Gas known only from buildings' permits naming gas service, with no dig on the block. */
+  gasService?: true;
 }
 
 export interface NearbyFixture {
@@ -185,6 +188,9 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
           permittees: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name),
           ...(run.alongCurb ? { alongCurb: true as const } : {}),
           ...(run.outsideRule ? { outsideRule: true as const } : {}),
+          ...(onlyGasService(group.properties.count, group.properties.permits)
+            ? { gasService: true as const }
+            : {}),
         },
       ];
     })

@@ -147,11 +147,12 @@ export interface PermitGroupProperties {
  * of all NYC utility permits), storing material, steam stacks and pay phones on the sidewalk.
  * Chicago's restorations repave a street another permit opened, as do a Dallas utility's own
  * paving permits, and Dallas's sewer camera checks for gas bores open nothing, nor do the San Jose
- * permits whose description says there's no excavation. They still show the utility is there,
- * so a block with nothing else keeps them, but they never count as digs.
+ * permits whose description says there's no excavation, nor a San Diego building permit naming
+ * gas service. They still show the utility is there, so a block with nothing else keeps them, but
+ * they never count as digs.
  */
 export const NOT_OPENING =
-  /MANHOLE EMBARGO|STORAGE OF MATERIAL|STEAM STACKS|PUBLIC PAY TELEPHONE|^Restoration only|^Paving after a utility dig|^Sewer camera check|^No excavation/;
+  /MANHOLE EMBARGO|STORAGE OF MATERIAL|STEAM STACKS|PUBLIC PAY TELEPHONE|^Restoration only|^Paving after a utility dig|^Sewer camera check|^No excavation|^Building permit naming gas service/;
 
 const describeStreet = (row: PermitRow) =>
   [row.onstreetname, [row.fromstreetname, row.tostreetname].filter(Boolean).join(' and ')]

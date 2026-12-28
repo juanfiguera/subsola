@@ -68,6 +68,11 @@ export async function* csvRows(
   }
 }
 
-/** Whether each column matches its pattern; a blank one is tested as empty text. */
+/**
+ * Whether each column matches its pattern; a blank one is tested as empty text. A key naming
+ * several columns, "TITLE|SCOPE", matches when any of them does.
+ */
 export const csvRowMatches = (row: Record<string, string>, match: Record<string, RegExp>) =>
-  Object.entries(match).every(([column, pattern]) => pattern.test(row[column] ?? ''));
+  Object.entries(match).every(([columns, pattern]) =>
+    columns.split('|').some((column) => pattern.test(row[column] ?? '')),
+  );
