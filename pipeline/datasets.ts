@@ -162,3 +162,9 @@ export const CITY_DATASETS = Object.fromEntries(
 
 /** Every dataset the build reads, every city's. */
 export const DATASETS: DatasetSpec[] = Object.values(CITY_DATASETS).flat();
+
+export const specOf = (name: DatasetSpec['name']): DatasetSpec => {
+  const spec = DATASETS.find((candidate) => candidate.name === name);
+  if (!spec) throw new Error(`No dataset spec for ${name}`);
+  return spec;
+};

@@ -17,3 +17,11 @@ export const LAST_GOOD_MAX_DAYS = 30;
  * with the last good copies so the nightly's existing cache carries it from night to night.
  */
 export const osmBasePath = join(lastGoodDir('osm'), 'base.osm.pbf');
+
+/** build-cells' working files: one file of tagged rows per cell, and NYC permits by street. */
+export const shardDir = join(dataDir, 'shards');
+export const bucketDir = join(dataDir, 'buckets');
+/** New York's permit groups, built beside its layers and added to their shards after. */
+export const nycPermitShardDir = join(dataDir, 'shards-nyc-permits');
+/** build-cells' output, which upload-cells sends. */
+export const cellDir = join(dataDir, 'cells');
