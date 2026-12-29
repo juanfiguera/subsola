@@ -81,74 +81,87 @@ const boot = ({
 
 describe('public/theme.js', () => {
   it.each<[ThemeChoice | undefined, boolean, Theme]>([
-    [undefined, false, 'light'],
+    [undefined, false, 'dark'],
     [undefined, true, 'dark'],
     ['light', true, 'light'],
+    ['light', false, 'light'],
     ['dark', false, 'dark'],
   ])('stored %s with a %s dark system resolves to %s', (choice, systemDark, theme) => {
     const page = boot({ stored: choice ? { 'subsola:theme': choice } : {}, systemDark });
     expect(page.attributes.get('data-theme')).toBe(theme);
-    expect(page.attributes.get('data-theme-choice')).toBe(choice ?? 'system');
+    expect(page.attributes.get('data-theme-choice')).toBe(choice ?? 'default');
     expect(page.theme.theme).toBe(theme);
   });
 
-  it('ignores a stored value it does not know', () => {
-    const page = boot({ stored: { 'subsola:theme': 'sepia' }, systemDark: true });
-    expect(page.theme.choice).toBe('system');
-    expect(page.attributes.get('data-theme')).toBe('dark');
-  });
-
-  it('follows the system while the choice is system, and only then', () => {
+  it('is dark on a first visit, address bar included', () => {
     const page = boot();
-    page.setSystemDark(true);
-    expect(page.attributes.get('data-theme')).toBe('dark');
-    page.theme.set('light');
-    page.setSystemDark(false);
-    page.setSystemDark(true);
-    expect(page.attributes.get('data-theme')).toBe('light');
-  });
-
-  it('remembers a choice, and forgets it for system', () => {
-    const page = boot();
-    page.theme.set('dark');
-    expect(page.stored.get('subsola:theme')).toBe('dark');
+    expect(page.theme.choice).toBe('default');
     expect(page.attributes.get('data-theme')).toBe('dark');
     expect(page.barColor()).toBe('#14181e');
-    page.theme.set('system');
-    expect(page.stored.has('subsola:theme')).toBe(false);
+  });
+
+  it('ignores a stored value it does not know', () => {
+    const page = boot({ stored: { 'subsola:theme': 'sepia' } });
+    expect(page.theme.choice).toBe('default');
+    expect(page.attributes.get('data-theme')).toBe('dark');
+  });
+
+  it('treats a stored "system", which it no longer offers, as the default', () => {
+    const page = boot({ stored: { 'subsola:theme': 'system' } });
+    expect(page.theme.choice).toBe('default');
+    expect(page.attributes.get('data-theme')).toBe('dark');
+  });
+
+  it('does not follow the system setting when it changes', () => {
+    const page = boot({ systemDark: true });
+    page.setSystemDark(false);
+    expect(page.attributes.get('data-theme')).toBe('dark');
+    page.theme.set('light');
+    page.setSystemDark(true);
+    expect(page.attributes.get('data-theme')).toBe('light');
+  });
+
+  it('remembers a choice, and forgets it for the default', () => {
+    const page = boot();
+    page.theme.set('light');
+    expect(page.stored.get('subsola:theme')).toBe('light');
     expect(page.attributes.get('data-theme')).toBe('light');
     expect(page.barColor()).toBe('#e6e9ee');
+    page.theme.set('default');
+    expect(page.stored.has('subsola:theme')).toBe(false);
+    expect(page.attributes.get('data-theme')).toBe('dark');
+    expect(page.barColor()).toBe('#14181e');
   });
 
   it('tells subscribers, and stops when asked', () => {
     const page = boot();
     const heard: [Theme, ThemeChoice][] = [];
     const stop = page.theme.subscribe((theme, choice) => heard.push([theme, choice]));
-    page.theme.set('dark');
-    stop();
     page.theme.set('light');
-    expect(heard).toEqual([['dark', 'dark']]);
+    stop();
+    page.theme.set('dark');
+    expect(heard).toEqual([['light', 'light']]);
   });
 
   it('picks up a choice made in another tab', () => {
     const page = boot();
-    page.stored.set('subsola:theme', 'dark');
+    page.stored.set('subsola:theme', 'light');
     page.fireStorage('subsola:theme');
-    expect(page.attributes.get('data-theme')).toBe('dark');
+    expect(page.attributes.get('data-theme')).toBe('light');
     page.stored.clear();
     page.fireStorage(null);
-    expect(page.attributes.get('data-theme')).toBe('light');
+    expect(page.attributes.get('data-theme')).toBe('dark');
   });
 
-  it('falls back to the system, with a warning, when storage is blocked', () => {
-    const page = boot({ storageThrows: true, systemDark: true });
+  it('falls back to the default, with a warning, when storage is blocked', () => {
+    const page = boot({ storageThrows: true });
     expect(page.attributes.get('data-theme')).toBe('dark');
     page.theme.set('light');
     expect(page.attributes.get('data-theme')).toBe('light');
     expect(page.warn).toHaveBeenCalledTimes(2);
   });
 
-  it('is light in a browser without matchMedia', () => {
-    expect(boot({ hasMatchMedia: false }).attributes.get('data-theme')).toBe('light');
+  it('is dark in a browser without matchMedia', () => {
+    expect(boot({ hasMatchMedia: false }).attributes.get('data-theme')).toBe('dark');
   });
 });

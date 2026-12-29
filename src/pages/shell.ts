@@ -64,7 +64,7 @@ export const pageHead = ({ title, description, path, stylesheet, jsonLd }: PageH
   const url = path ? `${SITE_URL}${path}` : null;
   return `<meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#e6e9ee" />
+    <meta name="theme-color" content="#14181e" />
     <script src="/theme.js"></script>
     <script src="/shell.js" defer></script>
     <title>${escapeHtml(title)}</title>

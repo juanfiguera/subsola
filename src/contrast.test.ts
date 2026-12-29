@@ -40,10 +40,10 @@ const ratio = (a: Rgb, b: Rgb) => {
   return (hi! + 0.05) / (lo! + 0.05);
 };
 
-/** The custom properties set inside `:root[data-theme='dark'] { ... }` of a stylesheet. */
+/** The custom properties set inside `:root:not([data-theme='light']) { ... }` of a stylesheet. */
 const darkTokens = (path: string) => {
   const css = readFileSync(new URL(path, import.meta.url), 'utf8');
-  const start = css.indexOf(":root[data-theme='dark'] {");
+  const start = css.indexOf(":root:not([data-theme='light']) {");
   if (start < 0) throw new Error(`${path} has no dark block`);
   const block = css.slice(start, css.indexOf('}', start));
   const tokens = new Map<string, string>();

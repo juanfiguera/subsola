@@ -1,7 +1,8 @@
 # Dark mode
 
-Subsola's default is the light model view. Dark mode is an option for people who browse at night
-or keep their system dark, not a new direction: same model, same APWA colors, same restraint.
+Subsola's default is the dark model view: a visitor with no stored choice gets dark, whatever their
+system setting says. Light is one click away on the switch, and a stored light or dark choice
+always wins. It's the same model in both themes: same APWA colors, same restraint.
 
 ## What the good ones do
 
@@ -58,20 +59,39 @@ or keep their system dark, not a new direction: same model, same APWA colors, sa
 
 - `public/theme.js` runs in `<head>` before the first paint (a same-origin script, so the
   `script-src 'self'` policy allows it with no hash). It reads the stored choice
-  (`localStorage['subsola:theme']`: `light`, `dark` or missing for "match system"), resolves it
-  against `prefers-color-scheme`, and sets `data-theme` and `data-theme-choice` on `<html>`. It
-  follows system changes while the choice is "match system", and choices made in other tabs. It
-  exposes `window.subsolaTheme` (`choice`, `theme`, `set`, `subscribe`) for the toggle.
-- CSS defines each surface's tokens once on `:root` and overrides them under
-  `@media screen { :root[data-theme='dark'] }`, so print always gets the light values. There is
-  no CSS-only `prefers-color-scheme` fallback: the boot script always sets `data-theme`, so the
-  tokens stay defined once per surface. The pages outside the map share theirs in
-  `src/pages/shell.css`.
+  (`localStorage['subsola:theme']`: `light`, `dark`, or missing for the default), and sets
+  `data-theme` (`light` or `dark`) and `data-theme-choice` (`light`, `dark` or `default`) on
+  `<html>`. The default is dark. `prefers-color-scheme` is not read: there is no "match system"
+  choice any more, and a stored value it doesn't know (an old `system`, say) counts as the
+  default. It picks up choices made in other tabs, and exposes `window.subsolaTheme` (`choice`,
+  `theme`, `set`, `subscribe`) for the toggle; `set('default')` forgets the stored choice.
+- CSS defines each surface's light tokens once on `:root` and the dark ones under
+  `@media screen { :root:not([data-theme='light']) }`. So the page is dark even when the boot
+  script never runs (scripts off or blocked: the noscript copy, the about and FAQ pages read
+  without scripts), and print always gets the light values. The pages outside the map share
+  theirs in `src/pages/shell.css`; /mcp has its own in `server/mcp/pageStyle.ts`.
+- Every page ships `<meta name="theme-color" content="#14181e">`, the dark ground, so the phone's
+  address bar matches before and without the boot script. The script sets it to `#e6e9ee` for
+  light.
 - `src/ui/themeToggle.ts` is the light/dark switch in the map's top bar (on phones, a round button
   with the others down the right edge). The pages outside the map
   render the same markup from `src/pages/shell.ts` and `public/shell.js` wires it (a same-origin
-  file, so /mcp loads it under its nonce). Until it's first clicked the page follows the system
-  setting; a click stores `light` or `dark`.
-- `src/theme.ts` lets TypeScript read the resolved theme and listen for changes. The 3D scene
-  (`src/scene/palette.ts`) and the city map (`src/city/basemapTheme.ts`) recolor live, without
+  file, so /mcp loads it under its nonce). It shows the theme in effect, so a first visit sees it
+  switched to dark; a click stores `light` or `dark`. It offers no "default" or "system" position:
+  two states are all a one-click switch can show.
+- `src/theme.ts` lets TypeScript read the resolved theme and listen for changes; without the boot
+  script it reads dark, like the CSS. The 3D scene (`src/scene/palette.ts`) and the city map
+  (`src/city/basemapTheme.ts`) paint the current theme when they load and recolor live, without
   reloading any data.
+
+## What stays light
+
+- **Share images** (`server/og`, `/og.png`): link previews land in feeds and chats we don't
+  theme, and crawlers cache them for weeks. They stay the light plan. The no-WebGL note shows the
+  same picture, framed by the dark panel like a photo.
+- **Print**: the lot report and every page print light (screen-only dark tokens).
+- **The private stats page** (`server/mcp/statsStyle.ts`) doesn't load `public/theme.js` and
+  still follows the system setting in CSS.
+- **Visual tests** (`tests/visual/street.pw.ts`) store `light` before each page loads, because
+  their committed baselines are the light model. Dark has no baselines yet; to add some, add dark
+  cases and run the Visual workflow with "update" on CI (Linux renders only).

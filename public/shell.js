@@ -4,7 +4,7 @@
 // file, like theme.js, so the generated pages' `script-src 'self'` allows it and /mcp loads it
 // under its nonce. Without it the switch stays hidden and the nav is plain links.
 (() => {
-  /** @typedef {{ theme: 'light' | 'dark', set: (choice: 'light' | 'dark' | 'system') => void, subscribe: (listener: (theme: 'light' | 'dark') => void) => unknown }} Theme */
+  /** @typedef {{ theme: 'light' | 'dark', set: (choice: 'light' | 'dark' | 'default') => void, subscribe: (listener: (theme: 'light' | 'dark') => void) => unknown }} Theme */
   const theme = /** @type {Window & { subsolaTheme?: Theme }} */ (window).subsolaTheme;
 
   // theme.js owns the choice and its storage; without it a switch would do nothing, so it stays

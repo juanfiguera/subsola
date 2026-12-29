@@ -28,7 +28,7 @@
 /* Dark mode (docs/dark-mode.md), screen only. The bar tones keep their order, ink brightest, and
    every one clears 3:1 on the bar track. */
 @media screen {
-  :root[data-theme='dark'] {
+  :root:not([data-theme='light']) {
     --mid: #a7b0be;
     --light: #6f7a8c;
     --danger: #ff6b70;

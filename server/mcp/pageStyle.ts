@@ -16,7 +16,7 @@ const TOKENS = `
   --warn:#c4383d;--warn-wash:#fdeeee;--ok:#25803c;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
-@media screen{:root[data-theme=dark]{
+@media screen{:root:not([data-theme=light]){
   --panel-3:#313844;--line-2:rgb(255 255 255/.16);
   --button:#e7eaef;--button-ink:#14181e;--button-hover:#ffffff;
   --user:#343d4d;--user-ink:#f1f4f8;
