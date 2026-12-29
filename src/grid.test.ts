@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { boxOfCoordinates, gridCellBounds, gridCellOf, gridCellsInBox } from './grid';
+import {
+  boxOfCoordinates,
+  builtCellsAround,
+  gridCellBounds,
+  gridCellOf,
+  gridCellsAround,
+  gridCellsInBox,
+} from './grid';
+import { createFrame } from './scene/local';
 
 describe('city grid', () => {
   it('puts a point inside the bounds of its own cell', () => {
@@ -23,6 +31,24 @@ describe('city grid', () => {
     expect(gridCellsInBox([middle[0], middle[1], middle[0], middle[1]])).toHaveLength(1);
     // Reaching just past the north-east corner takes in three more cells.
     expect(gridCellsInBox([middle[0], middle[1], east + 1e-6, north + 1e-6])).toHaveLength(4);
+  });
+
+  it('lists the cells around a point nearest first, starting with the one under it', () => {
+    const point = [-73.98642, 40.75776];
+    const frame = createFrame(point);
+    const around = gridCellsAround(frame, [0, 0], 260);
+    expect(around.length).toBeGreaterThanOrEqual(9);
+    expect(around[0]!.key).toBe(gridCellOf(point).key);
+    expect(new Set(around.map((cell) => cell.key)).size).toBe(around.length);
+  });
+
+  it('keeps only the built cells around a point, in the same order', () => {
+    const frame = createFrame([-73.98642, 40.75776]);
+    const around = gridCellsAround(frame, [0, 0], 260);
+    const built = Object.fromEntries(around.filter((_, index) => index % 2).map((c) => [c.key, 1]));
+    expect(builtCellsAround(frame, [0, 0], 260, built)).toEqual(
+      around.filter((cell) => cell.key in built),
+    );
   });
 
   it('boxes nested coordinates', () => {

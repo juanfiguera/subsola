@@ -67,8 +67,21 @@ import { networkOf } from './scene/assetStyle';
 import { CONTEXT_RADIUS_M, lotReportAt, placeStreetSteps } from './street';
 import { groupKey, lotKey, mainKey, mergeAssets, spotKey, streetKey } from './sources/merge';
 import { CELL_REACH_M, cellAt, cellsAround, mergeBy, type Cell } from './tiles';
-import { builtCellsAround, gridCellBounds, gridCellOf, type GridCell } from './grid';
-import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from './sources/cells';
+import {
+  builtCellsAround,
+  gridCellBounds,
+  gridCellOf,
+  gridCellsAround,
+  type GridCell,
+} from './grid';
+import {
+  fetchCell,
+  fetchCellIfBuilt,
+  fetchCellIndex,
+  type CellData,
+  type CellIndex,
+} from './sources/cells';
+import { builtFromReads, outcomeOf } from './addressCells';
 import { createOrderedMerge } from './orderedMerge';
 import {
   fetchCellDetail,
@@ -2175,6 +2188,13 @@ const loadStreet = async (
     ...(isCorner && { corner: true }),
   });
   const frame = createFrame(address.lngLat);
+  // Asked for before anything else, all at once: the street waits on these files and nothing
+  // else of the build's. With the index already in, only the cells it lists are asked for.
+  const addressCells = cellIndex
+    ? builtCellsAround(frame, [0, 0], CONTEXT_RADIUS_M, cellIndex.cells)
+    : gridCellsAround(frame, [0, 0], CONTEXT_RADIUS_M);
+  const reads = readAddressCells(addressCells, signal);
+  addressFromBuild = false;
   state.region = region;
   useDepthStandards(region.depths);
   ui.call811.href = region.markout.url;
@@ -2245,7 +2265,7 @@ const loadStreet = async (
   } else {
     // Always fetched now: the dive starts over the aerial photo.
     loadPhoto();
-    const bearing = await streetGridBearing(address, frame, signal);
+    const bearing = await streetGridBearing(address, frame, signal, reads);
     if (!(await sceneArrived(signal))) return;
     const camera = shared?.camera;
     const to = camera
@@ -2269,12 +2289,12 @@ const loadStreet = async (
     };
   }
 
-  cellIndex = await builtCells();
+  const built = await builtAround(frame, addressCells, reads);
   if (signal.aborted) return;
-  const built = cellIndex ? builtCellsAround(frame, [0, 0], CONTEXT_RADIUS_M, cellIndex.cells) : [];
   // Outside the build (or with no build) the address loads live, as before.
   if (built.length) {
-    state.recordsBuiltAt = cellIndex!.builtAt;
+    addressFromBuild = true;
+    if (cellIndex) state.recordsBuiltAt = cellIndex.builtAt;
     return loadAddressFromBuild(
       address,
       built,
@@ -2621,11 +2641,19 @@ const inApp = isInAppBrowser(navigator.userAgent);
 const builtCellsAtOnce = () => (phone.matches ? 3 : 6);
 const maxBuiltCells = () => (phone.matches ? 48 : 120);
 let cellIndexTask: Promise<CellIndex | null> | null = null;
+// Null until the index arrives, and for good if it fails or there's no build.
 let cellIndex: CellIndex | null = null;
-// Started as the page opens, so the index (about half a megabyte) downloads while the address is
-// still being found rather than after. What a failure means is worked out when a search first
-// reads it (`builtCells`); until then a failure mustn't be reported as unhandled.
-const indexDownload = CELLS_URL ? fetchCellIndex(CELLS_URL, undefined, dataFetch.fetch) : null;
+let cellIndexKnown = !CELLS_URL;
+// Whether this search's street came from the build, so the cells beyond it do too.
+let addressFromBuild = false;
+// Started as the page opens, but nothing on the way to the first street waits for it: the
+// address's cells are read directly (`readAddressCells`). It's about half a megabyte, so it goes
+// at low priority, behind those cells on the same connection.
+const indexDownload = CELLS_URL
+  ? fetchCellIndex(CELLS_URL, undefined, (url, init) =>
+      dataFetch.fetch(url, { ...init, priority: 'low' }),
+    )
+  : null;
 indexDownload?.catch(() => undefined);
 // Where this visit's city data comes from, for ?debug.
 let dataSource = CELLS_URL ? 'citywide build (loading)' : 'live (no build configured)';
@@ -2641,6 +2669,8 @@ const builtCells = () =>
     CELLS_URL && indexDownload
       ? indexDownload
           .then((index) => {
+            cellIndex = index;
+            cellIndexKnown = true;
             const base = new URL(
               CELLS_URL.replace('https://data.subsola.com', dataFetch.base()),
               location.href,
@@ -2649,6 +2679,7 @@ const builtCells = () =>
             return index;
           })
           .catch((error: unknown) => {
+            cellIndexKnown = true;
             console.warn('[subsola] citywide build index failed, loading live instead', error);
             const reason = isNetworkFailure(error) ? 'network' : String(error).slice(0, 80);
             dataSource = `live: the build failed to load (${reason})`;
@@ -2656,41 +2687,84 @@ const builtCells = () =>
             return null;
           })
       : Promise.resolve(null));
+// Read as soon as it arrives rather than when something first asks, so later searches and the
+// cells beyond the first street find it there.
+void builtCells();
 
-// The cell under the address, read for the street grid's bearing and kept for the full load, so
-// it is fetched and parsed once. Only that search's load takes it.
-let addressCell: { key: string; signal: AbortSignal; data: Promise<CellData> } | null = null;
+// The cells around the address, asked for as its search starts and kept for its full load, so each
+// is fetched and parsed once. Only that search's load takes them.
+let addressReads: { signal: AbortSignal; reads: Map<string, Promise<CellData | null>> } | null =
+  null;
 
-/** A built cell, the one already read for the bearing if this is that search's. */
-const fetchBuiltCell = (cellsUrl: string, cell: GridCell, signal: AbortSignal) => {
-  const kept = addressCell;
-  const fresh = () => fetchCell(cellsUrl, cell, signal, dataFetch.fetch);
-  if (!kept) return fresh();
-  const ours = kept.key === cell.key && kept.signal === signal;
-  // Taken once; one left from an earlier search is dropped.
-  if (ours || kept.signal !== signal) addressCell = null;
-  // A failed read for the bearing gets a second try here, as it did when each fetched its own.
-  return ours ? kept.data.catch(fresh) : fresh();
+/** Starts reading the cells around an address, all at once; null without a build. */
+const readAddressCells = (cells: GridCell[], signal: AbortSignal) => {
+  const cellsUrl = CELLS_URL;
+  if (!cellsUrl) return null;
+  const reads = new Map(
+    cells.map((cell) => [cell.key, fetchCellIfBuilt(cellsUrl, cell, signal, dataFetch.fetch)]),
+  );
+  // A failure is read where the cell is used (`builtAround`, `fetchBuiltCell`), not reported here.
+  for (const read of reads.values()) read.catch(() => undefined);
+  addressReads = { signal, reads };
+  return reads;
+};
+
+/**
+ * Which cells around the address the build has, from the reads themselves. The index decides
+ * only when none came back and some failed (addressCells.ts).
+ */
+const builtAround = async (
+  frame: LocalFrame,
+  cells: GridCell[],
+  reads: Map<string, Promise<CellData | null>> | null,
+): Promise<GridCell[]> => {
+  if (!reads) return [];
+  const outcomes = await Promise.all(
+    cells.map(async (cell) => ({
+      cell,
+      outcome: await outcomeOf(reads.get(cell.key) ?? Promise.resolve(null)),
+    })),
+  );
+  const known = builtFromReads(outcomes);
+  if (known) return known;
+  const index = await builtCells();
+  return index ? builtCellsAround(frame, [0, 0], CONTEXT_RADIUS_M, index.cells) : [];
+};
+
+/** A built cell, the one already read around the address if this is that search's. */
+const fetchBuiltCell = (
+  cellsUrl: string,
+  cell: GridCell,
+  signal: AbortSignal,
+): Promise<CellData | null> => {
+  const kept = addressReads;
+  // Reads left from an earlier search are dropped.
+  if (kept && kept.signal !== signal) addressReads = null;
+  const read = kept?.signal === signal ? kept.reads.get(cell.key) : undefined;
+  if (!kept || !read) return fetchCell(cellsUrl, cell, signal, dataFetch.fetch);
+  // Taken once.
+  kept.reads.delete(cell.key);
+  // A failed read gets a second try here, as it did when each cell fetched its own.
+  return read.catch(() => fetchCellIfBuilt(cellsUrl, cell, signal, dataFetch.fetch));
 };
 
 /**
  * Which way to turn the map so the streets at the address run straight up and across, from the
- * built cell under it. The full load reuses the cell (`fetchBuiltCell`) rather than fetch it
- * again. North up without a build, or if the cell can't be read.
+ * built cell under it, as read for the full load. North up without a build, or if the cell can't
+ * be read.
  */
 const streetGridBearing = async (
   address: GeocodedAddress,
   frame: LocalFrame,
   signal: AbortSignal,
+  reads: Map<string, Promise<CellData | null>> | null,
 ): Promise<number> => {
-  const index = await builtCells();
-  const cell = gridCellOf(address.lngLat);
-  if (!index || !CELLS_URL || !(cell.key in index.cells)) return 0;
+  const read = reads?.get(gridCellOf(address.lngLat).key);
+  if (!read) return 0;
   try {
-    const data = fetchCell(CELLS_URL, cell, signal, dataFetch.fetch);
-    addressCell = { key: cell.key, signal, data };
-    const { streets } = await data;
-    const paths = streets.flatMap((street) =>
+    const data = await read;
+    if (!data) return 0;
+    const paths = data.streets.flatMap((street) =>
       street.geometry.coordinates.map((line) => line.map((point) => frame.toLocal(point))),
     );
     return gridBearing(paths, [0, 0]);
@@ -3087,6 +3161,15 @@ const loadAddressFromBuild = async (
   state.permitsLoaded = true;
   markBuiltStatuses();
   renderCard();
+  // The street loaded without waiting for the index; its build date and OpenStreetMap count
+  // follow it in.
+  if (!cellIndex)
+    void builtCells().then((index) => {
+      if (!index || signal.aborted) return;
+      state.recordsBuiltAt = index.builtAt;
+      markBuiltStatuses();
+      renderCard();
+    });
   // Read ahead for the blocks around the address, so a card opened there rarely waits.
   void readDetail(nearbyGroups());
   if (arrival && inCity()) revealStreet();
@@ -3112,6 +3195,13 @@ function extendView() {
     extendTimer = setTimeout(extendView, diving);
     return;
   }
+  // Only the index knows which cells lie beyond the first street; it may still be on its way.
+  if (!cellIndexKnown) {
+    void builtCells().then(() => extendView());
+    return;
+  }
+  // A street from the build never grows with live cells, which may be another city's sources.
+  if (addressFromBuild && !cellIndex) return;
   const reach = Math.min(scene.viewRadius(), MAX_REACH_M);
   const index = cellIndex;
   const wanted = (

@@ -195,3 +195,21 @@ export const fetchCell = async (
   signal?: AbortSignal,
   fetcher: typeof fetch = fetch,
 ): Promise<CellData> => readCell(await fetchOk(cellUrl(baseUrl, cell), signal, fetcher), cell);
+
+/**
+ * A cell read without the index: null when the build has no file for it. The bucket holds the
+ * cells the index lists and no others (pipeline/upload.ts removes the rest), so a 404 means the
+ * same as a key missing from the index, and the address can load before the index arrives.
+ */
+export const fetchCellIfBuilt = async (
+  baseUrl: string,
+  cell: GridCell,
+  signal?: AbortSignal,
+  fetcher: typeof fetch = fetch,
+): Promise<CellData | null> => {
+  const url = cellUrl(baseUrl, cell);
+  const res = await fetcher(url, { signal });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${url} returned ${res.status}`);
+  return readCell(res, cell);
+};
