@@ -5,6 +5,7 @@ import {
   type CurbOffset,
 } from '../sources/locationNotes';
 import type { UtilityKind } from '../utilities';
+import { curbIndexOf, curbsInBox } from './curbIndex';
 import { closestOnPolyline, pointAlong, type Vec2 } from './local';
 
 /** Where a crew's location note puts their opening, measured from two curbs. */
@@ -132,21 +133,42 @@ const CURB_REACH_M = Math.max(...CURB_SAMPLES_M.map(Math.abs)) + MAX_HALF_WIDTH_
  * run past the point with both ends far away.
  */
 const curbsNear = (curbs: Vec2[][], center: Vec2) =>
-  curbs.filter((curb) => {
-    let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const [x, y] of curb) {
-      west = Math.min(west, x);
-      east = Math.max(east, x);
-      south = Math.min(south, y);
-      north = Math.max(north, y);
-    }
-    return (
-      west <= center[0] + CURB_REACH_M &&
-      east >= center[0] - CURB_REACH_M &&
-      south <= center[1] + CURB_REACH_M &&
-      north >= center[1] - CURB_REACH_M
+  curbsInBox(
+    curbIndexOf(curbs),
+    center[0] - CURB_REACH_M,
+    center[0] + CURB_REACH_M,
+    center[1] - CURB_REACH_M,
+    center[1] + CURB_REACH_M,
+  );
+
+// Thousands of notes name the same few streets, and each search reads every street in the area,
+// so the first match for each name is kept per streets array (fresh each placing, never changed).
+const streetsByName = new WeakMap<NamedStreet[], Map<string, NamedStreet | undefined>>();
+
+const streetNamed = (streets: NamedStreet[], written: string): NamedStreet | undefined => {
+  let known = streetsByName.get(streets);
+  if (!known) streetsByName.set(streets, (known = new Map()));
+  if (!known.has(written))
+    known.set(
+      written,
+      streets.find((s) => matchesStreet(written, s.permitName)),
     );
-  });
+  return known.get(written);
+};
+
+// A note's words don't change between placings, and every renewal and every load repeats them.
+const MAX_NOTES_KEPT = 50_000;
+const parsedNotes = new Map<string, CurbOffset[]>();
+
+/** `parseLocationNote`, kept. The offsets are shared, so nothing here changes them. */
+const parsedNote = (note: string): CurbOffset[] => {
+  const known = parsedNotes.get(note);
+  if (known) return known;
+  if (parsedNotes.size >= MAX_NOTES_KEPT) parsedNotes.clear();
+  const offsets = parseLocationNote(note);
+  parsedNotes.set(note, offsets);
+  return offsets;
+};
 
 /** The point a two-offset note describes, or null when it can't be pinned down. */
 export const resolveDigSpot = (
@@ -156,8 +178,7 @@ export const resolveDigSpot = (
 ): Vec2 | null => {
   if (offsets.length < 2) return null;
   const [first, second] = offsets as [CurbOffset, CurbOffset];
-  const find = (offset: CurbOffset) =>
-    streets.find((s) => matchesStreet(offset.street, s.permitName));
+  const find = (offset: CurbOffset) => streetNamed(streets, offset.street);
   const [streetA, streetB] = [find(first), find(second)];
   if (!streetA || !streetB || streetA === streetB) return null;
   const corner = meeting(streetA, streetB);
@@ -196,8 +217,7 @@ export const buildDigSpots = (
   // Renewals repeat a permit's note word for word, and the spot depends only on the note.
   const resolved = new Map<string, Vec2 | null>();
   const resolve = (note: string) => {
-    if (!resolved.has(note))
-      resolved.set(note, resolveDigSpot(parseLocationNote(note), streets, curbs));
+    if (!resolved.has(note)) resolved.set(note, resolveDigSpot(parsedNote(note), streets, curbs));
     return resolved.get(note)!;
   };
   for (const group of groups) {

@@ -130,6 +130,28 @@ describe('buildServices', () => {
     expect(house?.b[1]).toBeCloseTo(8);
     expect(Math.abs(house!.b[0] - water!.b[0])).toBeCloseTo(2);
   });
+
+  it('taps the nearest main, and the first given of two equally near', () => {
+    const across = (y: number, depthFt: number): PipeRun => ({
+      ...main([
+        [-50, y],
+        [50, y],
+      ]),
+      depthFt,
+    });
+    const lot = lotAt(10, 8, 18, 30);
+    // Mains 18 m, 8 m and 6 m off the lot, farthest first.
+    const nearer = buildServices(frame, [lot], [across(-10, 1), across(0, 2), across(36, 3)], []);
+    expect(nearer[0]?.depthFt).toBe(3);
+    // Two exactly as near: the order the runs came in decides, as it did before the grid.
+    for (const [first, second] of [
+      [4, 5],
+      [5, 4],
+    ] as const) {
+      const [line] = buildServices(frame, [lot], [across(0, first), across(38, second)], []);
+      expect(line?.depthFt).toBe(first);
+    }
+  });
 });
 
 describe('curbValveOn', () => {

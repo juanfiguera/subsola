@@ -155,6 +155,35 @@ describe('curbHalfWidths', () => {
     expect(curbHalfWidths(eastward, [curbs[0]!])).toBeNull();
     expect(curbHalfWidths(eastward, [])).toBeNull();
   });
+
+  it("reads a block again in a new load only where that load's curbs near it changed", () => {
+    const north: Vec2[] = [
+      [-20, 8],
+      [120, 8],
+    ];
+    const south: Vec2[] = [
+      [-20, -5],
+      [120, -5],
+    ];
+    const farAway: Vec2[] = [
+      [5000, 5000],
+      [5100, 5000],
+    ];
+    expect(curbHalfWidths(eastward, [north, south])).toEqual({ right: 5, left: 8 });
+    // A cell loaded far off: same curbs near the block, same answer.
+    expect(curbHalfWidths(eastward, [north, south, farAway])).toEqual({ right: 5, left: 8 });
+    // A cell loaded next to it with a nearer south curb: read again.
+    const nearerSouth: Vec2[] = [
+      [-20, -4],
+      [120, -4],
+    ];
+    expect(curbHalfWidths(eastward, [north, south, farAway, nearerSouth])).toEqual({
+      right: 4,
+      left: 8,
+    });
+    // The same points in a new curb are new curbs, and are read, not assumed.
+    expect(curbHalfWidths(eastward, [[...north], south])).toEqual({ right: 5, left: 8 });
+  });
 });
 
 describe('curbLaneOffsets', () => {
