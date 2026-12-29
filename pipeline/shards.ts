@@ -33,5 +33,9 @@ export const createShardWriter = async (dir: string) => {
     },
     flush,
     has: (key: string) => written.has(key),
+    /** Every key written so far, in the order first written. */
+    keys: () => [...written],
   };
 };
+
+export type ShardWriter = Awaited<ReturnType<typeof createShardWriter>>;
