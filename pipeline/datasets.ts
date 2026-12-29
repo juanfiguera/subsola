@@ -57,6 +57,11 @@ export interface DatasetSpec {
      * to skip to a deep offset: LA's buildings took 20 s a page that way, half a second by id.
      */
     byId?: boolean;
+    /**
+     * With `byId`, still asks for each page in `orderBy` order, for a build that reads rows in
+     * order: rows by id range otherwise come in whatever order the server keeps them.
+     */
+    ordered?: boolean;
     /** Only features crossing this [west, south, east, north] box, for a layer that spans a county. */
     within?: [number, number, number, number];
     /**
