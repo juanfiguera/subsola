@@ -180,6 +180,7 @@ import { attachSuggestions } from './ui/searchBox';
 import { browserStorage, createRecentSearches } from './ui/recentSearches';
 import { latencyBucket, missShape, sampledSession } from './ui/searchStats';
 import { framePicture, pictureBlob } from './ui/snapshot';
+import { FOLLOW_STEP_M, pictureTitle } from './ui/inView';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
 import { canDrawWebGL2, gpuName, isInAppBrowser } from './device';
@@ -1208,9 +1209,23 @@ let pendingImage: File | null = null;
  * share sheet or downloaded. Drawn in the browser, so nothing is sent anywhere.
  */
 const saveImage = async (button: HTMLElement) => {
-  const address = state.address;
-  if (!address || !sceneLoaded || button.getAttribute('aria-busy') === 'true') return;
-  const street = address.label.split(',')[0]!;
+  const frame = state.frame;
+  if (!state.address || !frame || !sceneLoaded || button.getAttribute('aria-busy') === 'true')
+    return;
+  const center = scene.center();
+  const place = state.place;
+  // Named for what is in the middle of the view now, not what was searched; see ui/inView.ts.
+  const title = pictureTitle({
+    center,
+    place: place && {
+      line: firstLine(place.label),
+      point: frame.toLocal(place.lngLat),
+      anchor: placeAnchor?.place === place ? placeAnchor.at : null,
+    },
+    streets: state.scene.labels,
+    city: state.region.name,
+  });
+  const street = title.split(',')[0]!;
   // Kept from the first tap, so the button reads the same once it's done.
   const label = (button.dataset.label ??= labelOf(button).textContent ?? '');
   const share = phone.matches && typeof navigator.canShare === 'function';
@@ -1225,7 +1240,13 @@ const saveImage = async (button: HTMLElement) => {
       const token = (name: string) => css.getPropertyValue(name).trim();
       const picture = framePicture(
         view,
-        { title: `${street}, ${state.region.name}`, recordsAsOf: recordsAsOf() },
+        {
+          title,
+          recordsAsOf: recordsAsOf(),
+          notice: state.region.markout.notice,
+          // The same test that puts the exploded view on screen after a resize.
+          exploded: arrivalPreset === 'exploded' && !inCity(),
+        },
         {
           ground: getComputedStyle(view.parentElement ?? view).backgroundColor,
           panel: token('--panel'),
@@ -1987,6 +2008,7 @@ async function landDive(frontage: Vec2 | null): Promise<boolean> {
   // The camera lands on the street out front, which can be well off the address point (one set
   // back on a big lot); the card keeps to the searched address until the user moves on.
   askedAt = target;
+  placeAnchor = state.place && { place: state.place, at: target };
   const landed = scene.descend(target, {
     motion: !reduceMotion(),
     to: dive.to,
@@ -2239,6 +2261,7 @@ const loadStreet = async (
   loadedCells = new Set([cellAt(0, 0).key]);
   placeController?.abort();
   askedAt = [0, 0];
+  placeAnchor = { place: address, at: [0, 0] };
   state.inspectables.clear();
   ui.report.hidden = true;
   // A search blurs the box before it lands, so this clears what was searched. Someone still in
@@ -2469,6 +2492,7 @@ const loadStreet = async (
 /** Slides the camera over the street out front, keeping the card on the searched address. */
 function landOn(point: Vec2, duration: number) {
   askedAt = point;
+  placeAnchor = state.place && { place: state.place, at: point };
   scene.focusOn(point, duration);
 }
 
@@ -3244,9 +3268,13 @@ const scheduleExtend = () => {
   }, 350);
 };
 
-// About half a block face: closer than this, the address in view hasn't changed enough to ask.
-const FOLLOW_STEP_M = 40;
 let askedAt: Vec2 = [0, 0];
+/**
+ * The view middle `state.place` answers for. `askedAt` moves as soon as a question goes out;
+ * this waits for the answer, so Save image can tell a place still in view from one the camera
+ * has left while the geocoder works or after it failed (ui/inView.ts).
+ */
+let placeAnchor: { place: GeocodedAddress; at: Vec2 } | null = null;
 let placeController: AbortController | null = null;
 
 /** Points the card at the address nearest the middle of the view, once the camera settles. */
@@ -3267,8 +3295,13 @@ async function followView() {
     return;
   }
   // A new search may have started while this was out.
-  if (signal.aborted || state.frame !== frame || place.label === state.place?.label) return;
+  if (signal.aborted || state.frame !== frame) return;
+  if (place.label === state.place?.label) {
+    placeAnchor = { place: state.place, at: center };
+    return;
+  }
   state.place = place;
+  placeAnchor = { place, at: center };
   summarizePlace();
   if (state.view.kind === 'home') renderCard();
   if (!ui.report.hidden) void renderReport();
