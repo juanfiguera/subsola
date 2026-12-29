@@ -64,13 +64,8 @@ export const boxOfCoordinates = (coordinates: unknown): [number, number, number,
   return box;
 };
 
-/** Built cells (keys of the build's index) within `reachM` of a point in a local frame, nearest first. */
-export const builtCellsAround = (
-  frame: LocalFrame,
-  [x, y]: Vec2,
-  reachM: number,
-  built: Record<string, number>,
-): GridCell[] => {
+/** Every grid cell within `reachM` of a point in a local frame, nearest first. */
+export const gridCellsAround = (frame: LocalFrame, [x, y]: Vec2, reachM: number): GridCell[] => {
   const [west, south] = frame.toLngLat([x - reachM, y - reachM]);
   const [east, north] = frame.toLngLat([x + reachM, y + reachM]);
   const distanceTo = (cell: GridCell) => {
@@ -80,7 +75,15 @@ export const builtCellsAround = (
       y,
     ]);
   };
-  return gridCellsInBox([west!, south!, east!, north!])
-    .filter((cell) => cell.key in built)
-    .sort((a, b) => distanceTo(a) - distanceTo(b));
+  return gridCellsInBox([west!, south!, east!, north!]).sort(
+    (a, b) => distanceTo(a) - distanceTo(b),
+  );
 };
+
+/** Built cells (keys of the build's index) within `reachM` of a point in a local frame, nearest first. */
+export const builtCellsAround = (
+  frame: LocalFrame,
+  point: Vec2,
+  reachM: number,
+  built: Record<string, number>,
+): GridCell[] => gridCellsAround(frame, point, reachM).filter((cell) => cell.key in built);
