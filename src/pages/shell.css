@@ -30,7 +30,7 @@
 /* Dark mode, set by public/theme.js before the first paint, with the map's values (src/style.css).
    Screen only, so print stays light (docs/dark-mode.md). */
 @media screen {
-  :root[data-theme='dark'] {
+  :root:not([data-theme='light']) {
     --ground: #14181e;
     --panel: #1d222a;
     --panel-2: #272d37;

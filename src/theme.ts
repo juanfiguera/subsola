@@ -5,7 +5,8 @@
  */
 
 export type Theme = 'light' | 'dark';
-export type ThemeChoice = Theme | 'system';
+/** `default` is no stored choice: dark, the site's look (docs/dark-mode.md). */
+export type ThemeChoice = Theme | 'default';
 
 export interface ThemeController {
   readonly choice: ThemeChoice;
@@ -19,12 +20,15 @@ const controller = (): ThemeController | null =>
     ? null
     : ((window as Window & { subsolaTheme?: ThemeController }).subsolaTheme ?? null);
 
-/** The theme in effect. Light when the boot script didn't run, as it was before dark mode. */
+/**
+ * The theme in effect. Dark when the boot script didn't run, matching the stylesheets, which are
+ * dark unless `data-theme` says light.
+ */
 export const currentTheme = (): Theme =>
   controller()?.theme ??
-  (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
-    ? 'dark'
-    : 'light');
+  (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
+    ? 'light'
+    : 'dark');
 
 export const setThemeChoice = (choice: ThemeChoice) => {
   const theme = controller();

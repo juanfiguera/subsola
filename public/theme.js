@@ -4,29 +4,30 @@
 // an inline script would need a hash in the security policy. See docs/dark-mode.md.
 (() => {
   const KEY = 'subsola:theme';
+  // Dark is the site's look and light is the option. The system setting is not consulted: every
+  // first visit sees the dark model, whatever the device prefers.
+  const DEFAULT = 'dark';
   // The ground of each theme, for the browser's own chrome (the address bar on a phone).
   const BARS = { light: '#e6e9ee', dark: '#14181e' };
   const root = document.documentElement;
-  const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  /** @type {Set<(theme: 'light' | 'dark', choice: 'light' | 'dark' | 'system') => void>} */
+  /** @type {Set<(theme: 'light' | 'dark', choice: 'light' | 'dark' | 'default') => void>} */
   const listeners = new Set();
 
-  /** @returns {'light' | 'dark' | 'system'} */
+  /** @returns {'light' | 'dark' | 'default'} */
   const stored = () => {
     try {
       const value = localStorage.getItem(KEY);
-      return value === 'light' || value === 'dark' ? value : 'system';
+      return value === 'light' || value === 'dark' ? value : 'default';
     } catch (error) {
-      // Storage can be blocked outright; the system setting is the right answer then.
-      console.warn('[subsola] theme choice unreadable, following the system', error);
-      return 'system';
+      // Storage can be blocked outright; the default is the right answer then.
+      console.warn('[subsola] theme choice unreadable, using the default', error);
+      return 'default';
     }
   };
 
   let choice = stored();
   /** @returns {'light' | 'dark'} */
-  const resolve = () =>
-    choice === 'system' ? (media && media.matches ? 'dark' : 'light') : choice;
+  const resolve = () => (choice === 'default' ? DEFAULT : choice);
 
   const apply = () => {
     const theme = resolve();
@@ -37,11 +38,11 @@
     listeners.forEach((listener) => listener(theme, choice));
   };
 
-  /** @param {'light' | 'dark' | 'system'} next */
+  /** @param {'light' | 'dark' | 'default'} next */
   const set = (next) => {
     choice = next;
     try {
-      if (next === 'system') localStorage.removeItem(KEY);
+      if (next === 'default') localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, next);
     } catch (error) {
       console.warn('[subsola] theme choice not saved; it lasts until the page closes', error);
@@ -49,10 +50,6 @@
     apply();
   };
 
-  const followSystem = () => {
-    if (choice === 'system') apply();
-  };
-  if (media && media.addEventListener) media.addEventListener('change', followSystem);
   // A choice made in another tab.
   window.addEventListener('storage', (event) => {
     if (event.key !== KEY && event.key !== null) return;
@@ -72,7 +69,7 @@
       return resolve();
     },
     set,
-    /** @param {(theme: 'light' | 'dark', choice: 'light' | 'dark' | 'system') => void} listener */
+    /** @param {(theme: 'light' | 'dark', choice: 'light' | 'dark' | 'default') => void} listener */
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

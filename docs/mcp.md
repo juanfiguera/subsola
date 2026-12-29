@@ -224,8 +224,8 @@ too. POST, OPTIONS (204) and DELETE are unchanged.
 The page is one self-contained HTML string (`page.ts`), with its stylesheet in `pageStyle.ts` and
 a small script in `pageScript.ts` for the client tabs (ARIA tabs with arrow keys, Home and End),
 the copy buttons and the section nav. Without the script every client's steps show stacked.
-Colors are tokens in one block of `pageStyle.ts`, swapped under `prefers-color-scheme: dark` or
-`data-theme="dark"` on the root, so a site-wide theme toggle can set them later. APWA paint
+Colors are tokens in one block of `pageStyle.ts`: dark on screen unless `public/theme.js` sets
+`data-theme="light"` on the root, the same default as the rest of the site. APWA paint
 colors appear only where they mean a utility. Its
 limits come from `server/mcp/limit.ts`, its tool reference from `toolList()` (the same schemas
 `tools/list` sends), its coverage matrix from `REGIONS`, the catalog and `server/mcp/coverage.ts`,

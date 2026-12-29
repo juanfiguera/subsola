@@ -164,6 +164,8 @@ const openStreet = async (
   });
   // Seen the guide already, so the card shows what it shows everyone after the first visit.
   await page.addInitScript(() => localStorage.setItem('subsola:guide-seen', '1'));
+  // The baselines are the light model; dark became the default later and has none yet.
+  await page.addInitScript(() => localStorage.setItem('subsola:theme', 'light'));
   if (features)
     await page.addInitScript(
       (layers) => localStorage.setItem('subsola:layers', layers),

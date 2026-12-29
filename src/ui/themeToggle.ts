@@ -1,8 +1,9 @@
 import { currentTheme, onThemeChange, setThemeChoice, type Theme } from '../theme';
 
 /**
- * The theme switch in the top bar: one click flips light and dark. It follows the system setting
- * until it's first used, then keeps the choice (public/theme.js stores it).
+ * The theme switch in the top bar: one click flips light and dark. Until it's first used the page
+ * is dark, the default, so the switch shows dark; a click keeps the choice (public/theme.js stores
+ * it).
  */
 
 const SUN =

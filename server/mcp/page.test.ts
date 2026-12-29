@@ -101,8 +101,9 @@ describe('docs page', () => {
     expect(new Set(targets).size).toBe(targets.length);
   });
 
-  it('has a dark theme that swaps tokens only, set by the site theme script under the nonce', () => {
-    expect(html).toContain(':root[data-theme=dark]');
+  it('is dark unless the site theme script says light, swapping tokens only, under the nonce', () => {
+    expect(html).toContain(':root:not([data-theme=light])');
+    expect(html).toContain('<meta name="theme-color" content="#14181e">');
     expect(html).toContain('<script nonce="nonce" src="/theme.js"></script>');
     expect(html).toContain('<link rel="stylesheet" href="/shell.css" nonce="nonce">');
   });

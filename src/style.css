@@ -61,7 +61,7 @@
  * ground, then panel, then inset. Muted text clears 4.5:1 on the inset; src/theme.test.ts checks.
  */
 @media screen {
-  :root[data-theme='dark'] {
+  :root:not([data-theme='light']) {
     --ground: #14181e;
     --panel: #1d222a;
     --panel-2: #272d37;
@@ -345,22 +345,22 @@ svg {
 
 /* MapLibre's controls are white with dark icon images; on the dark map they take our panel, and
    the images flip to light. */
-:root[data-theme='dark'] .city .maplibregl-ctrl-group,
-:root[data-theme='dark'] .city .maplibregl-ctrl-attrib {
+:root:not([data-theme='light']) .city .maplibregl-ctrl-group,
+:root:not([data-theme='light']) .city .maplibregl-ctrl-attrib {
   background: var(--panel);
   color: var(--ink-2);
 }
 
-:root[data-theme='dark'] .city .maplibregl-ctrl-group button + button {
+:root:not([data-theme='light']) .city .maplibregl-ctrl-group button + button {
   border-top-color: var(--line);
 }
 
-:root[data-theme='dark'] .city .maplibregl-ctrl-attrib a {
+:root:not([data-theme='light']) .city .maplibregl-ctrl-attrib a {
   color: var(--ink-2);
 }
 
-:root[data-theme='dark'] .city .maplibregl-ctrl-icon,
-:root[data-theme='dark'] .city .maplibregl-ctrl-attrib-button {
+:root:not([data-theme='light']) .city .maplibregl-ctrl-icon,
+:root:not([data-theme='light']) .city .maplibregl-ctrl-attrib-button {
   filter: invert(1);
 }
 

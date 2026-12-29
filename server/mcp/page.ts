@@ -412,7 +412,7 @@ export const docsPage = (nonce: string) => {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#e6e9ee">
+<meta name="theme-color" content="#14181e">
 <script nonce="${nonce}" src="/theme.js"></script>
 <script nonce="${nonce}" src="/shell.js" defer></script>
 <title>Subsola MCP server: use Subsola with AI assistants</title>
