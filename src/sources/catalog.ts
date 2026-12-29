@@ -992,16 +992,17 @@ export interface PausedSource {
   /** Where people can get the record themselves. */
   lookup: string;
   /**
-   * Why it's held back: the owner's terms don't allow republishing it (the default), or the owner
-   * put a once-public service behind a sign-in, which Subsola reads as a choice, not an outage.
+   * Why it's held back: the owner's terms don't allow republishing it (the default), the owner
+   * put a once-public service behind a sign-in, which Subsola reads as a choice, not an outage, or
+   * the owner has said the records aren't public and asked that every copy be deleted.
    */
-  reason?: 'terms' | 'restricted';
+  reason?: 'terms' | 'restricted' | 'withdrawn';
 }
 
 const SF_SEWERS_PAUSED: PausedSource = {
   owner: 'SF Public Works',
   lookup: 'https://sfpublicworks.org/records',
-  reason: 'restricted',
+  reason: 'withdrawn',
 };
 
 /**
@@ -1029,8 +1030,9 @@ export const PAUSED_SOURCES: Partial<Record<SourceKey, PausedSource>> = {
     owner: 'San Jose Water',
     lookup: 'https://www.sjwater.com/service-line-inventory/',
   },
-  // The sewer map service has asked for a sign-in since December 2026; DataSF has been asked
-  // whether it's meant to be public. The lookup is Public Works' public records request page.
+  // SFPUC said in December 2026 that the sewer map service was published by mistake and isn't
+  // public, and asked that every copy be deleted; they were. Never fetch or draw these again.
+  // The lookup is Public Works' public records request page.
   sfSewerMains: SF_SEWERS_PAUSED,
   sfSideSewers: SF_SEWERS_PAUSED,
   sfSewerNodes: SF_SEWERS_PAUSED,
@@ -1044,7 +1046,11 @@ export const pausedNote = (key: SourceKey) => {
   const paused = PAUSED_SOURCES[key];
   if (!paused) return null;
   const lookup = pausedLookupText(paused);
-  return `Not shown while Subsola ${pausedWhile(paused)}. ${lookup[0]!.toUpperCase()}${lookup.slice(1)}: ${paused.lookup}`;
+  const why =
+    paused.reason === 'withdrawn'
+      ? `Not shown: ${paused.owner} keeps these records private`
+      : `Not shown while Subsola ${pausedWhile(paused)}`;
+  return `${why}. ${lookup[0]!.toUpperCase()}${lookup.slice(1)}: ${paused.lookup}`;
 };
 
 /** What Subsola is doing about a paused source, to follow "while Subsola". */
@@ -1054,13 +1060,16 @@ export const pausedWhile = (paused: PausedSource) =>
     : `asks ${paused.owner} for permission to republish it`;
 
 /** A paused source's status in a few words, for a table cell. */
-export const pausedLabel = (key: SourceKey) =>
-  PAUSED_SOURCES[key]?.reason === 'restricted'
+export const pausedLabel = (key: SourceKey) => {
+  const reason = PAUSED_SOURCES[key]?.reason;
+  if (reason === 'withdrawn') return 'Not public';
+  return reason === 'restricted'
     ? 'Paused, checking with the owner'
     : 'Paused, asking for permission';
+};
 
 /** The link text pointing to where people can get a paused source's record themselves. */
 export const pausedLookupText = (paused: PausedSource) =>
-  paused.reason === 'restricted'
+  paused.reason === 'restricted' || paused.reason === 'withdrawn'
     ? `ask ${paused.owner} for the records`
     : `look it up on ${paused.owner}'s own site`;

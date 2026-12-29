@@ -101,8 +101,12 @@ const whereSection = (region: Region, figures: CityFigures | undefined) => {
   const held = facts.mains.filter(isPaused);
   const owner = held.length ? PAUSED_SOURCES[held[0]!]! : null;
   const lookup = owner ? pausedLookupText(owner) : '';
+  const heldText =
+    owner?.reason === 'withdrawn'
+      ? `${sourceNames(held)} ${held.length > 1 ? 'are' : 'is'} not drawn: ${escapeHtml(owner.owner)} keeps ${held.length > 1 ? 'them' : 'it'} private`
+      : `For now ${sourceNames(held)} ${held.length > 1 ? 'are' : 'is'} not drawn, while Subsola ${escapeHtml(owner ? pausedWhile(owner) : '')}`;
   const paused = owner
-    ? ` For now ${sourceNames(held)} ${held.length > 1 ? 'are' : 'is'} not drawn, while Subsola ${escapeHtml(pausedWhile(owner))}. <a href="${escapeHtml(owner.lookup)}" rel="noopener">${escapeHtml(lookup[0]!.toUpperCase() + lookup.slice(1))}</a>.`
+    ? ` ${heldText}. <a href="${escapeHtml(owner.lookup)}" rel="noopener">${escapeHtml(lookup[0]!.toUpperCase() + lookup.slice(1))}</a>.`
     : '';
   const mains = shown.length
     ? `<p>Where the city or a utility maps its own lines, they're drawn on those routes, from ${sourceNames(shown)}.${milesLine(figures)} ${escapeHtml(facts.unmapped)}${paused}</p>`
