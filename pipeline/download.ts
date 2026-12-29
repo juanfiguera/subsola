@@ -16,6 +16,7 @@ import { CITY_DATASETS, DATASETS, type DatasetSpec } from './datasets';
 import { onlyCity } from './city';
 import { keepsLastGood } from './lastGood';
 import { isRetryableArcgisError } from './arcgisRetry';
+import { arcgisUrl, offsetPageByIds } from './arcgisQuery';
 import { annotation, planFallback, summary, type Outcome } from './fallback';
 import { takeTurn } from './hostTurns';
 import { createHostScheduler } from './hostScheduler';
@@ -100,22 +101,6 @@ const fetchJsonArray = async (url: string): Promise<{ text: string; length: numb
   return { text, length: body.length };
 };
 
-const arcgisUrl = (
-  { layer, where, within }: NonNullable<DatasetSpec['arcgis']>,
-  params: Record<string, string>,
-) =>
-  `${layer}/query?${new URLSearchParams({
-    where: where ?? '1=1',
-    f: 'json',
-    ...(within && {
-      geometry: within.join(','),
-      geometryType: 'esriGeometryEnvelope',
-      inSR: '4326',
-      spatialRel: 'esriSpatialRelIntersects',
-    }),
-    ...params,
-  })}`;
-
 const LONG_URL = 1800;
 
 /**
@@ -141,9 +126,9 @@ const fetchArcgis = async (url: string): Promise<Record<string, unknown>> => {
   }
 };
 
-/** An ArcGIS query's features, stored the way Socrata rows are: attributes, plus any shape. */
-const fetchArcgisRows = async (url: string) => {
-  const body = (await fetchArcgis(url)) as {
+/** An ArcGIS answer's features, stored the way Socrata rows are: attributes, plus any shape. */
+const arcgisRows = (answer: Record<string, unknown>) => {
+  const body = answer as {
     features?: { attributes: Record<string, unknown>; geometry?: unknown }[];
     error?: unknown;
   };
@@ -154,6 +139,8 @@ const fetchArcgisRows = async (url: string) => {
     ),
   );
 };
+
+const fetchArcgisRows = async (url: string) => arcgisRows(await fetchArcgis(url));
 
 /** The lowest and highest id in an ArcGIS layer, for paging it by id ranges. */
 const idRange = async (arcgis: NonNullable<DatasetSpec['arcgis']>) => {
@@ -262,6 +249,8 @@ const pageText = async ({ spec, page }: PageTask) => {
       ),
     );
   }
+  if (spec.arcgis?.shapesByIds)
+    return arcgisRows(await offsetPageByIds({ ...spec, arcgis: spec.arcgis }, page, fetchArcgis));
   if (spec.arcgis)
     return fetchArcgisRows(
       arcgisUrl(spec.arcgis, {

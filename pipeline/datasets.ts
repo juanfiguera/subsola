@@ -62,6 +62,12 @@ export interface DatasetSpec {
      * order: rows by id range otherwise come in whatever order the server keeps them.
      */
     ordered?: boolean;
+    /**
+     * Without `byId`, asks for each page's ids first and then those ids' shapes, for a layer
+     * whose paged queries with shapes run out of time on the server (arcgisQuery.ts). `orderBy`
+     * must be the layer's object id field.
+     */
+    shapesByIds?: boolean;
     /** Only features crossing this [west, south, east, north] box, for a layer that spans a county. */
     within?: [number, number, number, number];
     /**

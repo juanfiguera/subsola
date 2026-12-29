@@ -143,6 +143,7 @@ const layer = (
     pageRows = 2000,
     optional = true,
     byId = true,
+    shapesByIds,
   }: {
     where?: string;
     within?: [number, number, number, number];
@@ -150,6 +151,7 @@ const layer = (
     pageRows?: number;
     optional?: boolean;
     byId?: boolean;
+    shapesByIds?: boolean;
   } = {},
 ): DatasetSpec => ({
   name,
@@ -164,6 +166,7 @@ const layer = (
     within,
     geometry: 'geometry' in schema.shape,
     byId,
+    ...(shapesByIds && { shapesByIds }),
   },
   optional,
 });
@@ -203,12 +206,14 @@ export const DAL_DATASETS: DatasetSpec[] = [
   streets('dalMajorStreets', ['MAJOR ARTERIAL']),
   // FEMA's footprints for all of the US, read within the city's box and the postal city of
   // Dallas; the build keeps those in cells the city's streets reach. Paged by offset: the layer's
-  // ids run across the whole country.
+  // ids run across the whole country. Shapes by id, since some pages asked with their shapes ran
+  // out of time on the server every night.
   layer('dalBuildings', dalBuildingSchema, {
     where: "PROP_CITY = 'DALLAS'",
     within: DAL_BOUNDS,
     select: 'OBJECTID',
     byId: false,
+    shapesByIds: true,
   }),
   layer('dalServiceLines', dalServiceSchema),
 ];
