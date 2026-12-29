@@ -119,7 +119,7 @@ const sfSewerBlock = (report: LotReport) => {
   const paused = PAUSED_SOURCES.sfSideSewers;
   // Held back, so an empty record says nothing about the lot; "not on record" would be false.
   if (paused)
-    return `<div class="report-line"><h3>${swatch(UTILITY_STYLES.sewer.color)}House sewer</h3><p class="report-verdict">Not shown</p><p>${escapeHtml(paused.owner)}'s side sewer map service now asks for a sign-in, so Subsola has paused its records while asking whether they're meant to be public. <a href="${escapeHtml(paused.lookup)}" target="_blank" rel="noopener">${escapeHtml(pausedLookupText(paused)[0]!.toUpperCase() + pausedLookupText(paused).slice(1))}</a>. Nearly every building in the city drains to the public sewer.</p></div>`;
+    return `<div class="report-line"><h3>${swatch(UTILITY_STYLES.sewer.color)}House sewer</h3><p class="report-verdict">Not shown</p><p>${escapeHtml(paused.owner)} keeps its side sewer records private, so Subsola doesn't show them. <a href="${escapeHtml(paused.lookup)}" target="_blank" rel="noopener">${escapeHtml(pausedLookupText(paused)[0]!.toUpperCase() + pausedLookupText(paused).slice(1))}</a>. Nearly every building in the city drains to the public sewer.</p></div>`;
   const side = report.sideSewer;
   if (!side)
     return `<div class="report-line"><h3>${swatch(UTILITY_STYLES.sewer.color)}House sewer</h3><p class="report-verdict">Not on record</p><p>San Francisco's side sewer records have no entry under this address. Nearly every building in the city drains to the public sewer.</p></div>`;

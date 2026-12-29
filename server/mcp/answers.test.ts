@@ -212,7 +212,7 @@ describe('whatsUnderAnswer', () => {
       report: report({ bbl: null }),
     });
     expect(structured.houseSewer.status).toBe('Not shown');
-    expect(structured.houseSewer.detail).toContain('now asks for a sign-in');
+    expect(structured.houseSewer.detail).toContain('SF Public Works keeps these records private');
     expect(structured.houseSewer.detail).not.toContain('no entry');
   });
 
