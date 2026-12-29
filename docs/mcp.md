@@ -236,8 +236,11 @@ security policy (`default-src 'none'`, a fresh nonce per response for its style 
 Fonts, `frame-ancestors 'none'`), the other security headers and `Vary: Accept`. When the browser
 refuses the clipboard, the copy button selects the text and says to press Ctrl+C.
 
-`server/mcp/lookup.ts` geocodes with `geocodeAnywhere` and loads the built cells around the
-address two at a time. `whats_under` then runs the app's own placement (`placeStreet` in
+`server/mcp/lookup.ts` geocodes with `geocodeAnywhere`, asking for the build's index at the same
+time, and loads the built cells around the address (`server/mcp/cellLoads.ts`). Every cell and
+its detail file are asked for at once (the Workers runtime keeps six connections open and queues
+the rest), but cells are parsed one at a time as they land and trimmed before the next is read,
+since a Worker has 128 MB and a dense Manhattan cell is about 14 MB of JSON. Cell URLs carry the build's `builtAt` (`server/mcp/edgeCache.ts`), so Cloudflare's edge keeps each build's cells for a day and a new nightly is never answered from the old one. `whats_under` then runs the app's own placement (`placeStreet` in
 `src/street.ts`) and lot report (`lotReportAt`), so the answer matches the site's report.
 `server/mcp/answers.ts` turns the report into text and structured content.
 

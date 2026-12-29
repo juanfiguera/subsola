@@ -144,7 +144,7 @@ const indexSchema = z.object({
 
 export type CellIndex = z.infer<typeof indexSchema>;
 
-const fetchOk = async (url: string, signal?: AbortSignal, fetcher: typeof fetch = fetch) => {
+export const fetchOk = async (url: string, signal?: AbortSignal, fetcher: typeof fetch = fetch) => {
   const res = await fetcher(url, { signal });
   if (!res.ok) throw new Error(`${url} returned ${res.status}`);
   return res;
@@ -157,15 +157,11 @@ export const fetchCellIndex = async (
 ): Promise<CellIndex> =>
   indexSchema.parse(await (await fetchOk(`${baseUrl}/index.json`, signal, fetcher)).json());
 
-export const fetchCell = async (
-  baseUrl: string,
-  cell: GridCell,
-  signal?: AbortSignal,
-  fetcher: typeof fetch = fetch,
-): Promise<CellData> => {
-  const bundle = bundleSchema.parse(
-    await readGzipJson(await fetchOk(`${baseUrl}/${cell.key}.json.gz`, signal, fetcher)),
-  );
+export const cellUrl = (baseUrl: string, cell: GridCell) => `${baseUrl}/${cell.key}.json.gz`;
+
+/** A cell from its file, once fetched; a caller can download several and read them in turn. */
+export const readCell = async (res: Response, cell: GridCell): Promise<CellData> => {
+  const bundle = bundleSchema.parse(await readGzipJson(res));
   const { permitGroups, workGroups } = permitLayersOf(bundle, cell);
   // Cells built before a source was paused still carry it until the next build replaces them.
   return {
@@ -192,3 +188,10 @@ export const fetchCell = async (
     spots: spotsFromRows(bundle.elevations),
   };
 };
+
+export const fetchCell = async (
+  baseUrl: string,
+  cell: GridCell,
+  signal?: AbortSignal,
+  fetcher: typeof fetch = fetch,
+): Promise<CellData> => readCell(await fetchOk(cellUrl(baseUrl, cell), signal, fetcher), cell);

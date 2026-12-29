@@ -130,7 +130,10 @@ const stubNetwork = () => {
       });
     if (url === `${CELLS}/index.json`)
       return Response.json({ v: 1, builtAt: '2026-11-08T21:27:04.374Z', cells: { [cell.key]: 1 } });
-    if (url === `${CELLS}/${cell.key}.json.gz`)
+    // The cells are asked for under the build's name (edgeCache.ts).
+    if (
+      url === `${CELLS}/${cell.key}.json.gz?built=${encodeURIComponent('2026-11-08T21:27:04.374Z')}`
+    )
       return Response.json({ v: 1, key: cell.key, permitGroups: groups() });
     return new Response('not found', { status: 404 });
   });
