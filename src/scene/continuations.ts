@@ -4,6 +4,7 @@ import type { StreetSegment } from '../sources/streets';
 import { depthStandards, drawnDepthFt } from '../depth';
 import { LATERAL_M, type PipeRun } from './build';
 import { ruleLateralM, type LaneRule } from './laneRule';
+import { boxAround, createBoxGrid } from './boxGrid';
 import {
   STRAIGHT_WITHIN_M,
   closestOnPolyline,
@@ -28,6 +29,10 @@ const SAME_BLOCK_M = 8;
 const MIN_PARALLEL = 0.9;
 // A neighbor's lane farther out than this from the street's line belongs to some other street.
 const MAX_LANE_M = 12;
+// Searches reach this much past the farthest distance a rule accepts, far more than rounding.
+const SEARCH_MARGIN_M = 1;
+// About a block's width, so a search for one spot reads a few cells.
+const GRID_CELL_M = 32;
 
 const directionOf = (line: Vec2[]): Vec2 => {
   const [a, b] = [line[0]!, line[line.length - 1]!];
@@ -78,11 +83,23 @@ export const continueAlongStreets = (
     const spacing = LATERAL_M[utility];
     if (!standard || spacing === undefined) continue;
     const ownRuns = runs.filter((run) => run.utility === utility && !run.assumed);
-    const coveringRuns = (line: Vec2[]) =>
-      ownRuns.filter((run) => {
-        const index = Number(run.ref.slice('permit-'.length));
-        return centerlines[index]?.some((centerline) => sameBlock(line, centerline)) ?? false;
-      });
+    const centerlinesOf = (run: PipeRun) => centerlines[Number(run.ref.slice('permit-'.length))];
+    // Each run filed by the box around its permit's centerlines: a block whose middle is farther
+    // than SAME_BLOCK_M from that box can't be the same block.
+    const byCenterline = createBoxGrid(GRID_CELL_M);
+    ownRuns.forEach((run, position) =>
+      byCenterline.add(position, boxAround((centerlinesOf(run) ?? []).flat())),
+    );
+    const coveringRuns = (line: Vec2[]) => {
+      const [x, y] = midpointOf(line);
+      const reach = SAME_BLOCK_M + SEARCH_MARGIN_M;
+      return byCenterline
+        .candidates(x - reach, y - reach, x + reach, y + reach)
+        .map((position) => ownRuns[position]!)
+        .filter(
+          (run) => centerlinesOf(run)?.some((centerline) => sameBlock(line, centerline)) ?? false,
+        );
+    };
 
     // The runs drawn on each street, by the blocks they cover.
     const runsOnStreet = new Map<string, PipeRun[]>();
@@ -156,12 +173,22 @@ const cornersOf = (frame: LocalFrame, streets: StreetSegment[]): Vec2[] => {
       .flatMap((line) => [frame.toLocal(line[0]!), frame.toLocal(line[line.length - 1]!)]),
   );
   const corners: { point: Vec2; count: number }[] = [];
+  // Each corner filed by its point, so an end checks only the corners around it. The first
+  // corner within reach, in the order they were found, is still the one it joins.
+  const filed = createBoxGrid(GRID_CELL_M);
   for (const end of ends) {
-    const near = corners.find(
-      (c) => Math.hypot(c.point[0] - end[0], c.point[1] - end[1]) <= SAME_CORNER_M,
-    );
-    if (near) near.count += 1;
-    else corners.push({ point: end, count: 1 });
+    const [x, y] = end;
+    const reach = SAME_CORNER_M + SEARCH_MARGIN_M;
+    const near = filed
+      .candidates(x - reach, y - reach, x + reach, y + reach)
+      .map((position) => corners[position]!)
+      .find((c) => Math.hypot(c.point[0] - end[0], c.point[1] - end[1]) <= SAME_CORNER_M);
+    if (near) {
+      near.count += 1;
+      continue;
+    }
+    filed.add(corners.length, [x, y, x, y]);
+    corners.push({ point: end, count: 1 });
   }
   return corners.filter((c) => c.count >= 2).map((c) => c.point);
 };
@@ -220,11 +247,21 @@ export const joinAtCorners = (
     });
   };
 
+  // Each utility's runs filed by their boxes: a run whose box is farther than CORNER_REACH_M
+  // from a corner has no end or point near it.
+  const byUtility = [...new Set(runs.map((run) => run.utility))].map((utility) => {
+    const own = runs.filter((run) => run.utility === utility && run.path.length > 1);
+    const grid = createBoxGrid(GRID_CELL_M);
+    own.forEach((run, position) => grid.add(position, boxAround(run.path)));
+    return { utility, own, grid };
+  });
   for (const corner of cornersOf(frame, streets)) {
     const near = (p: Vec2) => Math.hypot(p[0] - corner[0], p[1] - corner[1]) <= CORNER_REACH_M;
-    const utilities = new Set(runs.map((run) => run.utility));
-    for (const utility of utilities) {
-      const own = runs.filter((run) => run.utility === utility && run.path.length > 1);
+    const reach = CORNER_REACH_M + SEARCH_MARGIN_M;
+    for (const { utility, own: allOwn, grid } of byUtility) {
+      const own = grid
+        .candidates(corner[0] - reach, corner[1] - reach, corner[0] + reach, corner[1] + reach)
+        .map((position) => allOwn[position]!);
       // Line ends at this corner, each with the way its lane runs. Twin groups and a recorded
       // block meeting an assumed one can end at the same spot; those count once.
       const ends: { end: Vec2; direction: Vec2; depthFt: number }[] = [];
