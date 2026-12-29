@@ -21,7 +21,13 @@ const localCells = (): Plugin => ({
     server.middlewares.use('/cells', (req, res, next) => {
       const name = decodeURIComponent(req.url?.split('?')[0] ?? '');
       const path = name === '/insights.json' ? insightsPath : normalize(join(cellDir, name));
-      if ((path !== insightsPath && !path.startsWith(cellDir)) || !existsSync(path)) return next();
+      if (path !== insightsPath && !path.startsWith(cellDir)) return next();
+      // A missing cell is a 404, as from the bucket: the page reads that as no cell there.
+      if (!existsSync(path)) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
       res.setHeader(
         'Content-Type',
         path.endsWith('.json') ? 'application/json' : 'application/gzip',

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchCell } from './cells';
+import { fetchCell, fetchCellIfBuilt } from './cells';
 import { fetchConEdStructures } from './conEd';
 import { isPaused, pausedNote, PAUSED_SOURCES } from './catalog';
 import type { GridCell } from '../grid';
@@ -87,5 +87,32 @@ describe('paused sources', () => {
     vi.stubGlobal('fetch', fetchSpy);
     expect(await fetchConEdStructures([-73.98, 40.75], 200)).toEqual([]);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('a cell read without the index', () => {
+  const cell = { key: '-12_26', i: -12, j: 26 } as GridCell;
+
+  it('is null when the build has no file for it', async () => {
+    const fetcher = vi.fn(async () => new Response('', { status: 404 }));
+    expect(await fetchCellIfBuilt('https://data.example', cell, undefined, fetcher)).toBeNull();
+    expect(fetcher).toHaveBeenCalledWith('https://data.example/-12_26.json.gz', {
+      signal: undefined,
+    });
+  });
+
+  it('fails on any other error, so a broken host is not taken for an empty one', async () => {
+    const fetcher = vi.fn(async () => new Response('', { status: 503 }));
+    await expect(
+      fetchCellIfBuilt('https://data.example', cell, undefined, fetcher),
+    ).rejects.toThrow('503');
+  });
+
+  it('reads a cell the same as fetchCell does', async () => {
+    const fetcher = async () => new Response(JSON.stringify({ ...oldCell, key: cell.key }));
+    const direct = await fetchCellIfBuilt('https://data.example', cell, undefined, fetcher);
+    const indexed = await fetchCell('https://data.example', cell, undefined, fetcher);
+    expect(direct).toEqual(indexed);
+    expect(direct?.mains.map((main) => main.source)).toEqual(['sdSewers']);
   });
 });
