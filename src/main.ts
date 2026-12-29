@@ -17,6 +17,7 @@ import {
   type SearchSource,
 } from './analytics';
 import { recordsFreshness } from './ui/freshness';
+import { showCompass } from './ui/compass';
 import type { Feature, Geometry } from 'geojson';
 import type { GeocodedAddress } from './sources/geocode';
 import { blockLocator, fetchStreets, type StreetSegment } from './sources/streets';
@@ -612,8 +613,7 @@ const sceneHandlers: SceneHandlers = {
   onCamera: ({ north, east, below }) => {
     scheduleExtend();
     scheduleUrl();
-    ui.compass.style.setProperty('--north', `${north}deg`);
-    ui.compass.style.setProperty('--east', `${east}deg`);
+    showCompass(ui.compass, { north, east });
     if (document.body.dataset.side === (below ? 'below' : 'above')) return;
     document.body.dataset.side = below ? 'below' : 'above';
   },
