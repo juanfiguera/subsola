@@ -2,13 +2,8 @@ import { createAddressIndex, type AddressIndex } from '../../src/sources/address
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import type { Region, RegionId } from '../../src/regions';
 import type { GeocodedAddress } from '../../src/sources/geocode';
-import { fetchCell, fetchCellIndex, type CellData, type CellIndex } from '../../src/sources/cells';
-import {
-  fetchCellDetail,
-  pendingDetail,
-  withDetail,
-  withoutDetail,
-} from '../../src/sources/cellDetail';
+import { keyedByBuild } from './edgeCache';
+import { fetchCellIndex, type CellData, type CellIndex } from '../../src/sources/cells';
 import type { PermitGroupProperties } from '../../src/sources/permits';
 import type { WorkGroupProperties } from '../../src/sources/work';
 import type { ConnectionPermit } from '../../src/sources/connections';
@@ -22,13 +17,16 @@ import {
   spotKey,
   streetKey,
 } from '../../src/sources/merge';
-import { builtCellsAround, type GridCell } from '../../src/grid';
+import { builtCellsAround } from '../../src/grid';
 import { mergeBy } from '../../src/tiles';
 import { curbsOf } from '../../src/scene/ground';
 import { createFrame, ringsOf, type LocalFrame } from '../../src/scene/local';
 import { distanceMeters } from '../../src/geo';
 import type { StreetRecords } from '../../src/street';
 import { findAddress, type AddressProblem } from './findAddress';
+import { loadCells, type CellFilter } from './cellLoads';
+
+export type { CellFilter } from './cellLoads';
 
 /** Where the citywide build lives, the same bucket the site reads. */
 export const CELLS_URL = 'https://data.subsola.com';
@@ -36,9 +34,6 @@ export const CELLS_URL = 'https://data.subsola.com';
 export const UPSTREAM_TIMEOUT_MS = 8_000;
 // The bucket caches the index for 5 minutes too, so a fresher copy wouldn't come any sooner.
 const INDEX_TTL_MS = 5 * 60_000;
-// Cells load two at a time, each trimmed as it lands. All at once, a dense Manhattan view at
-// 400 m peaked above the 128 MB a Worker gets; two at a time it stays near half that.
-const CELLS_AT_ONCE = 2;
 
 /**
  * Where the cells are for this deployment: CELLS_URL when set (a self-hosted copy points it at its
@@ -109,6 +104,8 @@ export type Lookup =
 export interface LookupDeps {
   cellsUrl: string;
   cellIndex: () => Promise<CellIndex>;
+  /** What fetches the cells and their detail files; the global fetch unless a test gives one. */
+  fetcher?: typeof fetch;
 }
 
 const emptyRecords = (): PlaceRecords => ({
@@ -164,9 +161,6 @@ export const mergeCells = (frame: LocalFrame, cells: CellData[]): PlaceRecords =
     ),
   };
 };
-
-/** What to keep of each cell; the rest is dropped as soon as the cell is read. */
-export type CellFilter = (cell: CellData) => CellData;
 
 const none = (): FeatureCollection => ({ type: 'FeatureCollection', features: [] });
 
@@ -226,63 +220,6 @@ export const permitsOnly =
     spots: [],
   });
 
-/**
- * A cell as `filter` keeps it, with the purposes and statuses of the blocks it kept read from the
- * cell's detail file (cellDetail.ts) when `detail` asks for them. A detail file that fails is
- * logged and the permits go without; the cell still counts as loaded.
- */
-const loadCell = async (
-  deps: LookupDeps,
-  cell: GridCell,
-  filter: CellFilter,
-  detail: boolean,
-): Promise<CellData> => {
-  const kept = filter(
-    await fetchCell(deps.cellsUrl, cell, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)),
-  );
-  const [ref] = detail ? pendingDetail([...kept.permitGroups, ...kept.workGroups]) : [];
-  if (!ref) return kept;
-  try {
-    const read = await fetchCellDetail(
-      deps.cellsUrl,
-      ref,
-      AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    );
-    return {
-      ...kept,
-      permitGroups: withDetail(kept.permitGroups, read, 'permitGroups'),
-      workGroups: withDetail(kept.workGroups, read, 'workGroups'),
-    };
-  } catch (error) {
-    console.error(`[subsola mcp] detail for cell ${cell.key} failed`, String(error));
-    return {
-      ...kept,
-      permitGroups: withoutDetail(kept.permitGroups, ref),
-      workGroups: withoutDetail(kept.workGroups, ref),
-    };
-  }
-};
-
-const loadCells = async (
-  deps: LookupDeps,
-  cells: GridCell[],
-  filter: CellFilter,
-  detail: boolean,
-) => {
-  const loaded: CellData[] = [];
-  let failed = 0;
-  for (let start = 0; start < cells.length; start += CELLS_AT_ONCE) {
-    const batch = await Promise.allSettled(
-      cells.slice(start, start + CELLS_AT_ONCE).map((cell) => loadCell(deps, cell, filter, detail)),
-    );
-    for (const result of batch) {
-      if (result.status === 'fulfilled') loaded.push(result.value);
-      else failed += 1;
-    }
-  }
-  return { loaded, failed };
-};
-
 // One per data host, kept for the isolate's life, so the manifest and the corner files a
 // conversation asks for are fetched once.
 const cornerIndexes = new Map<string, AddressIndex>();
@@ -304,6 +241,10 @@ export const lookupPlace = async (
   filter: (origin: Position) => CellFilter = forStreetAt,
   city?: RegionId,
 ): Promise<Lookup> => {
+  // Asked for while the geocoders work, not after: the cells can't be chosen without it.
+  const index = deps.cellIndex();
+  // A failure is reported once there is an address to report it for (placeAt).
+  index.catch(() => undefined);
   const found = await findAddress(text, {
     city,
     corners: cornerIndex(deps.cellsUrl),
@@ -314,7 +255,12 @@ export const lookupPlace = async (
     return found.reason === 'timeout'
       ? { ok: false, reason: 'timeout' }
       : { ok: false, reason: 'not-found', problem: found.problem };
-  return placeAt(found.address, found.region, deps, { reachM, filter, differs: found.differs });
+  return placeAt(found.address, found.region, deps, {
+    reachM,
+    filter,
+    differs: found.differs,
+    index,
+  });
 };
 
 /**
@@ -330,17 +276,20 @@ export const placeAt = async (
     filter = forStreetAt,
     differs = false,
     detail = true,
+    index: indexTask,
   }: {
     reachM: number;
     filter?: (origin: Position) => CellFilter;
     differs?: boolean;
     /** Whether to read the permits' purposes and statuses; a picture of the lines needs neither. */
     detail?: boolean;
+    /** The index when it was already asked for; otherwise it is asked for now. */
+    index?: Promise<CellIndex>;
   },
 ): Promise<Lookup> => {
   let index: CellIndex;
   try {
-    index = await deps.cellIndex();
+    index = await (indexTask ?? deps.cellIndex());
   } catch (error) {
     console.error('[subsola mcp] cell index failed', String(error));
     return { ok: false, reason: 'data-unavailable', region: region.id };
@@ -349,7 +298,16 @@ export const placeAt = async (
   const wanted = builtCellsAround(frame, [0, 0], reachM, index.cells);
   if (!wanted.length) return { ok: false, reason: 'no-records', region: region.id };
 
-  const { loaded, failed } = await loadCells(deps, wanted, filter(address.lngLat), detail);
+  const { loaded, failed } = await loadCells(
+    {
+      cellsUrl: deps.cellsUrl,
+      timeoutMs: UPSTREAM_TIMEOUT_MS,
+      fetcher: keyedByBuild(deps.fetcher ?? fetch, index.builtAt),
+    },
+    wanted,
+    filter(address.lngLat),
+    detail,
+  );
   // The count only: a cell's name says roughly where the address is.
   if (failed) console.error(`[subsola mcp] ${failed} of ${wanted.length} cells failed to load`);
   if (!loaded.length) return { ok: false, reason: 'data-unavailable', region: region.id };

@@ -29,6 +29,9 @@ const record = (overrides: Partial<PermitRecord>): PermitRecord => ({
   ...overrides,
 });
 
+// The cells are asked for under the build's name (edgeCache.ts).
+const KEYED = `?built=${encodeURIComponent('2026-12-26T00:00:00Z')}`;
+
 const blockBeside = (): Geometry => {
   const frame = createFrame(ADDRESS);
   return { type: 'LineString', coordinates: [frame.toLngLat([8, -60]), frame.toLngLat([8, 60])] };
@@ -42,7 +45,8 @@ const files = cellFiles(cell.key, 'Credits', {
 const stubBucket = ({ withoutDetail = false } = {}) => {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url === `${CELLS}/${cell.key}.json.gz`) return new Response(new Uint8Array(files.cell));
+    if (url === `${CELLS}/${cell.key}.json.gz${KEYED}`)
+      return new Response(new Uint8Array(files.cell));
     if (url.startsWith(`${CELLS}/detail/${cell.key}.json.gz`) && !withoutDetail)
       return new Response(new Uint8Array(files.detail!));
     return new Response('not found', { status: 404 });
@@ -85,7 +89,7 @@ describe('placeAt on thin cells', () => {
     expect(permit).toMatchObject({ purpose: 'Replace gas service to 1420', status: 'Issued' });
     expect(found.place.records.permitGroups[0]!.properties.detailIn).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledWith(
-      `${CELLS}/detail/${cell.key}.json.gz`,
+      `${CELLS}/detail/${cell.key}.json.gz${KEYED}`,
       expect.anything(),
     );
   });
@@ -129,7 +133,7 @@ describe('placeAt on thin cells', () => {
       { reachM: 120, detail: false },
     );
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
-      `${CELLS}/${cell.key}.json.gz`,
+      `${CELLS}/${cell.key}.json.gz${KEYED}`,
     ]);
   });
 });
