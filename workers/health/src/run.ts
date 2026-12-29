@@ -13,7 +13,7 @@ export interface RunDeps<Statement> {
   random?: () => number;
 }
 
-const deliver = async <Statement>(deps: RunDeps<Statement>, mail: Mail) => {
+export const deliver = async <Statement>(deps: RunDeps<Statement>, mail: Mail) => {
   const date = deps.now();
   await deps.send(
     rawMessage(mail, { from: deps.from, to: deps.to, date, id: crypto.randomUUID() }),

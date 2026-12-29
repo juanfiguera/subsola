@@ -10,7 +10,9 @@ workers_dev = false
 preview_urls = false
 
 [triggers]
-crons = ["*/5 * * * *"]
+# Every 5 minutes for the health check, and 08:37 UTC to start the nightly build (src/nightly.ts),
+# which GitHub's own schedule started hours late. The second must match NIGHTLY_CRON.
+crons = ["*/5 * * * *", "37 8 * * *"]
 
 # The database the Pages project uses; this Worker writes only health_checks.
 [[d1_databases]]

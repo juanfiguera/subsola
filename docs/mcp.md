@@ -551,3 +551,19 @@ Steps for the owner, in the OpenAI Platform dashboard:
 
 The category is set to `Productivity`, the only value the guide shows; switch it in the
 dashboard if a closer one (maps, reference) is offered.
+
+**Starting the nightly build.** The same Worker starts the nightly build: its second cron,
+`37 8 * * *` (`NIGHTLY_CRON` in `workers/health/src/nightly.ts`), asks GitHub to run
+`.github/workflows/nightly.yml` on main through `workflow_dispatch`. GitHub's own schedule started
+the build 6 to 11 hours late through December 2026, so the workflow has no schedule of its own and
+a night never runs twice. The call uses the secret `GITHUB_DISPATCH_TOKEN`, a fine-grained token
+limited to this repository with Actions read and write. If GitHub refuses, the Worker emails
+"Subsola nightly build did not start" with the reason and how to start it by hand, and the run is
+marked failed. To replace the token:
+
+```sh
+pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN -c workers/health/wrangler.toml
+```
+
+To try the call locally: `curl "http://localhost:8787/__scheduled?cron=37+8+*+*+*"` against the
+dev session above, which starts a real build if the token is set.
