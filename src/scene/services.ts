@@ -1,5 +1,7 @@
 import type { ServiceLot } from '../sources/services';
 import type { PipeRun } from './build';
+import { createBoxGrid } from './boxGrid';
+import { curbIndexOf, curbsInBox } from './curbIndex';
 import { closestOnPolyline, pointAlong, ringsOf, type LocalFrame, type Vec2 } from './local';
 
 export type ServiceUtility = 'water' | 'sewer';
@@ -40,6 +42,10 @@ const TAP_SNAP_M = 10;
 // Water and sewer would leave the same lot at the same spot. Real ones run separately, so the
 // sewer is drawn a little way along the frontage.
 const SEWER_SHIFT_M = 2;
+// Searches for mains reach this much past the farthest a rule accepts, far more than rounding.
+const SEARCH_MARGIN_M = 1;
+// About a block's width, so a lot's search reads a few cells.
+const GRID_CELL_M = 32;
 // DEP requires the curb valve "in the sidewalk area ... eighteen (18) inches from the curb line".
 export const CURB_VALVE_FROM_CURB_M = 18 * 0.0254;
 
@@ -107,6 +113,39 @@ const directionAt = (line: Vec2[], fraction: number): Vec2 => {
   return [(x1 - x0) / length, (y1 - y0) / length];
 };
 
+const isFiniteBox = (box: Box) => box.every(Number.isFinite);
+
+// A lot and a main can't be closer than the gap between their boxes. The measured distance can
+// fall short of that gap only by rounding, a trillionth of a meter at city scale.
+const ROUNDING_SLACK_M = 1e-6;
+
+/**
+ * The main nearest a lot: the first in run order among those at the least distance, as sorting
+ * them all by distance would pick. Mains whose box is already farther than the best found are
+ * never measured.
+ */
+const nearestMain = (ring: Vec2[], lotBox: Box, candidates: { run: PipeRun; box: Box }[]) => {
+  const measure = (main: PipeRun) => ({ main, ...nearestBetween(ring, main.path) });
+  // A NaN distance would leave the order up to the sort, so anything not finite keeps it.
+  if (!isFiniteBox(lotBox) || !candidates.every(({ box }) => isFiniteBox(box)))
+    return candidates.map(({ run }) => measure(run)).sort((x, y) => x.distance - y.distance)[0];
+  const byGap = candidates
+    .map(({ run, box }, order) => ({ run, order, gap: boxGap(box, lotBox) }))
+    .sort((x, y) => x.gap - y.gap);
+  let best: (ReturnType<typeof measure> & { order: number }) | undefined;
+  for (const { run, order, gap } of byGap) {
+    if (best && gap > best.distance + ROUNDING_SLACK_M) break;
+    const measured = { ...measure(run), order };
+    if (
+      !best ||
+      measured.distance < best.distance ||
+      (measured.distance === best.distance && order < best.order)
+    )
+      best = measured;
+  }
+  return best;
+};
+
 export const buildServices = (
   frame: LocalFrame,
   lots: ServiceLot[],
@@ -115,18 +154,32 @@ export const buildServices = (
 ): ServiceLine[] => {
   // Each main's bounding box, so a lot only measures to mains that could be in reach. With the
   // whole area loaded as the camera moves, measuring every lot against every main is too slow.
-  const mainsOf = (utility: ServiceUtility) =>
-    runs
+  // And those boxes filed on a grid, so a lot reads only the mains around it.
+  const mainsOf = (utility: ServiceUtility) => {
+    const list = runs
       .filter((run) => run.utility === utility && run.path.length > 1)
       .map((run) => ({ run, box: boxOf(run.path) }));
+    const grid = createBoxGrid(GRID_CELL_M);
+    list.forEach(({ box }, position) => grid.add(position, box));
+    /** The mains whose box is within `reach` of this box, in the order the runs came. */
+    const within = (box: Box, reach: number) => {
+      const search = reach + SEARCH_MARGIN_M;
+      return grid
+        .candidates(box[0] - search, box[1] - search, box[2] + search, box[3] + search)
+        .map((position) => list[position]!)
+        .filter((main) => boxGap(main.box, box) <= reach);
+    };
+    return { within };
+  };
   const mains = { water: mainsOf('water'), sewer: mainsOf('sewer') };
   // A service can only cross a curb whose box overlaps its own; most curbs are blocks away.
-  const curbBoxes = curbs
-    .filter((curb) => curb.length > 1)
-    .map((curb) => ({ curb, box: boxOf(curb) }));
+  // The grid finds every curb whose box overlaps; the gap test is kept as the final word.
   const curbsCrossable = (a: Vec2, b: Vec2) => {
     const box = boxOf([a, b]);
-    return curbBoxes.filter((entry) => boxGap(entry.box, box) === 0).map((entry) => entry.curb);
+    const [west, south, east, north] = box;
+    return curbsInBox(curbIndexOf(curbs), west, east, south, north).filter(
+      (curb) => curb.length > 1 && boxGap(boxOf(curb), box) === 0,
+    );
   };
   return lots.flatMap((lot, index) => {
     const ring = ringsOf(lot.lot)[0]?.[0]?.map((p) => frame.toLocal(p));
@@ -135,7 +188,7 @@ export const buildServices = (
     if (lot.tap) {
       const tap = frame.toLocal(lot.tap);
       const nearest = mains.water
-        .filter(({ box }) => boxGap(box, boxOf([tap])) <= TAP_SNAP_M)
+        .within(boxOf([tap]), TAP_SNAP_M)
         .map(({ run: main }) => ({ main, ...closestOnPolyline(main.path, tap) }))
         .sort((x, y) => x.distance - y.distance)[0];
       if (!nearest || nearest.distance > TAP_SNAP_M) return [];
@@ -163,10 +216,7 @@ export const buildServices = (
             : MAX_REACH_M;
     return (nyc ? (['water', 'sewer'] as const) : (['water'] as const)).flatMap(
       (utility): ServiceLine[] => {
-        const nearest = mains[utility]
-          .filter(({ box }) => boxGap(box, lotBox) <= reach)
-          .map(({ run: main }) => ({ main, ...nearestBetween(ring, main.path) }))
-          .sort((x, y) => x.distance - y.distance)[0];
+        const nearest = nearestMain(ring, lotBox, mains[utility].within(lotBox, reach));
         if (!nearest || nearest.distance > reach) return [];
         const shift = utility === 'sewer' ? SEWER_SHIFT_M : 0;
         const [dx, dy] = directionAt(nearest.main.path, nearest.fraction);

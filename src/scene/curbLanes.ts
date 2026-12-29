@@ -19,6 +19,7 @@ import {
   type Vec2,
 } from './local';
 import { curbIndexOf, curbsInBox } from './curbIndex';
+import { boxAround, createBoxGrid, type BoxGrid } from './boxGrid';
 import {
   MAX_LANE_FROM_CENTER_M,
   MIN_PARALLEL,
@@ -97,8 +98,7 @@ const curbHits = (origin: Vec2, direction: Vec2, curbs: Vec2[][]): number[] => {
  * How far each curb sits from a block's centerline, or null when either can't be found or the
  * centerline runs down a median, where the nearest curbs are the island's.
  */
-const measureHalfWidths = (centerline: Vec2[], curbs: Vec2[][]): CurbHalfWidths | null => {
-  const nearby = curbsAround(centerline, curbs);
+const measureHalfWidths = (centerline: Vec2[], nearby: Vec2[][]): CurbHalfWidths | null => {
   if (!nearby.length) return null;
   const right: number[] = [];
   const left: number[] = [];
@@ -129,9 +129,36 @@ const measureHalfWidths = (centerline: Vec2[], curbs: Vec2[][]): CurbHalfWidths 
   return { right: median(right), left: median(left) };
 };
 
+interface Reading {
+  /** The curbs the answer was read from, which are all it depends on. */
+  nearby: Vec2[][];
+  widths: CurbHalfWidths | null;
+}
+
+interface Readings {
+  byLine: Map<string, Reading>;
+  /** The readings of the curbs array made before this one, the load before this. */
+  previous: Map<string, Reading> | undefined;
+}
+
 // A block's line is read again by every run along it and by each placing pass, so its answer is
 // kept per curbs array (fresh from each load, never changed in place) and per exact line.
-const halfWidthsByCurbs = new WeakMap<Vec2[][], Map<string, CurbHalfWidths | null>>();
+const readingsByCurbs = new WeakMap<Vec2[][], Readings>();
+// Each load brings a new curbs array, but away from the new cell a block sees the very same
+// curbs it saw before, so the last array's answers carry over wherever those curbs match.
+let latestReadings: Map<string, Reading> | undefined;
+
+const readingsOf = (curbs: Vec2[][]): Readings => {
+  const known = readingsByCurbs.get(curbs);
+  if (known) return known;
+  const readings: Readings = { byLine: new Map(), previous: latestReadings };
+  readingsByCurbs.set(curbs, readings);
+  latestReadings = readings.byLine;
+  return readings;
+};
+
+const sameCurbs = (a: Vec2[][], b: Vec2[][]) =>
+  a.length === b.length && a.every((curb, i) => curb === b[i]);
 
 // String(-0) is "0"; kept apart so a kept answer only ever stands for the very same numbers.
 const coordinateKey = (value: number) => (Object.is(value, -0) ? '-0' : String(value));
@@ -140,11 +167,19 @@ const lineKey = (line: Vec2[]) =>
 
 export const curbHalfWidths = (centerline: Vec2[], curbs: Vec2[][]): CurbHalfWidths | null => {
   if (centerline.length < 2) return null;
-  let known = halfWidthsByCurbs.get(curbs);
-  if (!known) halfWidthsByCurbs.set(curbs, (known = new Map()));
+  const { byLine, previous } = readingsOf(curbs);
   const key = lineKey(centerline);
-  if (!known.has(key)) known.set(key, measureHalfWidths(centerline, curbs));
-  const widths = known.get(key);
+  let reading = byLine.get(key);
+  if (!reading) {
+    const nearby = curbsAround(centerline, curbs);
+    const before = previous?.get(key);
+    reading =
+      before && sameCurbs(before.nearby, nearby)
+        ? before
+        : { nearby, widths: measureHalfWidths(centerline, nearby) };
+    byLine.set(key, reading);
+  }
+  const { widths } = reading;
   // A copy, so a caller changing its answer can't change the next caller's.
   return widths ? { ...widths } : null;
 };
@@ -291,25 +326,45 @@ export const placeFromCurbs = (
   return placed;
 };
 
-const segmentsOf = (frame: LocalFrame, streets: StreetSegment[]) =>
-  streets.flatMap((street) =>
+interface Segments {
+  list: { street: string; line: Vec2[] }[];
+  /** Each segment filed by its box, so a run reads only the segments around it. */
+  grid: BoxGrid;
+}
+
+// Searches reach this much past the farthest lane, far more than rounding.
+const SEARCH_MARGIN_M = 1;
+// About a block's width, so a search for one run reads a few cells.
+const GRID_CELL_M = 32;
+
+const segmentsOf = (frame: LocalFrame, streets: StreetSegment[]): Segments => {
+  const list = streets.flatMap((street) =>
     street.geometry.coordinates
       .map((line) => line.map((p) => frame.toLocal(p)))
       .filter((line) => line.length > 1)
       .map((line) => ({ street: street.permitName, line })),
   );
+  const grid = createBoxGrid(GRID_CELL_M);
+  list.forEach((segment, position) => grid.add(position, boxAround(segment.line)));
+  return { list, grid };
+};
 
 /** The street segment a continuation was drawn along: its own street, parallel, nearest. */
-const segmentUnder = (
-  run: PipeRun,
-  segments: { street: string; line: Vec2[] }[],
-  street?: string,
-): Vec2[] | null => {
+const segmentUnder = (run: PipeRun, segments: Segments, street?: string): Vec2[] | null => {
   if (run.path.length < 2) return null;
   const middle = midpoint(run.path);
   const [dx, dy] = directionOf(run.path);
   let best: { line: Vec2[]; distance: number } | null = null;
-  for (const segment of segments) {
+  // A segment whose box is farther than MAX_LANE_FROM_CENTER_M from the middle is too far.
+  const reach = MAX_LANE_FROM_CENTER_M + SEARCH_MARGIN_M;
+  const near = segments.grid.candidates(
+    middle[0] - reach,
+    middle[1] - reach,
+    middle[0] + reach,
+    middle[1] + reach,
+  );
+  for (const position of near) {
+    const segment = segments.list[position]!;
     if (street !== undefined && segment.street !== street) continue;
     const [ex, ey] = directionOf(segment.line);
     if (Math.abs(dx * ex + dy * ey) < MIN_PARALLEL) continue;
