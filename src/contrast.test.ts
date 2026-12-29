@@ -185,3 +185,39 @@ describe('3D scene, dark', () => {
     expect(ratio(rgb(palette.ink), rgb(palette.road))).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('lot report section drawing and warnings, both themes', () => {
+  // The light values are also what prints: dark mode is screen only.
+  const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+  const lightStart = css.indexOf(':root {');
+  const lightBlock = css.slice(lightStart, css.indexOf('}', lightStart));
+  const light = (name: string) => {
+    const match = new RegExp(`${name}:\\s*([^;]+);`).exec(lightBlock);
+    if (!match) throw new Error(`style.css light block has no ${name}`);
+    return parse(match[1]!);
+  };
+  const dark = darkTokens('./style.css');
+  const themes = [
+    { name: 'light', color: light, paper: parse('#ffffff') },
+    { name: 'dark', color: (token: string) => parse(dark(token)), paper: parse(dark('--panel')) },
+  ];
+
+  it.each(themes)(
+    'sidewalk and street are 3:1 apart, and the lot hatch 3:1 on paper ($name)',
+    ({ color, paper }) => {
+      expect(ratio(color('--zone-sidewalk'), color('--zone-street'))).toBeGreaterThanOrEqual(3);
+      expect(ratio(color('--zone-hatch'), paper)).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it.each(themes)('zone fills are neutral grays, never a utility hue ($name)', ({ color }) => {
+    for (const token of ['--zone-hatch', '--zone-sidewalk', '--zone-street']) {
+      const rgb = color(token);
+      expect(Math.max(...rgb) - Math.min(...rgb), token).toBeLessThanOrEqual(32);
+    }
+  });
+
+  it('the warning callouts keep dark text on hi-vis yellow in the light theme and in print', () => {
+    expect(ratio(light('--hivis'), light('--on-hivis'))).toBeGreaterThanOrEqual(4.5);
+  });
+});
