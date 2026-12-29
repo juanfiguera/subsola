@@ -41,6 +41,13 @@
   --knob-shadow: 0 1px 2px rgb(20 30 50 / 0.25);
   --warn-bg: #fde8e8;
   --warn-ink: #b4232a;
+  /*
+   * The lot report's section drawing: lot, sidewalk and street, in neutrals only so no zone reads
+   * as a utility. Sidewalk and street clear 3:1 against each other; src/contrast.test.ts checks.
+   */
+  --zone-hatch: #6b7486;
+  --zone-sidewalk: #cfd5de;
+  --zone-street: #4f5a6d;
   --tip-bg: rgb(27 34 48 / 0.94);
   --tip-ink: #fff;
   --tip-ink-2: #b9c1cf;
@@ -87,6 +94,9 @@
     --knob-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
     --warn-bg: #3d2328;
     --warn-ink: #ff9a9e;
+    --zone-hatch: #959fae;
+    --zone-sidewalk: #6b7486;
+    --zone-street: #0b0d11;
     --tip-bg: rgb(43 50 62 / 0.97);
     --tip-ink: #f2f4f7;
     --tip-ink-2: #bcc4d0;
@@ -3221,16 +3231,58 @@ svg {
   color: var(--ink-2);
 }
 
-.report-notice {
-  margin: 16px 0 0;
-  padding: 10px 14px;
-  border-left: 4px solid var(--hivis);
-  background: var(--panel-2);
-  font-weight: 600;
+/*
+ * The not-a-locate warnings: hi-vis yellow, which the app keeps for 811, with a dark border and
+ * text that hold in both themes and still read on a black and white printout.
+ */
+.report-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 2px solid var(--on-hivis);
+  border-radius: 6px;
+  background: var(--hivis);
+  color: var(--on-hivis);
+  font-weight: 700;
+  line-height: 1.4;
 }
 
-.report-notice a {
+.report-warning p {
+  margin: 0;
+}
+
+.report-warning a {
   color: inherit;
+  text-decoration-color: currentColor;
+}
+
+.warning-icon {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+
+.report-notice {
+  margin-top: 18px;
+  font-size: 16px;
+}
+
+.report-notice .warning-icon {
+  margin-top: -0.05em;
+}
+
+.report-warning-drawing {
+  margin: 10px 0 14px;
+  font-size: 14px;
+}
+
+.report-warning-drawing .warning-icon {
+  width: 1.4em;
+  height: 1.4em;
 }
 
 .report-section {
@@ -3383,8 +3435,27 @@ svg {
   font-weight: 600;
 }
 
-.report-figure .lot {
-  fill: var(--panel-2);
+.report-figure .zone-lot {
+  fill: var(--paper);
+}
+
+.report-figure .hatch {
+  stroke: var(--zone-hatch);
+  stroke-width: 1.5;
+}
+
+.report-figure .zone-sidewalk,
+.report-figure .zone-street {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.report-figure .zone-sidewalk {
+  fill: var(--zone-sidewalk);
+}
+
+.report-figure .zone-street {
+  fill: var(--zone-street);
 }
 
 .report-figure .surface,
@@ -3393,9 +3464,9 @@ svg {
   stroke-width: 2;
 }
 
+/* Solid: a dashed bar in this drawing means a line whose depth isn't published. */
 .report-figure .lot-line {
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
 }
 
 .report-figure .curb {
@@ -3455,6 +3526,13 @@ svg {
 
 .report-811 p {
   margin: 0 0 12px;
+}
+
+.report-811 h2 .warning-icon {
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 8px;
+  vertical-align: -0.08em;
 }
 
 .report-811 .call-811 {
@@ -3615,6 +3693,22 @@ svg {
 
   .report-figure figcaption {
     font-size: 7.5pt;
+  }
+
+  .report-warning {
+    gap: 8px;
+    padding: 6px 10px;
+    border-width: 1.5pt;
+  }
+
+  .report-notice {
+    margin-top: 8px;
+    font-size: 10pt;
+  }
+
+  .report-warning-drawing {
+    margin: 4px 0 8px;
+    font-size: 8.5pt;
   }
 
   .report-table {

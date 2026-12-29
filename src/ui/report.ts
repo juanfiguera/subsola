@@ -369,7 +369,20 @@ const curbDistanceM = (report: LotReport) => {
 };
 
 // The drawing: a cut through the street in front of the lot, lot line at left.
-const SECTION = { width: 680, height: 300, left: 70, right: 24, top: 34, bottom: 40 };
+/**
+ * A caution triangle in the text color, so it holds on hi-vis yellow in both themes and on a
+ * black and white printout. Named, so a screen reader announces the warning before the words.
+ */
+export const WARNING_ICON =
+  '<svg class="warning-icon" viewBox="0 0 24 24" role="img" aria-label="Warning" focusable="false"><path d="M12 3.5 2.5 20.5h19Z"/><path d="M12 10v5"/><path d="M12 17.6v.1"/></svg>';
+
+/** A hi-vis callout for the not-a-locate warnings: yellow is kept for 811 across the app. */
+const warningCallout = (html: string, modifier: string) =>
+  `<div class="report-warning ${modifier}" role="note">${WARNING_ICON}<p>${html}</p></div>`;
+
+// The top leaves room for the lot, sidewalk and street bands and their names above them.
+const SECTION = { width: 680, height: 318, left: 70, right: 24, top: 52, bottom: 40 };
+const ZONE_BAND_PX = 18;
 // Average advance of the 12px semibold label face; generous, so estimates err toward a new row.
 const LABEL_CHAR_PX = 6.6;
 
@@ -495,7 +508,7 @@ export const placeDotLabels = (
   });
 };
 
-const sectionDrawing = (report: LotReport) => {
+export const sectionDrawing = (report: LotReport, region: Region) => {
   const mains = report.mains;
   if (!mains.length) return '';
   const curb = curbDistanceM(report);
@@ -529,18 +542,37 @@ const sectionDrawing = (report: LotReport) => {
     )
     .join('');
 
+  // Lot, sidewalk and street each get their own band above the surface line, told apart by fill
+  // and pattern as well as their names, and never in a utility color.
+  const bandTop = SECTION.top - ZONE_BAND_PX;
+  const plotEnd = SECTION.width - SECTION.right;
+  const curbX = curb !== null ? x(ftOf(curb)) : null;
+  const zoneLabel = (text: string, at: number, anchor: 'start' | 'middle') =>
+    `<text class="place" x="${at}" y="${bandTop - 6}" text-anchor="${anchor}">${text}</text>`;
+  const sidewalkWidth = 'Sidewalk'.length * LABEL_CHAR_PX;
+  // A narrow sidewalk's name starts at the lot line and pushes the street's name along after it.
+  const sidewalkFits = curbX !== null && curbX - SECTION.left >= sidewalkWidth + 8;
+  const zones =
+    curbX !== null
+      ? `<rect class="zone-sidewalk" x="${SECTION.left}" y="${bandTop}" width="${curbX - SECTION.left}" height="${ZONE_BAND_PX}"/>
+         <rect class="zone-street" x="${curbX}" y="${bandTop}" width="${plotEnd - curbX}" height="${ZONE_BAND_PX}"/>
+         <line class="curb" x1="${curbX}" x2="${curbX}" y1="${bandTop - 2}" y2="${SECTION.top}"/>
+         ${sidewalkFits ? zoneLabel('Sidewalk', (SECTION.left + curbX) / 2, 'middle') : zoneLabel('Sidewalk', SECTION.left + 4, 'start')}
+         ${zoneLabel('Street', sidewalkFits ? curbX + 6 : Math.max(curbX + 6, SECTION.left + 16 + sidewalkWidth), 'start')}`
+      : `<rect class="zone-sidewalk" x="${SECTION.left}" y="${bandTop}" width="${plotEnd - SECTION.left}" height="${ZONE_BAND_PX}"/>
+         ${zoneLabel('Sidewalk and street', SECTION.left + 4, 'start')}`;
   const surface = `
-    <rect class="lot" x="0" y="${SECTION.top - 22}" width="${SECTION.left}" height="22"/>
-    <text class="place" x="${SECTION.left - 8}" y="${SECTION.top - 8}" text-anchor="end">Lot</text>
-    <line class="surface" x1="${SECTION.left}" x2="${SECTION.width - SECTION.right}" y1="${SECTION.top}" y2="${SECTION.top}"/>
-    <line class="lot-line" x1="${SECTION.left}" x2="${SECTION.left}" y1="${SECTION.top - 22}" y2="${SECTION.height - SECTION.bottom}"/>
-    ${
-      curb !== null
-        ? `<line class="curb" x1="${x(ftOf(curb))}" x2="${x(ftOf(curb))}" y1="${SECTION.top - 10}" y2="${SECTION.top}"/>
-           <text class="place" x="${(SECTION.left + x(ftOf(curb))) / 2}" y="${SECTION.top - 8}" text-anchor="middle">Sidewalk</text>
-           <text class="place" x="${x(ftOf(curb)) + 8}" y="${SECTION.top - 8}">Street</text>`
-        : `<text class="place" x="${SECTION.left + 8}" y="${SECTION.top - 8}">Sidewalk and street</text>`
-    }`;
+    <defs>
+      <pattern id="lot-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line class="hatch" x1="0" y1="0" x2="0" y2="6"/>
+      </pattern>
+    </defs>
+    <rect class="zone-lot" x="0" y="${bandTop}" width="${SECTION.left}" height="${ZONE_BAND_PX}"/>
+    <rect x="0" y="${bandTop}" width="${SECTION.left}" height="${ZONE_BAND_PX}" fill="url(#lot-hatch)"/>
+    ${zoneLabel('Lot', SECTION.left / 2, 'middle')}
+    ${zones}
+    <line class="surface" x1="0" x2="${plotEnd}" y1="${SECTION.top}" y2="${SECTION.top}"/>
+    <line class="lot-line" x1="${SECTION.left}" x2="${SECTION.left}" y1="${bandTop - 2}" y2="${SECTION.height - SECTION.bottom}"/>`;
 
   // The lot's own lines run from the lot line out to their mains.
   const serviceLines = [report.water, report.sewer]
@@ -634,7 +666,11 @@ const sectionDrawing = (report: LotReport) => {
         ${depthTicks}${distanceTicks}${surface}${serviceLines}${pipes}
       </svg>
       <figcaption>Section view along the street. Dots mark the minimum depth under each utility's standard, and bars extend to the maximum; dashed bars indicate the owner does not publish depth. Distances reflect where each line is drawn on the map, not a survey.</figcaption>
-    </figure>`;
+    </figure>
+    ${warningCallout(
+      `Every position and depth in this drawing is an estimate from public records and installation standards, not a locate. A line can be shallower, deeper or off to one side of where it is drawn. <a href="${region.markout.url}" target="_blank" rel="noopener">Call 811</a> before you dig.`,
+      'report-warning-drawing',
+    )}`;
 };
 
 // "City of San Diego Public Utilities'" rather than "Utilities's".
@@ -838,7 +874,10 @@ export const lotReportHtml = (
         <h1>${escapeHtml(heading.address)}</h1>
         <p class="report-meta">${escapeHtml([heading.neighborhood, lot].filter(Boolean).join('. '))}. Public records as of ${escapeHtml(heading.readOn)}.</p>
       </header>
-      <p class="report-notice">Built from public records. This is not a utility locate. <a href="${heading.region.markout.url}" target="_blank" rel="noopener">Call 811</a> at least ${escapeHtml(heading.region.markout.notice)} before you dig.</p>
+      ${warningCallout(
+        `Built from public records. This is not a utility locate. <a href="${heading.region.markout.url}" target="_blank" rel="noopener">Call 811</a> at least ${escapeHtml(heading.region.markout.notice)} before you dig.`,
+        'report-notice',
+      )}
 
       <section class="report-section">
         <h2>Service lines to this lot</h2>
@@ -872,7 +911,7 @@ export const lotReportHtml = (
         ${lotLineNote(report.lotLine) ? `<p class="report-note">${escapeHtml(lotLineNote(report.lotLine)!)}</p>` : ''}
         ${
           report.mains.length
-            ? `${sectionDrawing(report)}${mainsTable(report)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}${ruleNotes(report)}${notOnRecordParagraph(report, heading.region)}`
+            ? `${sectionDrawing(report, heading.region)}${mainsTable(report)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}${ruleNotes(report)}${notOnRecordParagraph(report, heading.region)}`
             : '<p>No utility excavation permits on record within 80 ft of this lot line. This does not mean the street is empty: a line that has not been excavated since records begin will not appear here.</p>'
         }
       </section>
@@ -892,7 +931,7 @@ export const lotReportHtml = (
       </section>
 
       <section class="report-section report-811">
-        <h2>Before you dig</h2>
+        <h2>${WARNING_ICON}Before you dig</h2>
         <p>${escapeHtml(heading.region.markout.law)} requires a free locate request to ${escapeHtml(heading.region.markout.center)} at least ${escapeHtml(heading.region.markout.notice)} before any excavation, including on private property. Utilities then mark their lines on the ground. Private lines beyond the meter, such as yard lighting or irrigation, are the property owner's responsibility to locate.</p>
         <a class="call-811" href="${heading.region.markout.url}" target="_blank" rel="noopener">Request a free locate (${escapeHtml(heading.region.markout.center)})</a>
         <p class="report-print-only">Dial 811 or request a locate at ${escapeHtml(new URL(heading.region.markout.url).host.replace(/^www\./, ''))}.</p>
