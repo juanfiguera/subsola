@@ -240,12 +240,41 @@ const metersBetween = ([lng1, lat1]: number[], [lng2, lat2]: number[]) => {
  */
 export const blockLocator = (streets: StreetSegment[]): BlockLocator => {
   const vertices = new Map<string, number[][]>();
+  let maxAbsLat = 0;
   for (const street of streets) {
     const name = `${street.borough}|${streetMatchKey(street.permitName)}`;
     const list = vertices.get(name) ?? [];
-    list.push(...street.geometry.coordinates.flat());
+    for (const vertex of street.geometry.coordinates.flat()) {
+      list.push(vertex);
+      maxAbsLat = Math.max(maxAbsLat, Math.abs(vertex[1]!));
+    }
     vertices.set(name, list);
   }
+
+  // Comparing every vertex of one street with every vertex of the other was 14% of the nightly
+  // build: Broadway against Broadway-crossing streets is millions of pairs. A grid cell spans at
+  // least the tolerance in both directions at every latitude here (the longitude span is set by
+  // the street furthest from the equator), so every vertex within tolerance is in the 3 x 3 cells
+  // around. The margin keeps float rounding at a cell edge from losing a neighbor.
+  const latStep = (NODE_TOLERANCE_M / 110_540) * 1.001;
+  const lngStep =
+    (NODE_TOLERANCE_M / (111_320 * Math.max(Math.cos((maxAbsLat * Math.PI) / 180), 1e-6))) * 1.001;
+  const bucketOf = (column: number, row: number) => `${column},${row}`;
+  // Each street's vertices by grid cell, made the first time the street is the cross street.
+  const grids = new Map<string, Map<string, number[][]>>();
+  const gridOf = (name: string): Map<string, number[][]> => {
+    const known = grids.get(name);
+    if (known) return known;
+    const buckets = new Map<string, number[][]>();
+    for (const vertex of vertices.get(name) ?? []) {
+      const key = bucketOf(Math.floor(vertex[0]! / lngStep), Math.floor(vertex[1]! / latStep));
+      const bucket = buckets.get(key);
+      if (bucket) bucket.push(vertex);
+      else buckets.set(key, [vertex]);
+    }
+    grids.set(name, buckets);
+    return buckets;
+  };
 
   // Citywide, the same corner comes up for every permit on the blocks either side of it.
   const corners = new Map<string, number[] | null>();
@@ -253,11 +282,20 @@ export const blockLocator = (streets: StreetSegment[]): BlockLocator => {
     const key = `${a}#${b}`;
     const known = corners.get(key);
     if (known !== undefined) return known;
+    const buckets = gridOf(b);
+    // Vertices of `a` in order with a strict "<", as the all-pairs scan did, so a tie still goes
+    // to the earlier vertex of `a`. Pairs beyond tolerance can't be the answer and aren't visited.
     let best: { distance: number; point: number[] } | null = null;
     for (const p of vertices.get(a) ?? []) {
-      for (const q of vertices.get(b) ?? []) {
-        const distance = metersBetween(p, q);
-        if (!best || distance < best.distance) best = { distance, point: p };
+      const column = Math.floor(p[0]! / lngStep);
+      const row = Math.floor(p[1]! / latStep);
+      for (let dc = -1; dc <= 1; dc++) {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (const q of buckets.get(bucketOf(column + dc, row + dr)) ?? []) {
+            const distance = metersBetween(p, q);
+            if (!best || distance < best.distance) best = { distance, point: p };
+          }
+        }
       }
     }
     const found = best && best.distance <= NODE_TOLERANCE_M ? best.point : null;
