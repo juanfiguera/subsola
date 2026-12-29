@@ -37,6 +37,7 @@ const ALL_KEYS: ReadonlySet<string> = new Set<string>([
   'recycled',
   'dig-spots',
   'flow',
+  'buildings',
 ]);
 
 /** Switches flipped away from their default: true for on, false for off. */
