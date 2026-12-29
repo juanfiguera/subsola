@@ -153,17 +153,15 @@ export const SF_DEPTH_STANDARDS: DepthStandards = {
       url: SF_STANDARD_PLANS,
     },
   },
+  // The city's sewer records aren't public (see PAUSED_SOURCES), so nothing here comes from them.
   sewer: {
     shallowestFt: 5,
     drawnFt: 8,
-    deepestFt: 12,
-    basis: 'measured',
+    deepestFt: 20,
+    basis: 'unknown',
     summary:
-      "In the city's sewer records, half of San Francisco's manholes measure 9 ft 6 in or more from the street to the bottom of the pipe, and nine in ten more than 6 ft 6 in.",
-    source: {
-      name: 'SF Public Works sewer nodes, rim and invert elevations',
-      url: 'https://gis.sf.gov/svc/rest/services/boe/SEWER_ASSETS_ALL_STATUS/FeatureServer/0',
-    },
+      "San Francisco doesn't publish its sewers or their depth. They run below the water mains, so treat anything from 5 ft down as possibly a sewer.",
+    source: null,
   },
   electric: {
     shallowestFt: 2,
