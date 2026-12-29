@@ -3,11 +3,11 @@ name: Nightly build
 # Rebuilds every cell from a fresh download each night and sends the ones that changed to R2.
 # A full rebuild takes about 90 minutes and also picks up rows the cities deleted or corrected.
 on:
-  schedule:
-    # Overnight in every city we read, from New York (3:37 am in winter) to the Pacific (12:37 am),
-    # so the run reads the cities' portals when their own users are fewest. Off the hour because
-    # GitHub says schedules at the start of an hour are the likeliest to be delayed.
-    - cron: '37 8 * * *'
+  # Started at 08:37 UTC by the subsola-health Worker (workers/health/src/nightly.ts), not by a
+  # GitHub schedule, which ran 6 to 11 hours late through December 2026. 08:37 UTC is overnight in
+  # every city we read, from New York (3:37 am in winter) to the Pacific (12:37 am), so the run
+  # reads the cities' portals when their own users are fewest. Without a schedule here, the
+  # Worker's call is the only start, so a night never runs twice.
   workflow_dispatch:
 
 concurrency:
