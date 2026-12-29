@@ -105,6 +105,7 @@ import type { ServiceLine } from './services';
 import type { ServiceMaterial } from '../sources/services';
 import { currentTheme, onThemeChange } from '../theme';
 import { scenePalette, type ScenePalette } from './palette';
+import { hiddenDataChanged } from './hiddenLayers';
 
 // Deck loads its icons (data: URLs) through loaders.gl, whose workers default to its CDN on
 // unpkg.com. The CSP blocks that and the site should never reach a third-party CDN; nothing
@@ -131,6 +132,7 @@ export interface SceneState {
     | 'recycled'
     | 'dig-spots'
     | 'flow'
+    | 'buildings'
   >;
   selectedRef: string | null;
   emphasizedUtility: string | null;
@@ -1142,6 +1144,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     );
     const now = performance.now();
     const { data, ground, photo, selectedRef, emphasizedUtility } = state;
+    // Off over the photo, which shows the real roofs, or when switched off to see the pipes.
+    const massing = ground !== 'photo' && !state.hidden.has('buildings');
 
     if (motion.dive && now - motion.dive.start > motion.dive.duration) motion.dive = null;
     // The pipes start spreading once they have loaded and the camera is most of the way down.
@@ -1446,7 +1450,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         new SolidPolygonLayer<SceneBuilding>({
           id: 'block-buildings',
           data: streets.buildings,
-          visible: ground !== 'photo' && streets.buildings.length > 0,
+          visible: massing && streets.buildings.length > 0,
           extruded: true,
           getPolygon: (d) => d.polygon,
           getElevation: massingHeight,
@@ -1456,7 +1460,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         }),
         new PathLayer<SceneBuilding>({
           id: 'block-building-edges',
-          data: ground === 'photo' ? [] : streets.buildings,
+          data: streets.buildings,
+          visible: massing,
           getPath: (d) =>
             (d.polygon[0] ?? []).map(([x, y]) => [x, y, massingHeight(d) + 0.02] as Vec3),
           getColor: palette.buildingEdge,
@@ -1554,7 +1559,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
         id: 'buildings',
         data: buildings,
         // Faded out in the exploded view, where they'd stand in front of the layers.
-        visible: ground !== 'photo' && buildings.length > 0 && shown < 1,
+        visible: massing && buildings.length > 0 && shown < 1,
         opacity: 1 - shown,
         extruded: true,
         getPolygon: (d) => d.polygon,
@@ -1564,7 +1569,9 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
       }),
       new PathLayer<SceneBuilding>({
         id: 'building-edges',
-        data: ground === 'photo' || exploded > 0 ? [] : buildings,
+        data: buildings,
+        // Hidden rather than emptied, so the buildings switch doesn't rebuild their outlines.
+        visible: massing && exploded === 0,
         getPath: (d) =>
           (d.polygon[0] ?? []).map(([x, y]) => [x, y, massingHeight(d) + 0.02] as Vec3),
         getColor: palette.buildingEdge,
@@ -2028,7 +2035,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     if (
       !previous ||
       previous.data !== next.data ||
-      previous.hidden !== next.hidden ||
+      hiddenDataChanged(previous.hidden, next.hidden) ||
       previous.stretch !== next.stretch ||
       previous.workZones !== next.workZones
     ) {

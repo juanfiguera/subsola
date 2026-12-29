@@ -10,7 +10,8 @@ export type LayerKey =
   | 'house-sewers'
   | 'recycled'
   | 'dig-spots'
-  | 'flow';
+  | 'flow'
+  | 'buildings';
 
 export interface LayerRow {
   key: LayerKey;
@@ -24,6 +25,8 @@ export interface LayerRow {
   detailTitle?: string;
   /** A street feature: drawn in the neutral feature color, with this utility ring if any. */
   feature?: { ring: string | null };
+  /** The building massing: a white block with an edge, the way the map draws it. */
+  massing?: boolean;
 }
 
 const row = (layer: LayerRow, hidden: Set<LayerKey>) => {
@@ -33,7 +36,9 @@ const row = (layer: LayerRow, hidden: Set<LayerKey>) => {
     : `--accent:${layer.color}`;
   const swatch = layer.feature
     ? `layer-swatch is-feature${layer.feature.ring ? ' is-ringed' : ''}`
-    : 'layer-swatch';
+    : layer.massing
+      ? 'layer-swatch is-massing'
+      : 'layer-swatch';
   return `
     <li>
       <button class="layer" role="switch" aria-checked="${on}" data-layer="${layer.key}" style="${style}"${layer.detailTitle ? ` title="${escapeHtml(layer.detailTitle)}"` : ''}>
@@ -58,5 +63,4 @@ export const layersPanel = (
 ) =>
   loading && !underground.length
     ? '<h2 class="layers-title">Under the street</h2><div class="chip-skeleton"></div><div class="chip-skeleton"></div><div class="chip-skeleton"></div>'
-    : section('Under the street', underground, hidden) +
-      section('On the street', onStreet, hidden);
+    : section('Under the street', underground, hidden) + section('On the street', onStreet, hidden);

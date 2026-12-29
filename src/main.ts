@@ -979,9 +979,15 @@ function renderLayers() {
         },
       ]
     : [];
+  // Over the aerial photo the map draws no massing, so there is nothing for the switch to hide.
+  // Not tied to the buildings loaded: the ground can land after the last time this list drew.
+  const buildings: LayerRow[] =
+    state.ground !== 'photo'
+      ? [{ key: 'buildings', label: 'Buildings', color: 'var(--ink)', massing: true }]
+      : [];
   ui.layers.innerHTML = layersPanel(
     underground,
-    [...work, ...digSpots, ...onStreet],
+    [...work, ...buildings, ...digSpots, ...onStreet],
     state.hidden,
     !state.permitsLoaded,
   );
@@ -3308,6 +3314,7 @@ const setGround = (ground: Ground) => {
   state.ground = ground;
   if (ground === 'photo') loadPhoto();
   ui.groundPhoto.setAttribute('aria-checked', String(ground === 'photo'));
+  renderLayers();
   renderScene();
 };
 
