@@ -23,7 +23,10 @@ import { dataDir } from './paths';
 import { ADDRESS_MANIFEST } from '../src/sources/addressIndex';
 import { parseListing, planUpload } from './r2';
 
-const CONCURRENCY = 16;
+// R2 sets no request rate for object reads and writes through its S3 API, only one write a second
+// to any one key, which a run never repeats (developers.cloudflare.com/r2/platform/limits). At 16,
+// 11,358 cells took 2 min 40 s on 2026-12-27, waiting on round trips rather than bandwidth.
+const CONCURRENCY = 48;
 const RETRY_DELAYS_MS = [1_000, 4_000, 15_000];
 // Cells change at most nightly; the index is what tells the app a new build is out.
 const CELL_CACHE = 'public, max-age=3600';
@@ -71,7 +74,10 @@ const main = async () => {
   });
   const bucketUrl = `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET}`;
 
-  /** R2 drops a request now and then under load; network errors and 5xx are retried. */
+  /**
+   * R2 drops a request now and then under load; network errors and 5xx are retried, and so is a
+   * 429, which R2 answers when it throttles new requests rather than slowing them.
+   */
   const send = async (url: string, init: RequestInit) => {
     for (let attempt = 0; ; attempt++) {
       const delay = RETRY_DELAYS_MS[attempt];
@@ -80,7 +86,8 @@ const main = async () => {
         const res = await client.fetch(url, init);
         if (res.ok) return res;
         reason = `HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`;
-        if (res.status < 500) throw new Error(`${init.method ?? 'GET'} ${url} ${reason}`);
+        if (res.status < 500 && res.status !== 429)
+          throw new Error(`${init.method ?? 'GET'} ${url} ${reason}`);
       } catch (error) {
         if (!(error instanceof TypeError)) throw error;
         reason = error.message;
