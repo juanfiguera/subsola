@@ -181,6 +181,7 @@ import { browserStorage, createRecentSearches } from './ui/recentSearches';
 import { latencyBucket, missShape, sampledSession } from './ui/searchStats';
 import { framePicture, pictureBlob } from './ui/snapshot';
 import { FOLLOW_STEP_M, pictureTitle } from './ui/inView';
+import { explodedNoticeHtml, explodedNoticeShown } from './ui/explodedNotice';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
 import { canDrawWebGL2, gpuName, isInAppBrowser } from './device';
@@ -269,6 +270,7 @@ const ui = {
   city: byId('city'),
   streetLoading: byId('street-loading'),
   call811: byId<HTMLAnchorElement>('call-811'),
+  explodedNotice: byId<HTMLParagraphElement>('exploded-notice'),
   sheet: byId('sheet'),
   sheetHandle: byId<HTMLButtonElement>('sheet-handle'),
   layersToggle: byId<HTMLButtonElement>('layers-toggle'),
@@ -3362,10 +3364,27 @@ const toggleAerialPhoto = () => setGround(state.ground === 'photo' ? 'plan' : 'p
 ui.groundPhoto.addEventListener('click', toggleAerialPhoto);
 ui.stretch.addEventListener('click', cycleStretch);
 const presetButtons = document.querySelectorAll<HTMLButtonElement>('[data-preset]');
-const markPreset = (preset: Preset) =>
+const STRETCH_TITLE = ui.stretch.title;
+/**
+ * The exploded view spaces its layers evenly, so while it's open the notice says the gaps aren't
+ * depths, and the depth stretch, which it ignores, stops offering a scale.
+ */
+const markExploded = (preset: Preset | null) => {
+  const shown = explodedNoticeShown({ preset: preset ?? '', inCity: inCity() });
+  // Rendered each time it shows, so the 811 link is the street's own city's.
+  if (shown) ui.explodedNotice.innerHTML = explodedNoticeHtml(state.region.markout);
+  ui.explodedNotice.hidden = !shown;
+  ui.stretch.disabled = shown;
+  ui.stretch.title = shown
+    ? 'The exploded view is not drawn to scale, so depth stretch does not apply'
+    : STRETCH_TITLE;
+};
+const markPreset = (preset: Preset) => {
   presetButtons.forEach((button) =>
     button.setAttribute('aria-pressed', String(button.dataset.preset === preset)),
   );
+  markExploded(preset);
+};
 const goTo = (preset: Preset) => {
   if (!sceneLoaded) return;
   trackEvent('view_changed', { view: preset, city: state.region.id, from_city_map: inCity() });
@@ -3414,6 +3433,7 @@ const markCityMode = (shown: boolean) => {
   presetButtons.forEach((button) =>
     button.setAttribute('aria-pressed', String(!shown && button.dataset.preset === landIn)),
   );
+  markExploded(shown ? null : landIn);
 };
 
 /** Levels the street view off, then fades the city map in over it at the same spot and scale. */
