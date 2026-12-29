@@ -8,7 +8,8 @@
 import { existsSync } from 'node:fs';
 import { appendFile, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { Agent, setGlobalDispatcher } from 'undici';
 import { csvRowMatches, csvRows } from './csv';
 import { CITY_DATASETS, DATASETS, type DatasetSpec } from './datasets';
@@ -16,13 +17,16 @@ import { onlyCity } from './city';
 import { keepsLastGood } from './lastGood';
 import { isRetryableArcgisError } from './arcgisRetry';
 import { annotation, planFallback, summary, type Outcome } from './fallback';
-import { sharedService, takeTurn } from './hostTurns';
+import { takeTurn } from './hostTurns';
+import { createHostScheduler } from './hostScheduler';
 import { isPaused } from '../src/sources/catalog';
 import { dataDir, LAST_GOOD_MAX_DAYS, lastGoodDir } from './paths';
 
 const BASE_URL = 'https://data.cityofnewyork.us/resource';
-// Six at once measured about 6,000 permit rows a second without throttling.
-const CONCURRENCY = Number(process.env.DOWNLOAD_CONCURRENCY ?? 6);
+// Six at once to one host measured about 6,000 NYC permit rows a second without throttling. Each
+// host gets its own six (hostScheduler.ts), never more than any one server got when the whole
+// download shared six.
+const PER_HOST = Number(process.env.DOWNLOAD_CONCURRENCY ?? 6);
 const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000];
 const APP_TOKEN = process.env.SOCRATA_APP_TOKEN;
 
@@ -33,6 +37,12 @@ setGlobalDispatcher(new Agent({ headersTimeout: 15 * 60_000, bodyTimeout: 15 * 6
 const headers: Record<string, string> = APP_TOKEN ? { 'X-App-Token': APP_TOKEN } : {};
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Off the main thread, so compressing pages never holds up the downloads beside them. Level 4
+// takes about half the time of the default 6 for pages about 3% bigger.
+const GZIP_LEVEL = 4;
+const gzipAsync = promisify(gzip);
+const gzipText = (text: string) => gzipAsync(text, { level: GZIP_LEVEL });
 
 const soqlUrl = (spec: DatasetSpec, params: Record<string, string>) => {
   const query = new URLSearchParams(params);
@@ -247,6 +257,7 @@ const pageText = async ({ spec, page }: PageTask) => {
               outFields: spec.select,
               returnGeometry: String(Boolean(spec.arcgis.geometry)),
               outSR: '4326',
+              ...(spec.arcgis.ordered && { orderByFields: spec.arcgis.orderBy }),
             },
       ),
     );
@@ -278,7 +289,7 @@ const downloadPage = async (task: PageTask) => {
   const { path } = task;
   const text = await pageText(task);
   // Written aside and moved into place, so a page on disk is always a whole page.
-  await writeFile(`${path}.part`, gzipSync(text));
+  await writeFile(`${path}.part`, await gzipText(text));
   await rename(`${path}.part`, path);
 };
 
@@ -340,7 +351,7 @@ const downloadCsv = async (url: string, specs: DatasetSpec[]) => {
   );
   const savePage = async (output: (typeof outputs)[number]) => {
     const path = pagePath(output.spec.name, output.pages);
-    await writeFile(`${path}.part`, gzipSync(JSON.stringify(output.page)));
+    await writeFile(`${path}.part`, await gzipText(JSON.stringify(output.page)));
     await rename(`${path}.part`, path);
     output.pages += 1;
     output.page = [];
@@ -382,6 +393,72 @@ const downloadCsv = async (url: string, specs: DatasetSpec[]) => {
     console.log(`${spec.name}: ${rows.toLocaleString()} rows in ${pages} pages`);
   }
 };
+
+/**
+ * Counts a dataset, starts it over when tonight's pages won't line up with those on disk, writes
+ * its meta.json, and returns the pages still to fetch.
+ */
+const prepareDataset = async (spec: DatasetSpec): Promise<PageTask[]> => {
+  const rows = await countRows(spec);
+  const pages = await countPages(spec, rows);
+  const dir = join(dataDir, 'raw', spec.name);
+  const metaPath = join(dir, 'meta.json');
+  // Pages cut another way, or asked for other rows or fields, don't line up with these, so
+  // they start over. So do pages cut by offset once the row count moves, since every row after
+  // the change shifts; the nightly build keeps frozen sets between runs and counts on this. Pages
+  // cut by id shift once the lowest id moves, as when Seattle reloads a layer and renumbers it.
+  const previous = existsSync(metaPath)
+    ? (JSON.parse(await readFile(metaPath, 'utf8')) as {
+        rows?: number;
+        pageRows?: number;
+        byId?: boolean;
+        idStart?: number;
+        query?: string;
+      })
+    : null;
+  const byId = Boolean(spec.arcgis?.byId);
+  const idStart = idStarts.get(spec.name);
+  const query = queryOf(spec);
+  if (
+    previous &&
+    (previous.pageRows !== spec.pageRows ||
+      Boolean(previous.byId) !== byId ||
+      previous.query !== query ||
+      (!byId && previous.rows !== rows) ||
+      (byId && previous.idStart !== undefined && previous.idStart !== idStart))
+  )
+    await rm(dir, { recursive: true });
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    metaPath,
+    JSON.stringify(
+      {
+        id: spec.id,
+        rows,
+        pages,
+        pageRows: spec.pageRows,
+        byId,
+        ...(idStart !== undefined && { idStart }),
+        query,
+        countedAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    ),
+  );
+  const missing = Array.from({ length: pages }, (_, page) => ({
+    spec,
+    page,
+    path: pagePath(spec.name, page),
+  })).filter((task) => !existsSync(task.path));
+  console.log(
+    `${spec.name}: ${rows.toLocaleString()} rows, ${missing.length} of ${pages} pages to fetch`,
+  );
+  return missing;
+};
+
+/** A URL on the host a dataset's requests go to, for its place in the host queues. */
+const hostUrlOf = (spec: DatasetSpec) => spec.arcgis?.layer ?? soqlUrl(spec, {});
 
 // The nightly runs the download up to three times; only the last falls back on a required
 // layer's last good copy, so a short outage still gets retried for tonight's data first.
@@ -428,7 +505,6 @@ const main = async () => {
   }
   const specs = asked.filter((spec) => !isPaused(spec.name));
 
-  const tasks: PageTask[] = [];
   // Every dataset that failed tonight, by name, with the first reason. What each one costs is
   // decided once every download has stopped (fallback.ts), so a failure in one city's layer
   // never stops another's. An optional dataset that fails is left out whole, since half a sewer
@@ -441,106 +517,37 @@ const main = async () => {
     if (spec.optional) console.warn(`${spec.name}: skipped tonight, ${String(error)}`);
     else console.error(`  ${spec.name}${where}: ${String(error)}`);
   };
-  for (const spec of specs) {
-    // A CSV file can't be counted or paged before it's read; it's read whole below.
-    if (spec.csv) continue;
-    let rows: number;
-    let pages: number;
-    try {
-      rows = await countRows(spec);
-      pages = await countPages(spec, rows);
-    } catch (error) {
-      fail(spec, error);
-      continue;
-    }
-    const dir = join(dataDir, 'raw', spec.name);
-    const metaPath = join(dir, 'meta.json');
-    // Pages cut another way, or asked for other rows or fields, don't line up with these, so
-    // they start over. So do pages cut by offset once the row count moves, since every row after
-    // the change shifts; the nightly build keeps frozen sets between runs and counts on this.
-    const previous = existsSync(metaPath)
-      ? (JSON.parse(await readFile(metaPath, 'utf8')) as {
-          rows?: number;
-          pageRows?: number;
-          byId?: boolean;
-          query?: string;
-        })
-      : null;
-    const byId = Boolean(spec.arcgis?.byId);
-    const query = queryOf(spec);
-    if (
-      previous &&
-      (previous.pageRows !== spec.pageRows ||
-        Boolean(previous.byId) !== byId ||
-        previous.query !== query ||
-        (!byId && previous.rows !== rows))
-    )
-      await rm(dir, { recursive: true });
-    await mkdir(dir, { recursive: true });
-    await writeFile(
-      metaPath,
-      JSON.stringify(
-        {
-          id: spec.id,
-          rows,
-          pages,
-          pageRows: spec.pageRows,
-          byId,
-          query,
-          countedAt: new Date().toISOString(),
-        },
-        null,
-        2,
-      ),
-    );
-    const missing = Array.from({ length: pages }, (_, page) => ({
-      spec,
-      page,
-      path: pagePath(spec.name, page),
-    })).filter((task) => !existsSync(task.path));
-    console.log(
-      `${spec.name}: ${rows.toLocaleString()} rows, ${missing.length} of ${pages} pages to fetch`,
-    );
-    tasks.push(...missing);
-  }
 
   const started = Date.now();
   let done = 0;
-  // A worker skips past pages for a service that takes one query at a time and is busy, rather
-  // than queue behind it while other cities' pages wait.
-  const busy = new Set<string>();
-  const serviceOf = (task: PageTask) => task.spec.arcgis && sharedService(task.spec.arcgis.layer);
-  const nextTask = async (): Promise<PageTask | undefined> => {
-    while (tasks.length) {
-      const index = tasks.findIndex((task) => {
-        const service = serviceOf(task);
-        return !service || !busy.has(service);
-      });
-      if (index >= 0) return tasks.splice(index, 1)[0];
-      await sleep(100);
+  // Each host works through its own queue, its counts first and then its pages, so the cities
+  // overlap instead of waiting their turn in one line.
+  const scheduler = createHostScheduler({ perHost: PER_HOST });
+  const fetchPage = async (task: PageTask) => {
+    if (task.spec.optional && failed.has(task.spec.name)) return;
+    try {
+      await downloadPage(task);
+    } catch (error) {
+      fail(task.spec, error, ` page ${task.page}`);
+      if (!task.spec.optional) failedPages += 1;
+      return;
     }
-    return undefined;
+    done += 1;
+    const seconds = Math.round((Date.now() - started) / 1000);
+    console.log(
+      `  ${task.spec.name} page ${task.page} (${done} done, ${scheduler.waiting()} queued, ${seconds}s)`,
+    );
   };
-  const worker = async () => {
-    for (let task = await nextTask(); task; task = await nextTask()) {
-      if (task.spec.optional && failed.has(task.spec.name)) continue;
-      const service = serviceOf(task);
-      if (service) busy.add(service);
-      try {
-        await downloadPage(task);
-      } catch (error) {
-        fail(task.spec, error, ` page ${task.page}`);
-        if (!task.spec.optional) failedPages += 1;
-        continue;
-      } finally {
-        if (service) busy.delete(service);
-      }
-      done += 1;
-      const seconds = Math.round((Date.now() - started) / 1000);
-      console.log(
-        `  ${task.spec.name} page ${task.page} (${done} done, ${tasks.length} queued, ${seconds}s)`,
-      );
+  const downloadDataset = async (spec: DatasetSpec) => {
+    const url = hostUrlOf(spec);
+    let missing: PageTask[];
+    try {
+      missing = await scheduler.run(url, () => prepareDataset(spec));
+    } catch (error) {
+      fail(spec, error);
+      return;
     }
+    await Promise.all(missing.map((task) => scheduler.run(url, () => fetchPage(task))));
   };
   const csvSpecs = specs.filter((spec) => spec.csv);
   const csvDownloads = async () => {
@@ -553,7 +560,8 @@ const main = async () => {
       }
     }
   };
-  await Promise.all([...Array.from({ length: CONCURRENCY }, worker), csvDownloads()]);
+  // A CSV file can't be counted or paged before it's read, so it's read whole, beside the rest.
+  await Promise.all([...specs.filter((spec) => !spec.csv).map(downloadDataset), csvDownloads()]);
 
   const outcomes: Outcome[] = [];
   for (const spec of specs) {

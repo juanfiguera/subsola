@@ -119,7 +119,8 @@ const layer = (
     where,
     pageRows = 2000,
     optional = true,
-  }: { where?: string; pageRows?: number; optional?: boolean } = {},
+    byId = false,
+  }: { where?: string; pageRows?: number; optional?: boolean; byId?: boolean } = {},
 ): DatasetSpec => ({
   name,
   id: SOURCES[name].id,
@@ -128,9 +129,17 @@ const layer = (
     .filter((field) => field !== 'geometry')
     .join(','),
   pageRows,
-  // The city reloads these layers whole, renumbering every object id, so they're paged by offset
-  // in a fixed order rather than by id ranges.
-  arcgis: { layer: SOURCES[name].id, orderBy: 'OBJECTID', where, geometry: true },
+  // The city reloads these layers whole, renumbering every object id, so most are paged by offset
+  // in a fixed order rather than by id ranges. A layer paged by id starts over when its lowest id
+  // moves (download.ts), and asks for each page in id order, so its rows come in the same order
+  // offset paging gave.
+  arcgis: {
+    layer: SOURCES[name].id,
+    orderBy: 'OBJECTID',
+    where,
+    geometry: true,
+    ...(byId && { byId, ordered: true }),
+  },
   optional,
 });
 
@@ -164,9 +173,13 @@ export const SEA_DATASETS: DatasetSpec[] = [
   }),
   // Connected house sewers carrying sewage. Service drains (roof and yard water), footing and
   // trench drains, and phantom connectors are left out.
+  // By id: 677 pages by offset slowed from 0.2 s to 2.7 s a page at depth on 2026-12-27. Its ids
+  // are 60% filled, so about 1,130 id pages; the layer answers 2,000 rows a request, so a page of
+  // 2,000 ids always comes back whole. The build reads the stretches in id order (sideSewers.ts).
   layer('seaSideSewers', seaSideSewerSchema, {
     where:
       "NMNL_FEATYPE_TEXT = 'Side Sewer' AND NMNL_LIFECYCLE_STAT = 'Connected' AND NMNL_PRBL_FLOW_TEXT IN ('Sanitary','Combined')",
+    byId: true,
   }),
   // Overhead lines are on the poles; only what runs underground.
   layer('seaElectricLines', seaElectricLineSchema, { where: "CONDUCTORTYPE1 = 'UG'" }),
