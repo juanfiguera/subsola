@@ -198,6 +198,91 @@ svg {
   border: 0;
 }
 
+/*
+ * The exploded view's notice (src/ui/explodedNotice.ts), just above the camera tabs that open
+ * it. Hi-vis yellow, the color kept for 811, since it carries the 811 warning; it reads the same
+ * in both themes.
+ */
+.exploded-notice {
+  position: fixed;
+  left: calc(16px + var(--layers-w) + 12px);
+  right: calc(16px + var(--card-w) + 12px);
+  /* Clear of the toolbar under it. */
+  bottom: 72px;
+  z-index: 4;
+  width: fit-content;
+  max-width: 600px;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--hivis);
+  color: var(--on-hivis);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.exploded-notice[hidden],
+[data-mode='city'] .exploded-notice {
+  display: none;
+}
+
+.exploded-notice-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.exploded-notice a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.exploded-notice-narrow {
+  display: none;
+}
+
+/* Phones: the short text, above the floating camera tabs, edge to edge. */
+@media (max-width: 900px), (max-height: 520px) {
+  .exploded-notice {
+    left: var(--edge-left);
+    right: var(--edge-right);
+    /* The tabs float 10px over the sheet and stand 46px tall. */
+    bottom: calc(var(--sheet, 0px) + 10px + 46px + 8px);
+    max-width: none;
+    font-size: 12.5px;
+  }
+
+  .exploded-notice-wide {
+    display: none;
+  }
+
+  .exploded-notice-narrow {
+    display: inline;
+  }
+
+  /* With the sheet all the way up the tabs go, and the notice with them. */
+  [data-sheet='full'] .exploded-notice {
+    display: none;
+  }
+}
+
+#stretch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* No WebGL 2 (src/device.ts): the note stands where the map would be, and the controls that
    only move the map go, so nothing on screen does nothing. */
 .no-3d-note {

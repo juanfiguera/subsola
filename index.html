@@ -111,6 +111,14 @@
     <div id="street-loading" class="street-loading panel" role="status" hidden>
       <span class="street-loading-ring" aria-hidden="true"></span>Loading the street
     </div>
+    <!-- While the exploded view is open: its layer spacing isn't depth (src/ui/explodedNotice.ts). -->
+    <p
+      id="exploded-notice"
+      class="exploded-notice"
+      role="note"
+      aria-label="About the exploded view"
+      hidden
+    ></p>
     <!-- Shown in place of the map when the browser can't draw WebGL 2 (src/device.ts). -->
     <section class="no-3d-note panel" aria-labelledby="no-3d-title">
       <!-- No src here: main.ts sets one only when this note shows, so other visits don't load it. -->
