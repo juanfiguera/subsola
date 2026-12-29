@@ -68,7 +68,7 @@ describe('paused sources', () => {
       "Not shown while Subsola asks Denver Water for permission to republish it. Look it up on Denver Water's own site: https://www.denverwater.org/lead",
     );
     expect(pausedNote('sfSideSewers')).toBe(
-      'Not shown while Subsola asks SF Public Works whether its map service, which now asks for a sign-in, is meant to be public. Ask SF Public Works for the records: https://sfpublicworks.org/records',
+      'Not shown: SF Public Works keeps these records private. Ask SF Public Works for the records: https://sfpublicworks.org/records',
     );
   });
 
