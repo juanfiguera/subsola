@@ -34,6 +34,7 @@ import type {
 import { piecesOf } from './build';
 import { gridBearing } from './orientation';
 import { streetTagsNear } from './streetTags';
+import { StreetController } from './streetController';
 import { byNearestRun } from './labelOrder';
 import { summarizeFrames, type FrameSummary } from './frameSample';
 import {
@@ -837,8 +838,9 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     views: orbitView,
     effects: [lighting],
     initialViewState: INITIAL_VIEW,
-    // Drag moves the map; right-drag or a held modifier key (Ctrl, Shift, Alt, Cmd) rotates and tilts.
-    controller: { inertia: 300, dragMode: 'pan', touchRotate: true },
+    // Street View's mapping: a drag turns and tilts about the point looked at; right-drag or a
+    // held modifier key (Shift, Ctrl, Alt, Cmd) moves the map; two fingers move, pinch and twist.
+    controller: { type: StreetController, inertia: 300, dragMode: 'rotate', touchRotate: true },
     getCursor: ({ isDragging, isHovering }) =>
       state?.probing ? 'crosshair' : isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab',
     onViewStateChange: ({ viewState: next, interactionState }) => {
