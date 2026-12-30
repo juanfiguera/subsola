@@ -1337,6 +1337,11 @@ svg {
   padding: 3px 4px;
 }
 
+.compass {
+  /* A finger on the dial turns the map, not the page. */
+  touch-action: none;
+}
+
 .compass svg {
   width: 26px;
   height: 26px;

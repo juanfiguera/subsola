@@ -63,7 +63,7 @@ straight to one of these:
 | San Jose       | [1109 Lincoln Ave](https://subsola.com/?q=1109%20Lincoln%20Ave%2C%20San%20Jose%2C%20CA)                                | Sewers and storm drains at measured depths (beta)   |
 | Miami          | [801 Brickell Ave](https://subsola.com/?q=801%20Brickell%20Ave%2C%20Miami%2C%20FL)                                     | Public Works permits and storm drains (beta)        |
 
-A few things to try once you're there: drag to turn and tilt and right-drag to move, tap any line for
+A few things to try once you're there: drag to move and right-drag to turn and tilt, tap any line for
 where it came from, press **Check a location** and tap where you plan to dig to see what may be in the way, and open the **lot
 report** for a page you can print or save as a PDF.
 

@@ -30,3 +30,16 @@ export const showCompass = (
   // Every camera frame lands here; rewrite the tooltip only when the word changes.
   if (button.title !== title) button.title = title;
 };
+
+/** Where a point sits around a center, in degrees clockwise from screen up. */
+export const dialAngle = (center: [number, number], point: [number, number]) =>
+  Math.atan2(point[0] - center[0], center[1] - point[1]) / DEGREES;
+
+/** The turn from one dial angle to the next, the short way round, clockwise positive. */
+export const dialTurn = (from: number, to: number) => {
+  const turn = ((((to - from) % 360) + 540) % 360) - 180;
+  return turn === -180 ? 180 : turn;
+};
+
+/** Pixels the pointer moves on the dial before a press counts as a drag, not a click. */
+export const DIAL_DRAG_PX = 4;
