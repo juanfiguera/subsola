@@ -219,6 +219,9 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" /></svg>
     </button>
 
+    <p id="drag-hint" class="drag-hint panel" role="status" hidden>
+      To tilt or turn, switch on <strong>Turn</strong> below, or right-drag.
+    </p>
     <div class="toolbar panel" role="toolbar" aria-label="View controls">
       <!-- What to see, then how it is drawn, then turning it. -->
       <nav class="views" aria-label="Camera">
@@ -227,7 +230,9 @@
           aria-pressed="false"
           title="Look straight down at the street (1)"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h11v11h-11zM2.5 8h11M8 2.5v11" /></svg>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 2.5h11v11h-11zM2.5 8h11M8 2.5v11" />
+          </svg>
           Top down
         </button>
         <button
@@ -235,7 +240,9 @@
           aria-pressed="true"
           title="A tilted 3D view from above the street (2)"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5zM2.5 5 8 8.2 13.5 5M8 8.2v6" /></svg>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5zM2.5 5 8 8.2 13.5 5M8 8.2v6" />
+          </svg>
           3D
         </button>
         <button
@@ -243,7 +250,9 @@
           aria-pressed="false"
           title="Lift the lines under the block apart, one layer per utility (6)"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l5.5 2.6L8 7 2.5 4.4zM2.5 8 8 10.6 13.5 8M2.5 11.6 8 14.2l5.5-2.6" /></svg>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 1.8l5.5 2.6L8 7 2.5 4.4zM2.5 8 8 10.6 13.5 8M2.5 11.6 8 14.2l5.5-2.6" />
+          </svg>
           Exploded
         </button>
       </nav>
@@ -270,6 +279,24 @@
         Depth <strong id="stretch-value">6×</strong>
       </button>
       <span class="toolbar-rule" aria-hidden="true"></span>
+      <!-- Off, a drag moves the map, as on any map; on, it turns and tilts. Right-drag does the other. -->
+      <button
+        id="drag-turn"
+        class="drag-turn"
+        role="switch"
+        aria-checked="false"
+        aria-label="Drag to turn"
+        title="Drag to turn and tilt instead of moving the map (T). A right-drag always does the other."
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M11.2 5.6C13.1 6.1 14.5 7 14.5 8c0 1.7-2.9 3-6.5 3S1.5 9.7 1.5 8c0-1 1.4-1.9 3.3-2.4"
+          />
+          <path d="m9.6 3.9 1.6 1.7-1.9 1.2" />
+          <circle cx="8" cy="8" r="1" />
+        </svg>
+        <span class="control-label">Turn</span>
+      </button>
       <button data-rotate="-45" aria-label="Rotate left (Q)" title="Rotate left (Q)">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4 6.5A5 5 0 1 1 3 9.5" />

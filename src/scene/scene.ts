@@ -2369,6 +2369,12 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   const rotate = (degrees: number) =>
     transitionTo({ rotationOrbit: (destination.rotationOrbit ?? 0) + degrees }, 350);
 
+  /** What a plain drag does; a right-drag or a modifier drag does the other. */
+  const setDragMode = (mode: 'pan' | 'rotate') =>
+    deck.setProps({
+      controller: { type: StreetController, inertia: 300, dragMode: mode, touchRotate: true },
+    });
+
   /**
    * Turns the map at once so what's on screen turns `degrees` clockwise, as dragging the compass
    * does. From above, a turn of the orbit turns the picture the other way; from below the street
@@ -2509,6 +2515,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     descend,
     rotate,
     turnOnScreen,
+    setDragMode,
     northUp,
     focusOn,
     lookAtDig,
