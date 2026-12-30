@@ -2,6 +2,7 @@ import { OrbitView, type OrbitViewState } from '@deck.gl/core';
 import { describe, expect, it } from 'vitest';
 import {
   arrowMove,
+  twoFingerGesture,
   type InteractionFlags,
   StreetController,
   TILT_STEP,
@@ -44,7 +45,7 @@ const setup = () => {
       minRotationX: -6,
       maxRotationX: 90,
       inertia: 0,
-      dragMode: 'rotate',
+      dragMode: 'pan',
       touchRotate: true,
     });
   apply();
@@ -94,32 +95,55 @@ describe('arrowMove', () => {
 });
 
 describe('StreetController', () => {
-  it('turns and tilts about the target on a plain drag', () => {
+  it('moves the map on a plain drag, keeping the bearing and tilt', () => {
     const { drag } = setup();
-    const after = drag([400, 300], [600, 360]);
-    expect(after.target).toEqual(START.target);
-    expect(after.rotationOrbit).toBeCloseTo(START.rotationOrbit + (200 / WIDTH) * 180);
-    expect(after.rotationX).toBeCloseTo(START.rotationX + (60 / HEIGHT) * 180);
+    const after = drag([400, 300], [500, 300]);
+    expect(after.target).not.toEqual(START.target);
+    expect(after.rotationOrbit).toBe(START.rotationOrbit);
+    expect(after.rotationX).toBe(START.rotationX);
+  });
+
+  it('turns and tilts about the target on a right-drag or a modifier drag', () => {
+    for (const extra of [
+      { rightButton: true },
+      { srcEvent: { shiftKey: true } },
+      { srcEvent: { ctrlKey: true } },
+      { srcEvent: { metaKey: true } },
+    ]) {
+      const { drag } = setup();
+      const after = drag([400, 300], [600, 360], extra);
+      expect(after.target).toEqual(START.target);
+      expect(after.rotationOrbit).toBeCloseTo(START.rotationOrbit + (200 / WIDTH) * 180);
+      expect(after.rotationX).toBeCloseTo(START.rotationX + (60 / HEIGHT) * 180);
+    }
   });
 
   it('keeps the tilt within its limits', () => {
     const { drag } = setup();
-    expect(drag([400, 0], [400, 600]).rotationX).toBe(90);
-    expect(drag([400, 600], [400, 0]).rotationX).toBe(-6);
+    const turning = { rightButton: true };
+    expect(drag([400, 0], [400, 600], turning).rotationX).toBe(90);
+    expect(drag([400, 600], [400, 0], turning).rotationX).toBe(-6);
   });
 
-  it('moves the map on a right-drag or a Shift-drag, keeping the bearing', () => {
-    for (const extra of [{ rightButton: true }, { srcEvent: { shiftKey: true } }]) {
-      const { drag } = setup();
-      const after = drag([400, 300], [500, 300], extra);
-      expect(after.rotationOrbit).toBe(START.rotationOrbit);
-      expect(after.target).not.toEqual(START.target);
-    }
+  it('tilts when two fingers slide up or down together, without moving or zooming', () => {
+    const { send } = setup();
+    send({ type: 'pinchstart', offsetCenter: { x: 400, y: 300 }, scale: 1, rotation: 0 });
+    send({ type: 'pinchmove', offsetCenter: { x: 402, y: 240 }, scale: 1, rotation: 0 });
+    const after = send({
+      type: 'pinchend',
+      offsetCenter: { x: 402, y: 240 },
+      scale: 1,
+      rotation: 0,
+    });
+    expect(after.rotationX).toBeCloseTo(START.rotationX - (60 / HEIGHT) * 180);
+    expect(after.zoom).toBe(START.zoom);
+    expect(after.rotationOrbit).toBe(START.rotationOrbit);
+    expect(after.target).toEqual(START.target);
   });
 
-  it('pinches, twists and pans with two fingers, and never tilts', () => {
+  it('pinches and twists with two fingers, without tilting', () => {
     const { send, registered } = setup();
-    // A two-finger slide would tilt instead, and hold the pinch back until it fails.
+    // deck.gl's own two-finger tilt would hold the pinch back until it fails.
     expect(registered.has('multipanstart')).toBe(false);
     expect(registered.has('pinchstart')).toBe(true);
     send({ type: 'pinchstart', offsetCenter: { x: 400, y: 300 }, scale: 1, rotation: 0 });
@@ -156,6 +180,24 @@ describe('StreetController', () => {
   it('still zooms on the plus and minus keys', () => {
     const { key } = setup();
     expect(key('Equal').zoom).toBeGreaterThan(START.zoom);
+  });
+});
+
+describe('twoFingerGesture', () => {
+  it('reads a slide up or down together as a tilt', () => {
+    expect(twoFingerGesture({ dx: 2, dy: -30, scale: 1, twist: 0 })).toBe('tilt');
+    expect(twoFingerGesture({ dx: -3, dy: 25, scale: 1.02, twist: 1 })).toBe('tilt');
+  });
+
+  it('reads a spread, a twist or a sideways slide as a pinch', () => {
+    expect(twoFingerGesture({ dx: 0, dy: 0, scale: 1.3, twist: 0 })).toBe('pinch');
+    expect(twoFingerGesture({ dx: 0, dy: 0, scale: 1, twist: 15 })).toBe('pinch');
+    expect(twoFingerGesture({ dx: 30, dy: 5, scale: 1, twist: 0 })).toBe('pinch');
+    expect(twoFingerGesture({ dx: 20, dy: 20, scale: 1, twist: 0 })).toBe('pinch');
+  });
+
+  it('waits until the fingers have moved far enough to tell', () => {
+    expect(twoFingerGesture({ dx: 3, dy: 5, scale: 1.01, twist: 2 })).toBeNull();
   });
 });
 
@@ -196,11 +238,11 @@ describe('userMoving', () => {
       ...START,
       target: [...START.target] as [number, number, number],
     };
-    controller.setProps({ ...props, inertia: 300, dragMode: 'rotate', touchRotate: true });
+    controller.setProps({ ...props, inertia: 300, dragMode: 'pan', touchRotate: true });
     const send = (event: Record<string, unknown>) =>
       controller.handleEvent({
         stopPropagation: () => {},
-        srcEvent: { shiftKey: true },
+        srcEvent: {},
         ...event,
       } as unknown as ControllerEvent);
     send({ type: 'panstart', offsetCenter: { x: 400, y: 300 } });

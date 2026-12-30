@@ -17,7 +17,7 @@ import {
   type SearchSource,
 } from './analytics';
 import { recordsFreshness } from './ui/freshness';
-import { showCompass } from './ui/compass';
+import { DIAL_DRAG_PX, dialAngle, dialTurn, showCompass } from './ui/compass';
 import type { Feature, Geometry } from 'geojson';
 import type { GeocodedAddress } from './sources/geocode';
 import { blockLocator, fetchStreets, type StreetSegment } from './sources/streets';
@@ -3495,9 +3495,50 @@ const backToStreet = (preset: Preset | null = null) => {
   if (state.address) cityMap.flyTo(state.address.lngLat);
 };
 
+// Dragging the compass turns the map with it; a press that doesn't move resets to north.
+let dialDrag: {
+  center: [number, number];
+  angle: number;
+  start: [number, number];
+  moved: boolean;
+} | null = null;
+let dialDragged = false;
+ui.compass.addEventListener('pointerdown', (event) => {
+  if (!sceneLoaded || event.button !== 0) return;
+  const { left, top, width, height } = ui.compass.getBoundingClientRect();
+  const center: [number, number] = [left + width / 2, top + height / 2];
+  const point: [number, number] = [event.clientX, event.clientY];
+  dialDrag = { center, angle: dialAngle(center, point), start: point, moved: false };
+  ui.compass.setPointerCapture(event.pointerId);
+});
+ui.compass.addEventListener('pointermove', (event) => {
+  if (!dialDrag || !sceneLoaded) return;
+  const point: [number, number] = [event.clientX, event.clientY];
+  if (!dialDrag.moved) {
+    const travel = Math.hypot(point[0] - dialDrag.start[0], point[1] - dialDrag.start[1]);
+    if (travel < DIAL_DRAG_PX) return;
+    dialDrag.moved = true;
+  }
+  const angle = dialAngle(dialDrag.center, point);
+  scene.turnOnScreen(dialTurn(dialDrag.angle, angle));
+  dialDrag.angle = angle;
+});
+const endDialDrag = () => {
+  dialDragged = dialDrag?.moved ?? false;
+  dialDrag = null;
+};
+ui.compass.addEventListener('pointerup', endDialDrag);
+ui.compass.addEventListener('pointercancel', endDialDrag);
 ui.compass.addEventListener(
   'click',
-  withScene((loaded) => loaded.northUp()),
+  withScene((loaded) => {
+    // The click that ends a drag isn't a press to reset.
+    if (dialDragged) {
+      dialDragged = false;
+      return;
+    }
+    loaded.northUp();
+  }),
 );
 document.querySelectorAll<HTMLButtonElement>('[data-rotate]').forEach((button) =>
   button.addEventListener(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compassTitle, facing, showCompass } from './compass';
+import { compassTitle, dialAngle, dialTurn, facing, showCompass } from './compass';
 
 describe('facing', () => {
   it('reads north up as facing north', () => {
@@ -59,5 +59,23 @@ describe('showCompass', () => {
     showCompass(button, { north: 5, east: 95 });
     showCompass(button, { north: 10, east: 100 });
     expect(writes()).toBe(1);
+  });
+});
+
+describe('dialAngle', () => {
+  it('measures clockwise from screen up', () => {
+    expect(dialAngle([10, 10], [10, 0])).toBeCloseTo(0);
+    expect(dialAngle([10, 10], [20, 10])).toBeCloseTo(90);
+    expect(dialAngle([10, 10], [10, 20])).toBeCloseTo(180);
+    expect(dialAngle([10, 10], [0, 10])).toBeCloseTo(-90);
+  });
+});
+
+describe('dialTurn', () => {
+  it('takes the short way round, clockwise positive', () => {
+    expect(dialTurn(0, 30)).toBe(30);
+    expect(dialTurn(30, 0)).toBe(-30);
+    expect(dialTurn(170, -170)).toBe(20);
+    expect(dialTurn(-170, 170)).toBe(-20);
   });
 });

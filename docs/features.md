@@ -72,12 +72,13 @@ their records allow. See the README for what Subsola is and its limits.
 
 On a phone or upright tablet (900 px wide or less, or a phone on its side), the card is a
 bottom sheet: drag its handle, or tap it, to switch between a peek at the address, half the
-screen and all of it. One finger turns and tilts the street, two fingers move it, pinch to
-zoom and twist to turn. The round buttons on the right open the city map and the layer list,
+screen and all of it. One finger moves the street, as on a phone map; pinch to zoom, twist
+to turn, and slide two fingers up or down to tilt. The round buttons on the right open the city map and the layer list,
 turn north up and switch the aerial photo; the camera tabs float above the sheet.
 
-Drag to turn and tilt around the point in the middle of the screen, like Street View.
-Right-drag or Shift-drag moves the map, scroll zooms. With the map focused (click it or tab to
+Drag to move the map, as on any map. Right-drag, or drag while holding Shift, Ctrl, Alt or ⌘,
+turns and tilts around the point in the middle of the screen; dragging the compass turns too, and
+scroll zooms. With the map focused (click it or tab to
 it), the arrow keys turn and tilt and Shift+arrows move. `D` checks a spot before digging.
 `1` `2` `6` switch the camera between Top down, 3D and Exploded, `4` turns the aerial photo on
 and off, `5` opens the city map, `Q` / `E` rotate, `N` turns north up, `⌘K` searches, `Esc` goes

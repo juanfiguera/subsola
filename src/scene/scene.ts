@@ -840,9 +840,9 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     views: orbitView,
     effects: [lighting],
     initialViewState: INITIAL_VIEW,
-    // Street View's mapping: a drag turns and tilts about the point looked at; right-drag or a
-    // held modifier key (Shift, Ctrl, Alt, Cmd) moves the map; two fingers move, pinch and twist.
-    controller: { type: StreetController, inertia: 300, dragMode: 'rotate', touchRotate: true },
+    // The mapping maps use: a drag moves the map; right-drag or a held modifier key (Shift, Ctrl,
+    // Alt, Cmd) turns and tilts; one finger moves, two pinch, twist, and slide up or down to tilt.
+    controller: { type: StreetController, inertia: 300, dragMode: 'pan', touchRotate: true },
     getCursor: ({ isDragging, isHovering }) =>
       state?.probing ? 'crosshair' : isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab',
     onViewStateChange: ({ viewState: next, interactionState }) => {
@@ -2369,6 +2369,16 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   const rotate = (degrees: number) =>
     transitionTo({ rotationOrbit: (destination.rotationOrbit ?? 0) + degrees }, 350);
 
+  /**
+   * Turns the map at once so what's on screen turns `degrees` clockwise, as dragging the compass
+   * does. From above, a turn of the orbit turns the picture the other way; from below the street
+   * the view is mirrored, so it turns the same way.
+   */
+  const turnOnScreen = (degrees: number) => {
+    const sign = (destination.rotationX ?? 90) < 0 ? 1 : -1;
+    transitionTo({ rotationOrbit: (destination.rotationOrbit ?? 0) + sign * degrees }, 0);
+  };
+
   /** Moves the orbit center to a point at street level. */
   const focusOn = (point: Vec2, duration = 800) =>
     transitionTo({ target: [point[0], point[1], 0] }, duration);
@@ -2498,6 +2508,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     poise,
     descend,
     rotate,
+    turnOnScreen,
     northUp,
     focusOn,
     lookAtDig,

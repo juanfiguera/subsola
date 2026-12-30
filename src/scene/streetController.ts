@@ -15,8 +15,8 @@ export type ArrowMove =
   { kind: 'turn'; orbit: number; tilt: number } | { kind: 'slide'; x: number; y: number };
 
 /**
- * What an arrow key does. Plain arrows turn and tilt, the way a plain drag does; Shift+arrows
- * slide the map, the way a Shift-drag does. Up tilts toward the horizon, as deck.gl's does.
+ * What an arrow key does. Plain arrows turn and tilt, the way a right-drag does; Shift+arrows
+ * slide the map, the way a plain drag does. Up tilts toward the horizon, as deck.gl's does.
  */
 export const arrowMove = (code: string, shifted: boolean): ArrowMove | null => {
   const step = (
@@ -51,20 +51,96 @@ export const userMoving = (flags: InteractionFlags, flying: boolean) =>
   !flags.inTransition ||
   (!flying && Boolean(flags.isPanning || flags.isRotating || flags.isZooming));
 
+type PinchEvent = Extract<ControllerEvent, { scale: number }>;
+
+/** Pixels two fingers travel, or how far they pinch or twist, before a gesture is told apart. */
+const TELL_APART_PX = 12;
+const TELL_APART_SCALE = 0.06;
+const TELL_APART_TWIST = 8;
+
 /**
- * deck.gl's orbit controller with Street View's mapping: with `dragMode: 'rotate'` a plain drag
- * turns and tilts about the target and right- or Shift-drag pans, which deck.gl does itself.
- * Two things it can't be configured into:
- * - Two fingers pan, pinch and twist at once. deck.gl ties twist to `multiTouchDrag: 'rotate'`,
- *   which also makes a two-finger slide tilt and keeps the pinch from starting. Left off, the
- *   pinch carries the gesture alone, and its zoom already keeps the point between the fingers
- *   under them, which is the pan. So twist is turned back on by hand.
- * - Plain arrows turn instead of slide, to match the drag.
+ * What two fingers are doing, the way phone maps read it: sliding up or down together tilts,
+ * anything else pinches (zoom, and twist to turn). Null until they've moved far enough to tell.
+ * `dx` and `dy` are how far the point between them moved, `scale` how far they spread (1 is
+ * none) and `twist` how far they turned, in degrees.
+ */
+export const twoFingerGesture = ({
+  dx,
+  dy,
+  scale,
+  twist,
+}: {
+  dx: number;
+  dy: number;
+  scale: number;
+  twist: number;
+}): 'tilt' | 'pinch' | null => {
+  if (Math.abs(Math.log(scale)) > TELL_APART_SCALE || Math.abs(twist) > TELL_APART_TWIST)
+    return 'pinch';
+  if (Math.abs(dy) > TELL_APART_PX && Math.abs(dy) > 2 * Math.abs(dx)) return 'tilt';
+  if (Math.hypot(dx, dy) > TELL_APART_PX) return 'pinch';
+  return null;
+};
+
+/**
+ * deck.gl's orbit controller with the mapping maps use: a plain drag slides the map, and
+ * right-drag or a held modifier key (Shift, Ctrl, Alt, Cmd) turns and tilts, which deck.gl does
+ * itself with `dragMode: 'pan'`. One finger slides, as on a phone map. What it can't be
+ * configured into:
+ * - Two fingers pinch to zoom and twist to turn at once. deck.gl ties twist to
+ *   `multiTouchDrag: 'rotate'`, which also keeps the pinch from starting, so twist is turned back
+ *   on by hand.
+ * - Two fingers sliding up or down together tilt, as on phone maps (`twoFingerGesture`).
+ * - Plain arrows turn and tilt, and Shift+arrows slide: on a map that pans with the mouse, the
+ *   keys are the one way to turn without a second button.
  */
 export class StreetController extends OrbitController {
+  /** What the two fingers down now are doing, once told apart. */
+  private twoFingers: 'tilt' | 'pinch' | null = null;
+  private twoFingersStart: { center: [number, number]; rotation: number } | null = null;
+
   override setProps(props: ControllerSetProps) {
     super.setProps({ ...props, multiTouchDrag: null });
     this.touchRotate = props.touchRotate ?? false;
+  }
+
+  protected override _onPinchStart(event: PinchEvent): boolean {
+    const started = super._onPinchStart(event);
+    this.twoFingers = null;
+    this.twoFingersStart = started
+      ? { center: [event.offsetCenter.x, event.offsetCenter.y], rotation: event.rotation }
+      : null;
+    return started;
+  }
+
+  protected override _onPinch(event: PinchEvent): boolean {
+    const start = this.twoFingersStart;
+    if (!start || !this.isDragging()) return super._onPinch(event);
+    const dy = event.offsetCenter.y - start.center[1];
+    this.twoFingers ??= twoFingerGesture({
+      dx: event.offsetCenter.x - start.center[0],
+      dy,
+      scale: event.scale,
+      twist: event.rotation - start.rotation,
+    });
+    // Held still until it's clear which: a tilt that zoomed first would jump.
+    if (!this.twoFingers) return true;
+    if (this.twoFingers === 'pinch') return super._onPinch(event);
+    // The same rate as a turning drag: the screen's height is half a turn.
+    const { height } = this.controllerState.getViewportProps();
+    const next = this.controllerState.rotate({ deltaAngleY: (dy / height) * 180 });
+    this.updateViewport(next, null, { isDragging: true, isRotating: true });
+    return true;
+  }
+
+  protected override _onPinchEnd(event: PinchEvent): boolean {
+    const tilting = this.twoFingers === 'tilt' && this.isDragging();
+    this.twoFingers = null;
+    this.twoFingersStart = null;
+    if (!tilting) return super._onPinchEnd(event);
+    const next = this.controllerState.zoomEnd().rotateEnd();
+    this.updateViewport(next, null, { isDragging: false, isRotating: false });
+    return true;
   }
 
   protected override _onKeyDown(event: KeyEvent): boolean {
