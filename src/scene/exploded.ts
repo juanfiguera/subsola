@@ -155,26 +155,28 @@ export const layerOrder = (runs: Pick<PipeRun, 'utility' | 'depthFt'>[]): Utilit
   );
 };
 
-/** What a layer's tag says: the utility and the published depths of its lines in the block. */
+/**
+ * What a layer's tag says: the utility and the published depths of its lines in the block. Every
+ * depth here says "est.", recorded ones too: the layers are spaced evenly, not by depth, so a bare
+ * "9 ft" beside one would read as a measurement of what's drawn.
+ */
 export const layerText = (utility: UtilityKind, runs: PipeRun[]) => {
   const standard = depthStandards()[utility];
-  const depths = runs
+  const feet = runs
     .filter((run) => run.utility === utility)
     .map((run) => {
-      const measured = run.surveyed?.depthFt;
-      if (measured != null) return { feet: Math.round(measured * 2) / 2, estimated: false };
+      const recorded = run.surveyed?.depthFt;
+      if (recorded != null) return Math.round(recorded * 2) / 2;
       if (!standard || standard.basis === 'unknown') return null;
-      return { feet: drawnDepthFt(standard), estimated: true };
+      return drawnDepthFt(standard);
     })
     .filter((depth) => depth !== null);
   const name = UTILITY_STYLES[utility].label;
-  if (!depths.length) return `${name}, depth unknown`;
-  const est = depths.some((depth) => depth.estimated) ? 'est. ' : '';
-  const feet = depths.map((depth) => depth.feet);
+  if (!feet.length) return `${name}, depth unknown`;
   const [low, high] = [Math.min(...feet), Math.max(...feet)];
   return low === high
-    ? `${name}, ${est}${formatFeet(low)}`
-    : `${name}, ${est}${formatFeet(low)} to ${formatFeet(high)}`;
+    ? `${name}, est. ${formatFeet(low)}`
+    : `${name}, est. ${formatFeet(low)} to ${formatFeet(high)}`;
 };
 
 /** The block's square as two slices across each other, for `clipToSection`. */

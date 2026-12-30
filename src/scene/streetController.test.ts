@@ -1,6 +1,13 @@
 import { OrbitView, type OrbitViewState } from '@deck.gl/core';
 import { describe, expect, it } from 'vitest';
-import { arrowMove, StreetController, TILT_STEP, TURN_STEP } from './streetController';
+import {
+  arrowMove,
+  type InteractionFlags,
+  StreetController,
+  TILT_STEP,
+  TURN_STEP,
+  userMoving,
+} from './streetController';
 
 type ControllerOptions = ConstructorParameters<typeof StreetController>[0];
 type ControllerEvent = Parameters<StreetController['handleEvent']>[0];
@@ -149,5 +156,66 @@ describe('StreetController', () => {
   it('still zooms on the plus and minus keys', () => {
     const { key } = setup();
     expect(key('Equal').zoom).toBeGreaterThan(START.zoom);
+  });
+});
+
+describe('userMoving', () => {
+  it('counts a drag, and the glide after a flick, as the user moving', () => {
+    expect(userMoving({ isPanning: true }, false)).toBe(true);
+    expect(userMoving({ inTransition: true, isPanning: true }, false)).toBe(true);
+    expect(userMoving({ inTransition: true, isRotating: true }, false)).toBe(true);
+  });
+
+  it("doesn't count the scene's own flights", () => {
+    expect(userMoving({ inTransition: true }, true)).toBe(false);
+    expect(userMoving({ inTransition: true }, false)).toBe(false);
+    expect(userMoving({ inTransition: true, isPanning: true }, true)).toBe(false);
+  });
+
+  it('agrees with what the deck.gl controller reports for a flicked pan', () => {
+    const view = new OrbitView({ orbitAxis: 'Z', orthographic: true, fovy: 5 });
+    const flags: InteractionFlags[] = [];
+    const controller = new StreetController({
+      timeline: {} as ControllerOptions['timeline'],
+      eventManager: { on: () => {}, off: () => {} } as unknown as ControllerOptions['eventManager'],
+      makeViewport: (viewState: Record<string, unknown>) =>
+        view.makeViewport({
+          width: WIDTH,
+          height: HEIGHT,
+          viewState: viewState as OrbitViewState,
+        })!,
+      onViewStateChange: ({ interactionState }) => flags.push({ ...interactionState }),
+      onStateChange: () => {},
+    });
+    const props = {
+      id: 'street',
+      x: 0,
+      y: 0,
+      width: WIDTH,
+      height: HEIGHT,
+      ...START,
+      target: [...START.target] as [number, number, number],
+    };
+    controller.setProps({ ...props, inertia: 300, dragMode: 'rotate', touchRotate: true });
+    const send = (event: Record<string, unknown>) =>
+      controller.handleEvent({
+        stopPropagation: () => {},
+        srcEvent: { shiftKey: true },
+        ...event,
+      } as unknown as ControllerEvent);
+    send({ type: 'panstart', offsetCenter: { x: 400, y: 300 } });
+    send({ type: 'panmove', offsetCenter: { x: 460, y: 300 } });
+    send({
+      type: 'panend',
+      offsetCenter: { x: 460, y: 300 },
+      velocity: 1,
+      velocityX: 1,
+      velocityY: 0,
+    });
+    // The glide's frames carry these flags until it ends; deck.gl adds inTransition once Deck
+    // hands the glide back to it.
+    const glide = flags.at(-1)!;
+    expect(glide.isPanning).toBe(true);
+    expect(userMoving({ ...glide, inTransition: true }, false)).toBe(true);
   });
 });

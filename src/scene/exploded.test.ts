@@ -65,9 +65,9 @@ describe('layerOrder', () => {
 });
 
 describe('layerText', () => {
-  it('gives the published depths of the layer, marked as estimates unless measured', () => {
+  it('gives the published depths of the layer, all marked as estimates, recorded ones too', () => {
     expect(layerText('sewer', [run('sewer', 9, 9), run('sewer', 16.4, 16.4)])).toBe(
-      'Sewer, 9 ft to 16 ft 6 in',
+      'Sewer, est. 9 ft to 16 ft 6 in',
     );
     expect(layerText('sewer', [run('sewer', 9, 9), run('sewer', 5)])).toMatch(/^Sewer, est\. /);
     expect(layerText('electric', [run('electric', 3)])).toBe('Electric, depth unknown');
