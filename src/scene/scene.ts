@@ -34,7 +34,7 @@ import type {
 import { piecesOf } from './build';
 import { gridBearing } from './orientation';
 import { streetTagsNear } from './streetTags';
-import { StreetController } from './streetController';
+import { StreetController, userMoving } from './streetController';
 import { byNearestRun } from './labelOrder';
 import { summarizeFrames, type FrameSummary } from './frameSample';
 import {
@@ -622,6 +622,8 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   let stackZ = 0;
   // A camera move held back until the closing stack has shut (goTo).
   let cameraWait = 0;
+  /** A flight of ours (transitionTo) is under way, as opposed to the glide after a drag. */
+  let flying = false;
   // The block's roads, curbs and buildings, cut to its square: the street the layers hang under.
   let blockStreets: {
     block: Block;
@@ -846,8 +848,10 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
     onViewStateChange: ({ viewState: next, interactionState }) => {
       const grounded = interactionState.isPanning ? { ...next, ...toStreetLevel(next) } : next;
       viewState = grounded;
-      // Once the user takes over, their view becomes the base for the next button press.
-      if (!interactionState.inTransition) {
+      if (!interactionState.inTransition) flying = false;
+      // Once the user takes over, their view becomes the base for the next button press. That
+      // includes the glide after a flick, or the link would keep where the finger let go.
+      if (userMoving(interactionState, flying)) {
         destination = viewState;
         window.clearTimeout(cameraWait);
       }
@@ -2064,6 +2068,7 @@ export const createScene = (container: HTMLDivElement, handlers: SceneHandlers) 
   ) => {
     window.clearTimeout(cameraWait);
     destination = { ...destination, ...partial };
+    if (duration > 0) flying = true;
     deck.setProps({
       initialViewState: {
         ...viewState,

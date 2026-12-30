@@ -34,6 +34,23 @@ export const arrowMove = (code: string, shifted: boolean): ArrowMove | null => {
     : { kind: 'turn', orbit: dx * TURN_STEP, tilt: dy * TILT_STEP };
 };
 
+/** The interaction flags deck.gl reports with each camera change. */
+export type InteractionFlags = {
+  inTransition?: boolean;
+  isPanning?: boolean;
+  isRotating?: boolean;
+  isZooming?: boolean;
+};
+
+/**
+ * Whether a camera change is the user's own move. deck.gl reports the glide after a flicked drag
+ * as a transition, like the scene's own flights, but flags it as a pan, turn or zoom. `flying`
+ * (a flight of ours under way) keeps a flag deck.gl left set from claiming one of ours.
+ */
+export const userMoving = (flags: InteractionFlags, flying: boolean) =>
+  !flags.inTransition ||
+  (!flying && Boolean(flags.isPanning || flags.isRotating || flags.isZooming));
+
 /**
  * deck.gl's orbit controller with Street View's mapping: with `dragMode: 'rotate'` a plain drag
  * turns and tilts about the target and right- or Shift-drag pans, which deck.gl does itself.
