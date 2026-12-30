@@ -1375,6 +1375,31 @@ svg {
   fill: var(--ink-3);
 }
 
+/* Turn, lit while a drag turns the map instead of moving it. */
+.toolbar > .drag-turn[aria-checked='true'] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+/* The one-time note above the toolbar, the first time a drag moves the map. */
+.drag-hint {
+  position: fixed;
+  left: calc(16px + var(--layers-w) + 12px);
+  right: calc(16px + var(--card-w) + 12px);
+  bottom: 68px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.drag-hint[hidden],
+[data-mode='city'] .drag-hint {
+  display: none;
+}
+
 .toolbar-rule {
   width: 1px;
   height: 20px;
@@ -2660,16 +2685,48 @@ svg {
 
 /* The toolbar between the side panels runs out of room: the camera tabs drop their icons first.
    Phones float the tabs on their own, where the icons fit. */
-@media (min-width: 901px) and (max-width: 1240px) and (min-height: 521px) {
+@media (min-width: 901px) and (max-width: 1360px) and (min-height: 521px) {
   .views svg {
     display: none;
   }
 }
 
-/* Then the rotate arrows: a drag or Q and E still turn the street, and the compass stays. */
-@media (min-width: 901px) and (max-width: 1000px) and (min-height: 521px) {
+/* Then the rotate arrows: Turn, Q and E still turn the street, and the compass stays. */
+@media (min-width: 901px) and (max-width: 1360px) and (min-height: 521px) {
   .toolbar > [data-rotate] {
     display: none;
+  }
+}
+
+/* Then the dividers, which only group what's left. */
+@media (min-width: 901px) and (max-width: 1100px) and (min-height: 521px) {
+  .toolbar > .toolbar-rule {
+    display: none;
+  }
+
+  .toolbar .views button {
+    padding: 5px 7px;
+  }
+
+  /* The aerial photo shows its picture alone, lit when on, as on a phone. */
+  .toolbar > .photo-toggle .switch {
+    display: none;
+  }
+
+  .toolbar > .photo-toggle[aria-checked='true'] {
+    background: var(--ink);
+    color: var(--on-ink);
+  }
+}
+
+/* The narrowest desktop toolbar: every button gives up a little padding. */
+@media (min-width: 901px) and (max-width: 960px) and (min-height: 521px) {
+  .toolbar .views button {
+    padding: 5px 5px;
+  }
+
+  .toolbar > button {
+    padding: 7px 6px;
   }
 }
 
@@ -2970,7 +3027,9 @@ svg {
 
   /* A thumb turns the map with two fingers. */
   .toolbar > .toolbar-rule,
-  .toolbar > [data-rotate] {
+  .toolbar > [data-rotate],
+  .toolbar > .drag-turn,
+  .drag-hint {
     display: none;
   }
 
@@ -4041,4 +4100,12 @@ svg {
 
 .lead-waitlist .hero-line {
   margin-bottom: 0;
+}
+
+/* A touch screen with no mouse turns with two fingers; the switch is for a mouse or trackpad. */
+@media (hover: none) and (pointer: coarse) {
+  .toolbar > .drag-turn,
+  .drag-hint {
+    display: none;
+  }
 }

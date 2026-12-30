@@ -78,10 +78,12 @@ turn north up and switch the aerial photo; the camera tabs float above the sheet
 
 Drag to move the map, as on any map. Right-drag, or drag while holding Shift, Ctrl, Alt or ⌘,
 turns and tilts around the point in the middle of the screen; dragging the compass turns too, and
-scroll zooms. With the map focused (click it or tab to
+scroll zooms. Switch on **Turn** in the toolbar (`T`) and a plain drag turns and tilts instead;
+a right-drag always does the other. The first time a drag moves the map, a note says where turning
+is, once. With the map focused (click it or tab to
 it), the arrow keys turn and tilt and Shift+arrows move. `D` checks a spot before digging.
 `1` `2` `6` switch the camera between Top down, 3D and Exploded, `4` turns the aerial photo on
-and off, `5` opens the city map, `Q` / `E` rotate, `N` turns north up, `⌘K` searches, `Esc` goes
+and off, `5` opens the city map, `Q` / `E` rotate, `N` turns north up, `T` switches Turn on and off, `⌘K` searches, `Esc` goes
 back.
 
 The Aerial photo switch lays the state's aerial photo under the pipes from any camera angle.

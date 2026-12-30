@@ -18,6 +18,14 @@ import {
 } from './analytics';
 import { recordsFreshness } from './ui/freshness';
 import { DIAL_DRAG_PX, dialAngle, dialTurn, showCompass } from './ui/compass';
+import {
+  type DragMode,
+  HINT_MS,
+  hintDue,
+  markHintSeen,
+  readDragMode,
+  saveDragMode,
+} from './ui/dragMode';
 import type { Feature, Geometry } from 'geojson';
 import type { GeocodedAddress } from './sources/geocode';
 import { blockLocator, fetchStreets, type StreetSegment } from './sources/streets';
@@ -592,6 +600,7 @@ let sceneLoaded = false;
 const sceneReady: Promise<Scene> = import('./scene/scene').then(({ createScene }) => {
   scene = createScene(byId<HTMLDivElement>('scene'), sceneHandlers);
   sceneLoaded = true;
+  if (dragMode !== 'pan') scene.setDragMode(dragMode);
   return scene;
 });
 
@@ -3495,6 +3504,49 @@ const backToStreet = (preset: Preset | null = null) => {
   if (state.address) cityMap.flyTo(state.address.lngLat);
 };
 
+// Turn: whether a plain drag turns the street instead of moving it, a switch so turning is found.
+let dragMode: DragMode = readDragMode(localStorage);
+const dragTurn = byId<HTMLButtonElement>('drag-turn');
+const dragHint = byId('drag-hint');
+let dragHintTimer = 0;
+const hideDragHint = () => {
+  window.clearTimeout(dragHintTimer);
+  dragHint.hidden = true;
+};
+const setDragMode = (mode: DragMode) => {
+  dragMode = mode;
+  saveDragMode(localStorage, mode);
+  dragTurn.setAttribute('aria-checked', String(mode === 'rotate'));
+  hideDragHint();
+  if (sceneLoaded) scene.setDragMode(mode);
+};
+setDragMode(dragMode);
+dragTurn.addEventListener('click', () => setDragMode(dragMode === 'pan' ? 'rotate' : 'pan'));
+
+// The first plain drag that moves the street says, once, where turning is.
+const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+let pressed: { x: number; y: number; button: number; modified: boolean } | null = null;
+const sceneElement = byId('scene');
+sceneElement.addEventListener('pointerdown', (event) => {
+  pressed = {
+    x: event.clientX,
+    y: event.clientY,
+    button: event.button,
+    modified: event.shiftKey || event.ctrlKey || event.altKey || event.metaKey,
+  };
+});
+sceneElement.addEventListener('pointerup', (event) => {
+  const press = pressed;
+  pressed = null;
+  if (!press || inCity()) return;
+  const travel = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+  const drag = { ...press, mode: dragMode, travel, finePointer: finePointer.matches };
+  if (!hintDue(localStorage, drag)) return;
+  markHintSeen(localStorage);
+  dragHint.hidden = false;
+  dragHintTimer = window.setTimeout(hideDragHint, HINT_MS);
+});
+
 // Dragging the compass turns the map with it; a press that doesn't move resets to north.
 let dialDrag: {
   center: [number, number];
@@ -3651,6 +3703,7 @@ document.addEventListener('keydown', (event) => {
   if (key === 'q') scene.rotate(-45);
   if (key === 'e') scene.rotate(45);
   if (key === 'n') scene.northUp();
+  if (key === 't') setDragMode(dragMode === 'pan' ? 'rotate' : 'pan');
   if (key === '1') goTo('above');
   if (key === '2') goTo('angled');
   if (key === '4') toggleAerialPhoto();
