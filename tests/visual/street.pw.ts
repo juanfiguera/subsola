@@ -108,6 +108,11 @@ interface Options {
    * True switches them all on, the way a browser that turned them on remembers it.
    */
   features?: boolean;
+  /**
+   * Light pins the light model, which most baselines show. Default stores no choice, so the
+   * page opens on what a first visit sees: dark.
+   */
+  theme?: 'light' | 'default';
 }
 
 const ALL_FEATURES_ON = JSON.stringify(
@@ -128,7 +133,7 @@ const ALL_FEATURES_ON = JSON.stringify(
 const openStreet = async (
   page: Page,
   { address, har }: Street = NYC_STREET,
-  { features = false }: Options = {},
+  { features = false, theme = 'light' }: Options = {},
 ) => {
   // "Today" decides which permits count as active work, so it's pinned. Only Date moves: the
   // camera's transitions run on performance.now, and a stopped clock would stop them too.
@@ -164,8 +169,9 @@ const openStreet = async (
   });
   // Seen the guide already, so the card shows what it shows everyone after the first visit.
   await page.addInitScript(() => localStorage.setItem('subsola:guide-seen', '1'));
-  // The baselines are the light model; dark became the default later and has none yet.
-  await page.addInitScript(() => localStorage.setItem('subsola:theme', 'light'));
+  // Most baselines are the light model, made before dark became the default.
+  if (theme === 'light')
+    await page.addInitScript(() => localStorage.setItem('subsola:theme', 'light'));
   if (features)
     await page.addInitScript(
       (layers) => localStorage.setItem('subsola:layers', layers),
@@ -213,6 +219,28 @@ test('lot report', async ({ page }) => {
     // The printed link carries the camera, which moves a hair between renders.
     mask: [page.locator('.report-print-only')],
   });
+});
+
+// Dark is what a first visit sees, so the main views have a dark picture too.
+test('dark street view with the home card', async ({ page }) => {
+  await openStreet(page, NYC_STREET, { theme: 'default' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await to3d(page);
+  await expect(page).toHaveScreenshot('dark-street.png', SLOW_SCENE);
+});
+
+test('dark lot report', async ({ page }) => {
+  await openStreet(page, NYC_STREET, { theme: 'default' });
+  await page.getByRole('button', { name: 'View lot report' }).click();
+  await expect(page.locator('#report')).toHaveScreenshot('dark-report.png', {
+    mask: [page.locator('.report-print-only')],
+  });
+});
+
+test('dark phone layout with the sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openStreet(page, NYC_STREET, { theme: 'default' });
+  await expect(page).toHaveScreenshot('dark-phone.png');
 });
 
 test('phone layout with the sheet', async ({ page }) => {
