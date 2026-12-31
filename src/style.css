@@ -2839,6 +2839,11 @@ svg {
     padding: env(safe-area-inset-top) var(--edge-right) 0 var(--edge-left);
   }
 
+  /* The box is narrow here, so the location button takes the magnifier's room. */
+  .search:has(.locate-button:not([hidden])) > svg {
+    display: none;
+  }
+
   .control-label {
     display: none;
   }
