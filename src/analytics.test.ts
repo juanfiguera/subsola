@@ -7,6 +7,8 @@ describe('searchSource', () => {
     expect(searchSource(true, undefined)).toBe('city map');
     expect(searchSource(false, { address: '117 West St, New York, NY' })).toBe('share link');
     expect(searchSource(false, { address: null })).toBe('default');
+    expect(searchSource(false, undefined, true)).toBe('my location');
+    expect(searchSource(true, undefined, true)).toBe('my location');
   });
 });
 

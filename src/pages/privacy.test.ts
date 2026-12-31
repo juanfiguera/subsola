@@ -18,6 +18,7 @@ describe('privacy page', () => {
     expect(html).toContain('kept for 2 days, then deleted');
     expect(html).toContain('Rows are deleted after 90 days');
     expect(html).toContain('never the address');
+    expect(html).toContain('Use my location asks your browser for your position once');
     expect(html).toContain('anonymous requester ID');
     expect(html).toContain('the IP itself is never stored');
     expect(html).toContain('handled by Subsola’s hosted service');

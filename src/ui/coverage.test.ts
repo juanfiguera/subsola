@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverageCard, coverageMessage, waitlistPlace } from './coverage';
+import { coverageCard, coverageMessage, offersWaitlist, waitlistPlace } from './coverage';
 import { outsideCoverage } from './outsideCoverage';
 import { DEN, NYC } from '../regions';
 import type { GeocodedAddress } from '../sources/geocode';
@@ -126,5 +126,42 @@ describe('coverageCard', () => {
     expect(
       coverageCard({ kind: 'other-state', typed: '"><b>' }, null, { waitlist: true }),
     ).not.toContain('"><b>');
+  });
+});
+
+describe('location misses', () => {
+  it('says the person is outside the covered cities and offers the waitlist with no place filled', () => {
+    const card = coverageCard({ kind: 'here-outside' }, null, { waitlist: true });
+    expect(card).toContain('Outside the cities Subsola maps');
+    expect(coverageMessage({ kind: 'here-outside' }).text).toMatch(/^You're not in /);
+    expect(card).toContain('id="waitlist-place" name="place" maxlength');
+    expect(waitlistPlace({ kind: 'here-outside' })).toBe('');
+  });
+
+  it('says how rough a fix was, in plain distances', () => {
+    expect(coverageMessage({ kind: 'location-rough', accuracyM: 2400 }).text).toContain(
+      'within about 2 km',
+    );
+    expect(coverageMessage({ kind: 'location-rough', accuracyM: 640 }).text).toContain(
+      'within about 600 m',
+    );
+  });
+
+  it('tells a refused permission from a missing fix', () => {
+    expect(coverageMessage({ kind: 'location-off', denied: true }).title).toBe(
+      'Location is off for Subsola',
+    );
+    expect(coverageMessage({ kind: 'location-off', denied: false }).title).toBe(
+      "Couldn't find your location",
+    );
+  });
+
+  it('offers no waitlist when the fix failed, only when the person is outside', () => {
+    expect(offersWaitlist({ kind: 'location-rough', accuracyM: 900 })).toBe(false);
+    expect(offersWaitlist({ kind: 'location-off', denied: true })).toBe(false);
+    expect(offersWaitlist({ kind: 'here-no-address' })).toBe(true);
+    expect(
+      coverageCard({ kind: 'location-off', denied: false }, null, { waitlist: true }),
+    ).not.toContain('waitlist-form');
   });
 });

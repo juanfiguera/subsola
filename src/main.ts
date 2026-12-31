@@ -189,6 +189,7 @@ import { browserStorage, createRecentSearches } from './ui/recentSearches';
 import { latencyBucket, missShape, sampledSession } from './ui/searchStats';
 import { framePicture, pictureBlob } from './ui/snapshot';
 import { FOLLOW_STEP_M, pictureTitle } from './ui/inView';
+import { addressTooFar, locate } from './ui/myLocation';
 import { explodedNoticeHtml, explodedNoticeShown } from './ui/explodedNotice';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
@@ -278,6 +279,7 @@ const ui = {
   city: byId('city'),
   streetLoading: byId('street-loading'),
   call811: byId<HTMLAnchorElement>('call-811'),
+  locate: byId<HTMLButtonElement>('locate'),
   explodedNotice: byId<HTMLParagraphElement>('exploded-notice'),
   sheet: byId('sheet'),
   sheetHandle: byId<HTMLButtonElement>('sheet-handle'),
@@ -2126,6 +2128,8 @@ const loadStreet = async (
   // From a shared link: where to put the camera and which card to open. Also passed, without an
   // address, for the street the map opens on.
   shared?: { address?: string | null; camera: SharedCamera | null; pick: SharedPick | null },
+  // From "Use my location": a point the phone gave, counted apart from the city map's.
+  located = false,
 ) => {
   controller?.abort();
   controller = new AbortController();
@@ -2175,7 +2179,7 @@ const loadStreet = async (
     if (signal.aborted) return;
     // Usually a typo or a place outside the cities; address_not_found counts these.
     console.warn('[subsola] geocode failed', error);
-    const from = searchSource(Boolean(arrival), shared);
+    const from = searchSource(Boolean(arrival), shared, located);
     // A city-map miss names the city it happened in (never the spot), so a run of them can be
     // traced to one city's holes, like Santa Monica inside Los Angeles's frame.
     const city = arrival ? regionAt(arrival.lngLat)?.id : undefined;
@@ -2199,6 +2203,7 @@ const loadStreet = async (
       cityMap.resume();
       return;
     }
+    if (located) return showCoverageMiss({ kind: 'here-no-address' }, backTo, from);
     const text = typeof query === 'string' ? query : Array.isArray(query) ? '' : query.query;
     const outside = coverageCheck && (await coverageCheck).outsideCoverage(text, null);
     if (signal.aborted) return;
@@ -2207,11 +2212,18 @@ const loadStreet = async (
     return;
   }
 
+  if (located && Array.isArray(query) && addressTooFar(query, address.lngLat)) {
+    const from = searchSource(false, shared, located);
+    trackEvent('address_searched', { from, found: false });
+    trackEvent('address_not_found', { from });
+    return showCoverageMiss({ kind: 'here-no-address' }, backTo, from);
+  }
+
   if (typed && coverageCheck) {
     const outside = (await coverageCheck).outsideCoverage(typed, { address, region });
     if (signal.aborted) return;
     if (outside) {
-      const from = searchSource(false, shared);
+      const from = searchSource(false, shared, located);
       trackEvent('address_searched', { from, found: false });
       trackEvent('address_not_found', { from });
       trackMissShape(typed);
@@ -2219,9 +2231,9 @@ const loadStreet = async (
     }
   }
 
-  onStart = searchSource(Boolean(arrival), shared) === 'default';
+  onStart = searchSource(Boolean(arrival), shared, located) === 'default';
   trackEvent('address_searched', {
-    from: searchSource(Boolean(arrival), shared),
+    from: searchSource(Boolean(arrival), shared, located),
     found: true,
     city: region.id,
     ...(isCorner && { corner: true }),
@@ -2341,7 +2353,7 @@ const loadStreet = async (
       signal,
       arrival,
       Boolean(shared?.camera),
-      searchSource(Boolean(arrival), shared),
+      searchSource(Boolean(arrival), shared, located),
     );
   }
   // The live sources are NYC's; anywhere else the street comes from the build or not at all.
@@ -2349,7 +2361,7 @@ const loadStreet = async (
     showCoverageMiss(
       { kind: 'no-records', address: firstLine(address.label), region },
       null,
-      searchSource(Boolean(arrival), shared),
+      searchSource(Boolean(arrival), shared, located),
     );
     void landDive(null);
     return;
@@ -3673,6 +3685,48 @@ ui.form.addEventListener('submit', (event) => {
   typedFound = searchBox.found();
   if (text) void loadAddress(text);
   ui.input.blur();
+});
+
+// Only where the browser can ask: geolocation needs a secure page, which subsola.com always is.
+// A page whose Permissions-Policy withholds it (public/_headers) would refuse every tap, so the
+// button stays hidden there; browsers without the check go by the header being right.
+const policy = (document as { featurePolicy?: { allowsFeature: (feature: string) => boolean } })
+  .featurePolicy;
+if (
+  'geolocation' in navigator &&
+  window.isSecureContext &&
+  policy?.allowsFeature('geolocation') !== false
+)
+  ui.locate.hidden = false;
+ui.locate.addEventListener('click', async () => {
+  if (ui.locate.getAttribute('aria-busy') === 'true') return;
+  ui.locate.setAttribute('aria-busy', 'true');
+  const outcome = await locate(navigator.geolocation, regionAt);
+  ui.locate.removeAttribute('aria-busy');
+  // A miss card replaces whatever street was still loading, as a typed search's miss does, so
+  // the opening street can't land over it.
+  if (outcome.kind !== 'found') controller?.abort();
+  const backTo = state.address ? firstLine(state.address.label) : null;
+  const from = searchSource(false, undefined, true);
+  switch (outcome.kind) {
+    case 'found':
+      return void loadAddress(outcome.lngLat, undefined, undefined, true);
+    case 'outside':
+      return showCoverageMiss({ kind: 'here-outside' }, backTo, from);
+    case 'rough':
+      return showCoverageMiss(
+        { kind: 'location-rough', accuracyM: outcome.accuracyM },
+        backTo,
+        from,
+      );
+    case 'denied':
+    case 'unavailable':
+      return showCoverageMiss(
+        { kind: 'location-off', denied: outcome.kind === 'denied' },
+        backTo,
+        from,
+      );
+  }
 });
 
 const isTyping = (target: EventTarget | null) =>

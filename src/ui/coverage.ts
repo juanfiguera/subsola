@@ -18,7 +18,19 @@ export type CoverageMiss =
   /** The address names a place that isn't one of the covered cities or their neighborhoods. */
   | { kind: 'unknown-place'; typed: string; place: string }
   /** Found inside a city, but the nightly build has no records for that street. */
-  | { kind: 'no-records'; address: string; region: Region };
+  | { kind: 'no-records'; address: string; region: Region }
+  /** "Use my location" found the phone outside every covered city. */
+  | { kind: 'here-outside' }
+  /** "Use my location" landed inside a city's box with no address near: a park, the water, or
+   * just over the city line, such as Jersey City inside New York's box. */
+  | { kind: 'here-no-address' }
+  /** "Use my location" got a fix too rough to pick a street from. */
+  | { kind: 'location-rough'; accuracyM: number }
+  /** "Use my location" got no fix: permission refused, or none in time. */
+  | { kind: 'location-off'; denied: boolean };
+
+/** Misses about the phone's location rather than a search, which never offer the waitlist's place. */
+type LocationMiss = Extract<CoverageMiss, { kind: 'location-rough' | 'location-off' }>;
 
 const HOW_TO_FIX =
   "If it's in one of them, search a house number, street and city, like 25-87 37th St, Queens, or 800 F St NW, Washington, DC, or open the city map and zoom in on a street. If it's somewhere else, Subsola doesn't map it yet.";
@@ -50,12 +62,56 @@ export const coverageMessage = (miss: CoverageMiss): { title: string; text: stri
         title: 'No records for this street yet',
         text: `Found ${miss.address} in ${miss.region.name}, but Subsola's records don't reach that street yet, so nothing is drawn. That doesn't mean the street is clear. Try a nearby street, or open the city map to see where lines are mapped.`,
       };
+    case 'here-outside':
+      return {
+        title: 'Outside the cities Subsola maps',
+        text: `You're not in ${cityNames('or')}, which are the only places Subsola covers. Search an address in one of them, or open the city map.`,
+      };
+    case 'here-no-address':
+      return {
+        title: 'No address where you are',
+        text: `Couldn't find a street address near your location. You may be in a park or just outside ${cityNames('or')}. Search the address, or open the city map.`,
+      };
+    case 'location-rough':
+      return {
+        title: 'Your location is too rough',
+        text: `Your device only knows where you are to within about ${roughDistance(miss.accuracyM)}, too far to pick the right street. Turn on precise location, try again outside, or search the address.`,
+      };
+    case 'location-off':
+      return miss.denied
+        ? {
+            title: 'Location is off for Subsola',
+            text: "Your browser didn't share your location. Allow it for subsola.com in the browser's settings and try again, or search the address.",
+          }
+        : {
+            title: "Couldn't find your location",
+            text: "Your device didn't return a location in time. Try again with location services on, or search the address.",
+          };
   }
 };
 
-/** The place a waitlist sign-up names at first: the place Subsola didn't know, else the search. */
-export const waitlistPlace = (miss: Exclude<CoverageMiss, { kind: 'no-records' }>) =>
-  miss.kind === 'unknown-place' ? miss.place : miss.typed;
+/** "About 2 km", "about 800 m": how far off a location fix may be, said plainly. */
+const roughDistance = (meters: number) =>
+  meters >= 1000 ? `${Math.round(meters / 1000)} km` : `${Math.round(meters / 100) * 100} m`;
+
+/** Whether the card offers a way to ask for a city: not for a street inside one, or a failed fix. */
+export const offersWaitlist = (
+  miss: CoverageMiss,
+): miss is Exclude<CoverageMiss, { kind: 'no-records' } | LocationMiss> =>
+  miss.kind !== 'no-records' && miss.kind !== 'location-rough' && miss.kind !== 'location-off';
+
+/**
+ * The place a waitlist sign-up names at first: the place Subsola didn't know, else the search.
+ * From the phone's location there is no name, so the person types one.
+ */
+export const waitlistPlace = (
+  miss: Exclude<CoverageMiss, { kind: 'no-records' } | LocationMiss>,
+) =>
+  miss.kind === 'unknown-place'
+    ? miss.place
+    : miss.kind === 'here-outside' || miss.kind === 'here-no-address'
+      ? ''
+      : miss.typed;
 
 /**
  * The card for a miss, with a way back to the street that was showing, if any. With `waitlist`
@@ -82,7 +138,7 @@ export const coverageCard = (
       <ul class="coverage-cities">${covered.map((name) => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
     </section>
     ${
-      miss.kind === 'no-records'
+      !offersWaitlist(miss)
         ? ''
         : waitlist
           ? waitlistSection(waitlistPlace(miss))
