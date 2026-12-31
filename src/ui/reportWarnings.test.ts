@@ -82,8 +82,10 @@ describe('the not-a-locate notice at the top of the report', () => {
 });
 
 describe('the section drawing', () => {
-  it('ends in a warning that positions and depths are estimates, with the 811 link', () => {
+  it('opens with a warning that positions and depths are estimates, with the 811 link', () => {
     const html = sectionDrawing(withCurb, SD);
+    expect(html.indexOf('report-warning-drawing')).toBeGreaterThan(-1);
+    expect(html.indexOf('report-warning-drawing')).toBeLessThan(html.indexOf('<figure'));
     const warning =
       /<div class="report-warning report-warning-drawing" role="note">([\s\S]*?)<\/div>/.exec(
         html,
