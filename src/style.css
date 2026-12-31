@@ -624,6 +624,65 @@ svg {
   background: var(--panel);
 }
 
+/* "Use my location" (src/ui/myLocation.ts): the last thing in the box, a tap target on phones. */
+.locate-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -9px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.locate-button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  color: inherit;
+}
+
+.locate-button:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.locate-button:focus-visible {
+  outline: 2px solid var(--ink-3);
+  outline-offset: 1px;
+}
+
+/* Waiting on the phone's fix, which can take seconds outdoors. */
+.locate-button[aria-busy='true'] {
+  color: var(--ink);
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .locate-button[aria-busy='true'] svg {
+    animation: locate-wait 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes locate-wait {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* The network-wait ring sits left of the button instead of on it. */
+.search:has(.locate-button:not([hidden])).searching::after {
+  right: 46px;
+}
+
 /* Type-ahead under the search box (src/ui/suggestions.ts): a panel hung from the box. */
 .search {
   position: relative;

@@ -4,13 +4,14 @@
 # load a script or send data anywhere else: city geocoders and open data, the cell bucket, map
 # tiles and aerial photos, Sentry, PostHog, Turnstile and Cloudflare Web Analytics. A new data source needs adding here.
 # 'unsafe-inline' styles are for the style="--accent:..." attributes the cards write.
+# Geolocation is the site's own only, for "Use my location"; no frame or other origin gets it.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://challenges.cloudflare.com https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.arcgis.com https://maps2.dcgis.dc.gov https://tile.sf.gov https://imagery.nationalmap.gov; connect-src 'self' data: blob: https://cloudflareinsights.com https://data.subsola.com https://tiles.openfreemap.org https://data.cityofnewyork.us https://geosearch.planninglabs.nyc https://maps2.dcgis.dc.gov https://gis.sf.gov https://geocode.gis.lacounty.gov https://webmaps.sandiego.gov https://gismaps.kingcounty.gov https://services.arcgis.com https://services1.arcgis.com https://services2.arcgis.com https://datacatalog.cookcountyil.gov https://geo.sanjoseca.gov https://*.ingest.us.sentry.io https://us.i.posthog.com https://us-assets.i.posthog.com https://challenges.cloudflare.com https://tile.sf.gov https://imagery.nationalmap.gov; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), clipboard-write=(self), fullscreen=(self)
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=(), serial=(), bluetooth=(), clipboard-write=(self), fullscreen=(self)
   Cross-Origin-Opener-Policy: same-origin
 
 # Vite names these by content, so a new build never reuses a name.
