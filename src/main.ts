@@ -805,6 +805,7 @@ const renderCard = ({ missed = false } = {}) => {
       // The tip says to tap a line, and none are drawn without the map.
       guide: !guideSeen && canDraw,
       start: onStart,
+      startCity: onStart && state.region.id !== 'nyc' ? state.region.name : undefined,
       cityCount: REGIONS.length,
       pdfOffer: bizOn && state.region.id === 'nyc' && Boolean(address) && !onStart,
       beta: state.region.beta,
@@ -3796,4 +3797,7 @@ const shared = readSharedView(location.search);
 state.since = shared.since;
 // "Finding the street" goes up at once, while the address is looked up.
 renderCard();
-void loadAddress(shared.address ?? DEFAULT_ADDRESS, undefined, shared);
+// The server fills this in for a visitor near another covered city (functions/index.ts).
+const startNearYou =
+  document.querySelector<HTMLMetaElement>('meta[name="subsola-start"]')?.content.trim() || null;
+void loadAddress(shared.address ?? startNearYou ?? DEFAULT_ADDRESS, undefined, shared);

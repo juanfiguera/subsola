@@ -31,6 +31,20 @@ describe('homeCard start prompt', () => {
     expect(html).not.toContain('data-action="share-street"');
   });
 
+  it('names the city it opened in when that city came from the connection', () => {
+    const html = homeCard(input({ start: true, cityCount: 11, startCity: 'Seattle' }));
+    expect(textOf(html)).toContain(
+      'The map opens in Seattle, the city Subsola covers nearest you.',
+    );
+    expect(textOf(html)).not.toContain('Times Square is where the map starts');
+  });
+
+  it('keeps Times Square as the start when no city was picked', () => {
+    expect(textOf(homeCard(input({ start: true, cityCount: 11 })))).toContain(
+      'Times Square is where the map starts.',
+    );
+  });
+
   it('folds the first-visit note in, rather than showing two boxes', () => {
     const html = homeCard(input({ start: true, cityCount: 10, guide: true }));
     expect(textOf(html)).toContain('tap a line to see where it came from');
