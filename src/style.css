@@ -3858,6 +3858,8 @@ svg {
   .report-warning-drawing {
     margin: 4px 0 8px;
     font-size: 8.5pt;
+    /* It speaks for the drawing below, so a page never splits the two. */
+    break-after: avoid;
   }
 
   .report-table {

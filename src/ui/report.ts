@@ -659,18 +659,19 @@ export const sectionDrawing = (report: LotReport, region: Region) => {
     })
     .join('');
 
+  // The warning comes first, so it's read before the drawing it qualifies.
   return `
+    ${warningCallout(
+      `Every position and depth in this drawing is an estimate from public records and installation standards, not a locate. A line can be shallower, deeper or off to one side of where it is drawn. <a href="${region.markout.url}" target="_blank" rel="noopener">Call 811</a> before you dig.`,
+      'report-warning-drawing',
+    )}
     <figure class="report-figure">
       <svg viewBox="0 0 ${SECTION.width} ${SECTION.height}" role="img" aria-labelledby="section-title">
         <title id="section-title">Cut through the street in front of the lot, showing each utility line by distance from the lot line and expected depth</title>
         ${depthTicks}${distanceTicks}${surface}${serviceLines}${pipes}
       </svg>
       <figcaption>Section view along the street. Dots mark the minimum depth under each utility's standard, and bars extend to the maximum; dashed bars indicate the owner does not publish depth. Distances reflect where each line is drawn on the map, not a survey.</figcaption>
-    </figure>
-    ${warningCallout(
-      `Every position and depth in this drawing is an estimate from public records and installation standards, not a locate. A line can be shallower, deeper or off to one side of where it is drawn. <a href="${region.markout.url}" target="_blank" rel="noopener">Call 811</a> before you dig.`,
-      'report-warning-drawing',
-    )}`;
+    </figure>`;
 };
 
 // "City of San Diego Public Utilities'" rather than "Utilities's".
