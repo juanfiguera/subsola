@@ -770,6 +770,22 @@ svg {
   font-size: 13px;
 }
 
+/* Use my location, first in an empty box: an action, so it reads a little stronger than a row. */
+.suggestions .suggestion-locate .suggestion-line {
+  font-weight: 600;
+}
+
+.suggestion-locate .suggestion-icon {
+  stroke: var(--ink);
+}
+
+/* The recent or sample streets after it get their own title, under a rule. */
+.suggestions .suggestion-locate + .suggestions-heading {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
 /* A network wait past 300 ms: a small ring at the end of the box, nothing in the list. */
 .search.searching::after {
   content: '';

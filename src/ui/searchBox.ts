@@ -42,12 +42,12 @@ const KIND_WORD: Record<SuggestionKind, string> = {
   place: 'place',
 };
 
-const icon = (kind: SuggestionKind) => {
+const icon = (paths: string[]) => {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('aria-hidden', 'true');
   svg.classList.add('suggestion-icon');
-  for (const d of ICON_PATHS[kind]) {
+  for (const d of paths) {
     const path = document.createElementNS(SVG, 'path');
     path.setAttribute('d', d);
     svg.append(path);
@@ -55,8 +55,18 @@ const icon = (kind: SuggestionKind) => {
   return svg;
 };
 
-/** A row of the list: a suggestion to pick, or the action that clears recent searches. */
-type Option = { row: CitySuggestion } | { clear: true };
+/**
+ * A row of the list: a suggestion to pick, the action that clears recent searches, or Use my
+ * location, first in an empty box.
+ */
+type Option = { row: CitySuggestion } | { clear: true } | { locate: true };
+
+// The crosshair of the location button in the box (index.html), at the rows' icon size.
+const LOCATE_ICON = [
+  'M8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z',
+  'M8 6.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z',
+  'M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15',
+];
 
 export interface SearchBox {
   /** Draws again from memory, for after street lists or the samples have loaded. */
@@ -75,8 +85,10 @@ export const attachSuggestions = ({
   recents,
   limit,
   cities,
+  canLocate,
   onIntent,
   onPick,
+  onLocate,
   onLatency,
   onMissLeft,
 }: {
@@ -94,9 +106,13 @@ export const attachSuggestions = ({
   limit: () => number;
   /** The covered cities' names, for the miss message and the empty box. */
   cities: string[];
+  /** Whether the browser can be asked for a position here, for the Use my location row. */
+  canLocate: () => boolean;
   /** The box is about to be used: load what typing will need. */
   onIntent: () => void;
   onPick: (row: CitySuggestion) => void;
+  /** Use my location was picked: the box has let go, and the page asks the browser. */
+  onLocate: () => void;
   /** Keystroke to rows on screen, once per kind of answer each time the box is used. */
   onLatency: (ms: number, source: 'instant' | 'async') => void;
   /** The box was left with nothing found for `text`; Enter's own miss is counted by the search. */
@@ -144,17 +160,19 @@ export const attachSuggestions = ({
   let submitted = false;
 
   const optionId = (i: number) => `search-suggestion-${i}`;
+  // The rows, without the heading that can sit among them.
+  const optionElements = () => Array.from(list.querySelectorAll('[role="option"]'));
   const rowsOf = () => options.map((option) => ('row' in option ? option.row : null));
 
   const setHighlight = (next: number, copy: boolean) => {
     highlighted = next;
-    Array.from(list.children).forEach((option, i) =>
+    optionElements().forEach((option, i) =>
       option.setAttribute('aria-selected', String(i === next)),
     );
     if (next < 0) input.removeAttribute('aria-activedescendant');
     else {
       input.setAttribute('aria-activedescendant', optionId(next));
-      list.children[next]?.scrollIntoView({ block: 'nearest' });
+      optionElements()[next]?.scrollIntoView({ block: 'nearest' });
     }
     if (!copy) return;
     const rows = rowsOf();
@@ -196,7 +214,7 @@ export const attachSuggestions = ({
     const said = document.createElement('span');
     said.className = 'suggestions-status';
     said.textContent = `, ${KIND_WORD[kind]}, `;
-    option.append(icon(kind), text, said, place);
+    option.append(icon(ICON_PATHS[kind]), text, said, place);
     return option;
   };
 
@@ -208,6 +226,35 @@ export const attachSuggestions = ({
     option.className = 'suggestion-action';
     option.textContent = 'Clear recent searches';
     return option;
+  };
+
+  const locateOption = (i: number) => {
+    const option = document.createElement('li');
+    option.id = optionId(i);
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', 'false');
+    option.className = 'suggestion-locate';
+    const text = document.createElement('span');
+    text.className = 'suggestion-line';
+    text.textContent = 'Use my location';
+    const said = document.createElement('span');
+    said.className = 'suggestions-status';
+    said.textContent = ', ';
+    const place = document.createElement('span');
+    place.className = 'suggestion-place';
+    place.textContent = "Open the street you're on";
+    option.append(icon(LOCATE_ICON), text, said, place);
+    return option;
+  };
+
+  // The list's title when it follows Use my location, so the row doesn't read as a recent one.
+  const innerHeading = (title: string) => {
+    const item = document.createElement('li');
+    item.setAttribute('role', 'presentation');
+    item.setAttribute('aria-hidden', 'true');
+    item.className = 'suggestions-heading';
+    item.textContent = title;
+    return item;
   };
 
   const draw = (
@@ -232,17 +279,22 @@ export const attachSuggestions = ({
     if (document.activeElement !== input) return close();
     options = next;
     list.setAttribute('aria-label', label);
-    heading.textContent = title;
-    heading.hidden = !title;
+    const leadsWithLocate = next[0] !== undefined && 'locate' in next[0];
+    heading.textContent = leadsWithLocate ? '' : title;
+    heading.hidden = leadsWithLocate || !title;
     message.textContent = miss ? missText : '';
     message.hidden = !miss;
     note.textContent = cityNote ? `Subsola covers ${cityList}.` : '';
     note.hidden = !cityNote;
-    list.replaceChildren(
-      ...next.map((option, i) =>
-        'row' in option ? rowOption(option.row, i, bold) : clearOption(i),
-      ),
+    const items = next.map((option, i) =>
+      'row' in option
+        ? rowOption(option.row, i, bold)
+        : 'locate' in option
+          ? locateOption(i)
+          : clearOption(i),
     );
+    if (leadsWithLocate && title && items.length > 1) items.splice(1, 0, innerHeading(title));
+    list.replaceChildren(...items);
     list.hidden = !next.length;
     panel.hidden = false;
     input.setAttribute('aria-expanded', 'true');
@@ -253,23 +305,23 @@ export const attachSuggestions = ({
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
   const drawStart = () => {
+    const lead: Option[] = canLocate() ? [{ locate: true }] : [];
+    const said = (count: string) =>
+      [lead.length ? 'Use my location' : '', count].filter(Boolean).join(', then ');
     const recent = recents.list();
     if (recent.length)
-      return draw([...recent.map((row) => ({ row })), { clear: true }], {
+      return draw([...lead, ...recent.map((row) => ({ row })), { clear: true }], {
         label: 'Recent searches',
         title: 'Recent',
-        said: plural(recent.length, 'recent search', 'recent searches'),
+        said: said(plural(recent.length, 'recent search', 'recent searches')),
       });
     const tries = samples();
-    draw(
-      tries.map((row) => ({ row })),
-      {
-        label: 'Streets to try',
-        title: tries.length ? 'Try a street' : '',
-        said: tries.length ? plural(tries.length, 'street to try', 'streets to try') : '',
-        cityNote: true,
-      },
-    );
+    draw([...lead, ...tries.map((row) => ({ row }))], {
+      label: 'Streets to try',
+      title: tries.length ? 'Try a street' : '',
+      said: said(tries.length ? plural(tries.length, 'street to try', 'streets to try') : ''),
+      cityNote: true,
+    });
   };
 
   const measure = (source: 'instant' | 'async') => {
@@ -337,6 +389,12 @@ export const attachSuggestions = ({
     const option = options[i];
     if (!option) return;
     if ('row' in option) return pick(option.row);
+    if ('locate' in option) {
+      typeahead.cancel();
+      close();
+      input.blur();
+      return onLocate();
+    }
     recents.clear();
     drawStart();
     status.textContent = 'Recent searches cleared';
@@ -406,7 +464,7 @@ export const attachSuggestions = ({
   panel.addEventListener('pointerdown', (event) => event.preventDefault());
   list.addEventListener('click', (event) => {
     const option = (event.target as Element).closest('[role="option"]');
-    if (option) activate(Array.from(list.children).indexOf(option));
+    if (option) activate(optionElements().indexOf(option));
   });
 
   form.addEventListener('submit', () => {

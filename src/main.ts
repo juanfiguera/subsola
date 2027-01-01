@@ -189,7 +189,7 @@ import { browserStorage, createRecentSearches } from './ui/recentSearches';
 import { latencyBucket, missShape, sampledSession } from './ui/searchStats';
 import { framePicture, pictureBlob } from './ui/snapshot';
 import { FOLLOW_STEP_M, pictureTitle } from './ui/inView';
-import { addressTooFar, locate } from './ui/myLocation';
+import { addressTooFar, locate, locationAllowed, OPENING_WAIT_MS } from './ui/myLocation';
 import { explodedNoticeHtml, explodedNoticeShown } from './ui/explodedNotice';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
@@ -3637,6 +3637,8 @@ const searchBox = attachSuggestions({
   recents: createRecentSearches(browserStorage()),
   limit: () => (phone.matches ? 5 : 6),
   cities: REGIONS.map((region) => region.name),
+  canLocate,
+  onLocate: () => void useMyLocation('search list'),
   onIntent: () => warmSearch(),
   onPick: (row) => {
     // Which city and kind, never what was picked: the address stays on the device.
@@ -3690,45 +3692,53 @@ ui.form.addEventListener('submit', (event) => {
 
 // Only where the browser can ask: geolocation needs a secure page, which subsola.com always is.
 // A page whose Permissions-Policy withholds it (public/_headers) would refuse every tap, so the
-// button stays hidden there; browsers without the check go by the header being right.
-const policy = (document as { featurePolicy?: { allowsFeature: (feature: string) => boolean } })
-  .featurePolicy;
-if (
-  'geolocation' in navigator &&
-  window.isSecureContext &&
-  policy?.allowsFeature('geolocation') !== false
-)
-  ui.locate.hidden = false;
-ui.locate.addEventListener('click', async () => {
+// button and the search list's row stay hidden there; browsers without the check go by the
+// header being right. A declaration, so the search box set up above can ask it.
+function canLocate() {
+  const policy = (document as { featurePolicy?: { allowsFeature: (feature: string) => boolean } })
+    .featurePolicy;
+  return (
+    'geolocation' in navigator &&
+    window.isSecureContext &&
+    policy?.allowsFeature('geolocation') !== false
+  );
+}
+if (canLocate()) ui.locate.hidden = false;
+
+/** The button in the box and the search list's first row both land here. */
+const useMyLocation = async (from: 'button' | 'search list') => {
   if (ui.locate.getAttribute('aria-busy') === 'true') return;
+  // The button pulses while the phone finds its fix, whichever way this was asked.
   ui.locate.setAttribute('aria-busy', 'true');
   const outcome = await locate(navigator.geolocation, regionAt);
   ui.locate.removeAttribute('aria-busy');
+  trackEvent('location_asked', { from, outcome: outcome.kind });
   // A miss card replaces whatever street was still loading, as a typed search's miss does, so
   // the opening street can't land over it.
   if (outcome.kind !== 'found') controller?.abort();
   const backTo = state.address ? firstLine(state.address.label) : null;
-  const from = searchSource(false, undefined, true);
+  const source = searchSource(false, undefined, true);
   switch (outcome.kind) {
     case 'found':
       return void loadAddress(outcome.lngLat, undefined, undefined, true);
     case 'outside':
-      return showCoverageMiss({ kind: 'here-outside' }, backTo, from);
+      return showCoverageMiss({ kind: 'here-outside' }, backTo, source);
     case 'rough':
       return showCoverageMiss(
         { kind: 'location-rough', accuracyM: outcome.accuracyM },
         backTo,
-        from,
+        source,
       );
     case 'denied':
     case 'unavailable':
       return showCoverageMiss(
         { kind: 'location-off', denied: outcome.kind === 'denied' },
         backTo,
-        from,
+        source,
       );
   }
-});
+};
+ui.locate.addEventListener('click', () => void useMyLocation('button'));
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -3800,4 +3810,23 @@ renderCard();
 // The server fills this in for a visitor near another covered city (functions/index.ts).
 const startNearYou =
   document.querySelector<HTMLMetaElement>('meta[name="subsola-start"]')?.content.trim() || null;
-void loadAddress(shared.address ?? startNearYou ?? DEFAULT_ADDRESS, undefined, shared);
+const opening = shared.address ?? startNearYou ?? DEFAULT_ADDRESS;
+
+/**
+ * Someone who allowed location on an earlier visit opens on the street they're on, as a maps
+ * app does, unless a link or an address brought them. Without a yes, or with a slow or rough
+ * fix or one outside the covered cities, it opens the usual street with no prompt and no miss
+ * card: they didn't ask this time. A good fix with no address near it says so, as a tap does.
+ */
+const openHere = async () => {
+  if (shared.address || !canLocate() || !(await locationAllowed(navigator.permissions)))
+    return false;
+  const outcome = await locate(navigator.geolocation, regionAt, OPENING_WAIT_MS);
+  trackEvent('location_asked', { from: 'opening', outcome: outcome.kind });
+  if (outcome.kind !== 'found') return false;
+  void loadAddress(outcome.lngLat, undefined, shared, true);
+  return true;
+};
+void openHere().then((opened) => {
+  if (!opened) void loadAddress(opening, undefined, shared);
+});
