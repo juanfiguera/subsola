@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { addressTooFar, locate, locateOutcome, ROUGHEST_M } from './myLocation';
+import {
+  addressTooFar,
+  locate,
+  locateOutcome,
+  locationAllowed,
+  OPENING_WAIT_MS,
+  ROUGHEST_M,
+  TAP_WAIT_MS,
+} from './myLocation';
 import { regionAt } from '../regions';
 
 const fix = (longitude: number, latitude: number, accuracy = 20) =>
@@ -57,6 +65,53 @@ describe('locate', () => {
     expect(await locate({ getCurrentPosition } as unknown as Geolocation, regionAt)).toEqual({
       kind: 'denied',
     });
+  });
+});
+
+describe('locate waits', () => {
+  it('waits longer for a tap than for opening the page', async () => {
+    const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>((done) =>
+      done(fix(-73.9903, 40.7359)),
+    );
+    const geolocation = { getCurrentPosition } as unknown as Geolocation;
+    await locate(geolocation, regionAt);
+    await locate(geolocation, regionAt, OPENING_WAIT_MS);
+    expect(getCurrentPosition.mock.calls[0]![2]?.timeout).toBe(TAP_WAIT_MS);
+    expect(getCurrentPosition.mock.calls[1]![2]?.timeout).toBe(OPENING_WAIT_MS);
+    expect(OPENING_WAIT_MS).toBeLessThan(TAP_WAIT_MS);
+  });
+});
+
+describe('locationAllowed', () => {
+  const permissions = (query: Permissions['query']) => ({ query }) as Permissions;
+
+  it('is true only for a remembered yes', async () => {
+    const answer = (state: PermissionState) =>
+      permissions(async () => ({ state }) as PermissionStatus);
+    expect(await locationAllowed(answer('granted'))).toBe(true);
+    expect(await locationAllowed(answer('prompt'))).toBe(false);
+    expect(await locationAllowed(answer('denied'))).toBe(false);
+  });
+
+  it('asks about geolocation and nothing else', async () => {
+    const query = vi.fn<Permissions['query']>(
+      async () => ({ state: 'granted' }) as PermissionStatus,
+    );
+    await locationAllowed(permissions(query));
+    expect(query).toHaveBeenCalledWith({ name: 'geolocation' });
+  });
+
+  it('is false where the browser can’t say', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    expect(await locationAllowed(undefined)).toBe(false);
+    expect(
+      await locationAllowed(
+        permissions(async () => {
+          throw new TypeError('unsupported');
+        }),
+      ),
+    ).toBe(false);
+    info.mockRestore();
   });
 });
 

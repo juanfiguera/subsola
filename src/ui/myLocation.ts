@@ -39,18 +39,43 @@ export const locateOutcome = (
   return { kind: 'found', lngLat };
 };
 
+/** How long a tap waits for a fix: GPS outdoors can take seconds, and the person asked. */
+export const TAP_WAIT_MS = 15_000;
+/**
+ * How long opening the page waits on a remembered yes before showing the city instead: the
+ * visitor didn't ask, and a blank map for fifteen seconds would read as broken.
+ */
+export const OPENING_WAIT_MS = 6_000;
+
 /** Asks the browser once. A fresh fix, since a cached one can be from the last job site. */
 export const locate = (
   geolocation: Geolocation,
   regionAt: (lngLat: [number, number]) => Region | null,
+  timeout = TAP_WAIT_MS,
 ): Promise<LocateOutcome> =>
   new Promise((resolve) =>
     geolocation.getCurrentPosition(
       (position) => resolve(locateOutcome(position, regionAt)),
       (error) => resolve(locateOutcome(error, regionAt)),
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 },
+      { enableHighAccuracy: true, timeout, maximumAge: 30_000 },
     ),
   );
+
+/**
+ * Whether this browser already said yes to location for Subsola, so asking shows no prompt.
+ * Only reads the answer; never asks. Opening the page on someone's street is for people who
+ * allowed it before, never a prompt nobody has seen a reason for.
+ */
+export const locationAllowed = async (permissions: Permissions | undefined): Promise<boolean> => {
+  if (!permissions) return false;
+  try {
+    return (await permissions.query({ name: 'geolocation' })).state === 'granted';
+  } catch (error) {
+    // Older browsers can't be asked about geolocation: that's no remembered yes, not a fault.
+    console.info('[subsola] location permission unreadable', error);
+    return false;
+  }
+};
 
 /**
  * How far the nearest address may be from the fix. A city's reverse geocoder answers with its
