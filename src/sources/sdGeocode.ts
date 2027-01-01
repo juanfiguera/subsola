@@ -39,7 +39,7 @@ const candidatesSchema = z.object({
 });
 
 const reverseSchema = z.object({
-  address: z.object({ Address: z.string().nullish() }).optional(),
+  address: z.object({ Address: z.string().nullish(), Addr_type: z.string().nullish() }).optional(),
   location: z.object({ x: z.number(), y: z.number() }).optional(),
 });
 
@@ -56,6 +56,32 @@ const toAddress = (street: string, x: number, y: number): GeocodedAddress => ({
   borough: SD_BOROUGH,
   bbl: undefined,
 });
+
+/**
+ * The reverse lookup spells streets its own way: "1219 04TH AV" and "4567 NIMITZ BL", where a
+ * search answers "1219 4TH AVE" and "4567 NIMITZ BLVD". Put into the search's spelling, so a spot
+ * picked on the map reads and matches like a typed address. Corners ("04TH AV & BROADWAY") are
+ * fixed street by street.
+ */
+const REVERSE_SUFFIXES: Record<string, string> = { AV: 'AVE', BL: 'BLVD' };
+
+export const sdReverseStreet = (address: string) =>
+  address
+    .split(/\s*&\s*/)
+    .map((street) => {
+      const words = street
+        .trim()
+        .split(/\s+/)
+        .map((word) => word.replace(/^0+(?=\d+(ST|ND|RD|TH)$)/i, ''));
+      const last = words.at(-1)?.toUpperCase();
+      if (last && REVERSE_SUFFIXES[last]) words[words.length - 1] = REVERSE_SUFFIXES[last]!;
+      return words.join(' ');
+    })
+    .join(' & ');
+
+// What a spot can be named by: an address or a corner. A bare street name ("ALLEY", "SR-163 NB")
+// says no more than the map does, and reads as a wrong answer.
+const NAMED_SPOT = new Set(['StreetAddress', 'StreetInt']);
 
 const getJson = async (url: string, signal?: AbortSignal): Promise<unknown> => {
   const res = await fetch(url, { signal });
@@ -105,7 +131,10 @@ export const reverseGeocodeSd = async (
   const found = reverseSchema.parse(await getJson(`${LOCATOR}/reverseGeocode?${query}`, signal));
   if (!found.address?.Address || !found.location)
     throw new Error('No City of San Diego address near that spot');
-  return toAddress(found.address.Address, found.location.x, found.location.y);
+  // An answer without a type is kept, as before the locator said.
+  if (found.address.Addr_type && !NAMED_SPOT.has(found.address.Addr_type))
+    throw new Error('No City of San Diego address near that spot, only a street name');
+  return toAddress(sdReverseStreet(found.address.Address), found.location.x, found.location.y);
 };
 
 /** "202 C ST, SD, 92101" as a row in the city, asked for again as "202 C ST, 92101". */
