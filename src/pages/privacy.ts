@@ -42,6 +42,7 @@ export const privacyPage = (stylesheet: string) =>
       'Anything else you type, like a landmark or a corner, is sent to that city’s address lookup (the city on the map and New York, or a city you name) so it can suggest matches.',
       'When you pick an address or press Enter, your browser sends it to that city’s own address lookup (the city or county geocoder) to place it on the map. Those services have their own policies.',
       'Use my location asks your browser for your position once, only when you tap it and only if you allow it. Your browser sends the position to that city’s address lookup to find the nearest address, as a spot picked on the city map is. Subsola doesn’t store it, and analytics hear only the city.',
+      'To choose which city the map opens in, Subsola’s server reads the rough area Cloudflare estimates from your internet connection, usually your city. Subsola uses it for that one page load and doesn’t store it. It only picks the city; your street needs Use my location.',
       'Map tiles, aerial photos and city open data load from their publishers’ servers, and the street data from Subsola’s own file server. They see the request like any website does.',
       'A shared link carries the address in the link itself (<code>?q=...</code>). Nobody gets it unless you share the link.',
       'Save image copies the 3D view in your browser. The picture is made on your device and isn’t sent to Subsola.',
