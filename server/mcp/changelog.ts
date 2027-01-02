@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.10.0',
+    date: '2027-01-02',
+    changes: [
+      "whats_under's text describes the street the way the lot report draws it: the street's name, which way the section looks (in Manhattan by its street grid), its width from curb to curb where both curbs are mapped, and for each line whether it runs under the sidewalk, the street or the far sidewalk and how far it is from the nearer curb. It also links the lot report itself (subsola.com/?q=...&report=1). Text only: structuredContent keeps its 1.6 shape.",
+    ],
+  },
+  {
     version: '1.9.0',
     date: '2026-12-13',
     changes: [

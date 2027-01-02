@@ -28,11 +28,15 @@ const LOCAL_GRIDS: Partial<Record<RegionId, LocalGrid[]>> = {
   ],
 };
 
+/** The turned street grid an address is on, or null off any. */
+export const localGridOf = (
+  address: Pick<GeocodedAddress, 'lngLat' | 'borough' | 'bbl'>,
+): LocalGrid | null => {
+  const region = regionAt(address.lngLat);
+  return (region && LOCAL_GRIDS[region.id]?.find((entry) => entry.covers(address))) ?? null;
+};
+
 /** How far local north is turned from true north at an address: 0 off any turned grid. */
 export const localNorthDeg = (
   address: Pick<GeocodedAddress, 'lngLat' | 'borough' | 'bbl'>,
-): number => {
-  const region = regionAt(address.lngLat);
-  const grid = region ? LOCAL_GRIDS[region.id]?.find((entry) => entry.covers(address)) : undefined;
-  return grid?.northDeg ?? 0;
-};
+): number => localGridOf(address)?.northDeg ?? 0;

@@ -52,6 +52,11 @@ Answers what the lot report says for that address:
   owner publishes one);
 - how each line was placed (the utility's own surveyed map, excavation permits, or inferred from
   the rest of the street) and the confidence label the map shows for it;
+- in the text answer, the street as the lot report's section draws it (`StreetAcross`,
+  `src/streetAcross.ts`): its name, which way the section looks (by Manhattan's grid there), its
+  width from curb to curb, and for each line whether it is under the sidewalk, the street or the
+  far sidewalk and how far from the nearer curb (`src/streetPlace.ts`, shared with the report's
+  table), then a link that opens the lot report (`?q=...&report=1`);
 - the water service line's lead status where the utility publishes it by lot and allows reuse
   (NYC DEP, Seattle Public Utilities, Dallas Water Utilities, Miami-Dade WASD; DC, San Diego, Denver and San Jose
   are held back for their terms, see `PAUSED_SOURCES`), and what is known about the house sewer;
