@@ -15,6 +15,7 @@ import { buildPipes, buildSurveyedMains, lanesFromDigSpots, type PipeRun } from 
 import { buildDigSpots, type DigSpot, type NamedStreet } from './scene/digSpots';
 import { buildServices, type ServiceLine } from './scene/services';
 import { continueAlongStreets, type Continuation, type Junction } from './scene/continuations';
+import { keepInsideCurbs } from './scene/insideCurbs';
 import { inferFromSubdivisions, scopeLaneRule } from './scene/subdivisionRule';
 import {
   continueAlongCurbs,
@@ -102,17 +103,16 @@ export function* placeStreetSteps(
   const lanes = lanesFromDigSpots(frame, groups, digSpots, laneRule);
   const laned = lanes.size ? buildPipes(frame, groups, lanes, laneRule) : spaced;
   const alongCurbs = curbLaneUtilities(city);
+  // Curb lanes first (in New York, electric inside both curbs, which the measurements put
+  // nearest the curb), then measured utilities at their share of the block, clear of them.
+  const curbLaned = placeAlongCurbs(frame, groups, laned.runs, records.curbs, alongCurbs);
+  const toWidth = placeFromCurbs(frame, groups, curbLaned, records.curbs, laneRule);
+  // `placeFromCurbs` returns each run it leaves alone as the very same object.
+  const placedToWidth = new Set(toWidth.filter((run, i) => run !== curbLaned[i]));
   const pipes = {
     ...laned,
-    // Curb lanes first (in New York, electric inside both curbs, which the measurements put
-    // nearest the curb), then measured utilities at their share of the block, clear of them.
-    runs: placeFromCurbs(
-      frame,
-      groups,
-      placeAlongCurbs(frame, groups, laned.runs, records.curbs, alongCurbs),
-      records.curbs,
-      laneRule,
-    ),
+    // Last, the lanes left at a standard distance, pulled in between the curbs of a narrow block.
+    runs: keepInsideCurbs(frame, groups, toWidth, records.curbs, placedToWidth),
   };
   const continuations = continueAlongCurbs(
     frame,
