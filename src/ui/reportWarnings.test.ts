@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildLotReport, type LotReport, type MainOutFront } from '../report';
 import { NYC, SD } from '../regions';
 import type { ServiceLine } from '../scene/services';
-import { lotReportHtml, sectionDrawing, WARNING_ICON } from './report';
+import { lotReportHtml, mainsTable, sectionDrawing, WARNING_ICON } from './report';
 
 const empty = buildLotReport({
   bbl: undefined,
@@ -91,12 +91,15 @@ describe('the section drawing', () => {
         html,
       )?.[1];
     expect(warning).toContain('aria-label="Warning"');
-    expect(warning).toContain(
-      'Every position and depth in this drawing is an estimate from public records and installation standards, not a locate.',
-    );
-    expect(warning).toContain(
-      `<a href="${SD.markout.url}" target="_blank" rel="noopener">Call 811</a> before you dig.`,
-    );
+    // The one action comes first, before any of the reasons.
+    const head = `Stop! <a href="${SD.markout.url}" target="_blank" rel="noopener">Call 811</a> before you dig.`;
+    expect(warning).toContain(head);
+    const estimate = 'This drawing is our best guess from public records.';
+    expect(warning!.indexOf(head)).toBeLessThan(warning!.indexOf(estimate));
+    expect(warning).toContain(`at least ${SD.markout.notice} ahead`);
+    expect(warning).toContain('Pipe sizes are not drawn to scale.');
+    expect(warning).toContain('Some lines may be missing.');
+    expect(warning).toContain('dig by hand or with a vacuum truck');
   });
 
   it('labels the lot, sidewalk and street by name, each on its own band', () => {
@@ -105,7 +108,7 @@ describe('the section drawing', () => {
       expect(html).toMatch(new RegExp(`<text class="place"[^>]*>${name}</text>`));
     for (const zone of ['zone-lot', 'zone-sidewalk', 'zone-street'])
       expect(html).toContain(`<rect class="${zone}"`);
-    expect(html).toContain('fill="url(#lot-hatch)"');
+    expect(html).toContain('fill="url(#lot-hatch-');
   });
 
   it('names one band for sidewalk and street when the curb is unknown', () => {
@@ -113,6 +116,65 @@ describe('the section drawing', () => {
     expect(html).toMatch(/<text class="place"[^>]*>Lot<\/text>/);
     expect(html).toMatch(/<text class="place"[^>]*>Sidewalk and street<\/text>/);
     expect(html).not.toContain('zone-street');
+  });
+
+  it('says which side of the curb a line is on', () => {
+    // The curb is about 8 ft out: gas 1 m from the lot line is under the sidewalk, the sewer is in
+    // the street.
+    const html = mainsTable({ ...withCurb, mains: [main('gas', 1), main('sewer', 11)] });
+    const cells = [...html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
+      .map((row) =>
+        [...row[1]!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((cell) =>
+          cell[1]!.replace(/<[^>]+>/g, ''),
+        ),
+      )
+      .filter((row) => row.length);
+    // Utility, under, from lot line, from nearer curb.
+    expect(cells[0]!.slice(0, 4)).toEqual(['1Gas', 'Sidewalk', '3 ft', '5 ft']);
+    expect(cells[1]!.slice(0, 4)).toEqual(['2Sewer', 'Street', '36 ft', '28 ft']);
+  });
+
+  it('draws a measured depth as about, and a standard one as min', () => {
+    const measured: MainOutFront = {
+      ...main('sewer', 11),
+      surveyed: {
+        id: 'sd-1',
+        utility: 'sewer',
+        depthFt: 7.5,
+        use: 'sanitary',
+        address: null,
+        source: 'sdSewers',
+        diameterIn: 8,
+        material: null,
+        installedYear: null,
+        line: { type: 'MultiLineString', coordinates: [] },
+      },
+    };
+    const report = { ...withCurb, mains: [main('gas', 5), measured] };
+    const html = sectionDrawing(report, SD);
+    expect(html).toContain(`>about 7'6"</text>`);
+    expect(html).toContain(`>1'6" min</text>`);
+    // Only a mapped line publishes a size; the others say so.
+    const table = mainsTable(report);
+    expect(table).toContain('<th>Size</th>');
+    expect(table).toContain('>8 in</td>');
+    expect(table).toContain('>Not published</td>');
+  });
+
+  it('gives lines with no published depth a few feet apart one shared callout', () => {
+    const close = sectionDrawing(
+      { ...withCurb, mains: [main('telecom', 10), main('electric', 10.4)] },
+      NYC,
+    );
+    const apart = sectionDrawing(
+      { ...withCurb, mains: [main('telecom', 4), main('electric', 14)] },
+      NYC,
+    );
+    const wide = (html: string) => html.slice(0, html.indexOf('class="section-narrow"'));
+    const labels = (html: string) => wide(html).match(/>depth<tspan/g)?.length ?? 0;
+    expect(labels(close)).toBe(1);
+    expect(labels(apart)).toBe(2);
+    expect(wide(close).match(/class="leader"/g)).toHaveLength(2);
   });
 
   it('draws no warning or drawing without a main', () => {

@@ -53,7 +53,7 @@ always wins. It's the same model in both themes: same APWA colors, same restrain
     back under the pipes without a color cast.
 11. **Hi-vis yellow keeps dark text.** The 811 button reads the same in both themes; it is the one
     light object in the chrome on purpose.
-12. **Paper is paper.** The lot report follows the theme on screen and always prints light.
+12. **Paper is paper.** The lot report is light in both themes, on screen and in print.
 
 ## How it works
 
@@ -89,7 +89,8 @@ always wins. It's the same model in both themes: same APWA colors, same restrain
 - **Share images** (`server/og`, `/og.png`): link previews land in feeds and chats we don't
   theme, and crawlers cache them for weeks. They stay the light plan. The no-WebGL note shows the
   same picture, framed by the dark panel like a photo.
-- **Print**: the lot report and every page print light (screen-only dark tokens).
+- **The lot report** is light on screen too: `.report` takes the light tokens.
+- **Print**: every page prints light (screen-only dark tokens).
 - **The private stats page** (`server/mcp/statsStyle.ts`) doesn't load `public/theme.js` and
   still follows the system setting in CSS.
 - **Visual tests** (`tests/visual/street.pw.ts`) store `light` before each page loads, because
