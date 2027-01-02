@@ -42,6 +42,7 @@ export type AnalyticsEvent =
   | 'coverage_missed'
   | 'mcp_link_clicked'
   | 'look_up_clicked'
+  | 'location_asked'
   | 'frames_sampled';
 
 export type AnalyticsProperties = Record<string, string | number | boolean | null>;
@@ -54,16 +55,18 @@ export interface PageOptions {
 }
 
 /** How a street came to be loaded. */
-export type SearchSource = 'typed' | 'city map' | 'share link' | 'default';
+export type SearchSource = 'typed' | 'city map' | 'share link' | 'default' | 'my location';
 
 /**
- * A search typed in the box, a street opened from the city map, a shared link's address, or the
- * street the map opens on when the link names none.
+ * A search typed in the box, a street opened from the city map, a shared link's address, the
+ * street the map opens on when the link names none, or the street the person is standing on.
  */
 export const searchSource = (
   arrival: boolean,
   shared: { address?: string | null } | undefined,
+  located = false,
 ): SearchSource => {
+  if (located) return 'my location';
   if (arrival) return 'city map';
   if (!shared) return 'typed';
   return shared.address ? 'share link' : 'default';

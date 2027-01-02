@@ -189,6 +189,7 @@ import { browserStorage, createRecentSearches } from './ui/recentSearches';
 import { latencyBucket, missShape, sampledSession } from './ui/searchStats';
 import { framePicture, pictureBlob } from './ui/snapshot';
 import { FOLLOW_STEP_M, pictureTitle } from './ui/inView';
+import { addressTooFar, locate, locationAllowed, OPENING_WAIT_MS } from './ui/myLocation';
 import { explodedNoticeHtml, explodedNoticeShown } from './ui/explodedNotice';
 import { fetchConEdStructures } from './sources/conEd';
 import type { MeshData } from './scene/meshes';
@@ -278,6 +279,7 @@ const ui = {
   city: byId('city'),
   streetLoading: byId('street-loading'),
   call811: byId<HTMLAnchorElement>('call-811'),
+  locate: byId<HTMLButtonElement>('locate'),
   explodedNotice: byId<HTMLParagraphElement>('exploded-notice'),
   sheet: byId('sheet'),
   sheetHandle: byId<HTMLButtonElement>('sheet-handle'),
@@ -803,6 +805,7 @@ const renderCard = ({ missed = false } = {}) => {
       // The tip says to tap a line, and none are drawn without the map.
       guide: !guideSeen && canDraw,
       start: onStart,
+      startCity: onStart && state.region.id !== 'nyc' ? state.region.name : undefined,
       cityCount: REGIONS.length,
       pdfOffer: bizOn && state.region.id === 'nyc' && Boolean(address) && !onStart,
       beta: state.region.beta,
@@ -2126,6 +2129,8 @@ const loadStreet = async (
   // From a shared link: where to put the camera and which card to open. Also passed, without an
   // address, for the street the map opens on.
   shared?: { address?: string | null; camera: SharedCamera | null; pick: SharedPick | null },
+  // From "Use my location": a point the phone gave, counted apart from the city map's.
+  located = false,
 ) => {
   controller?.abort();
   controller = new AbortController();
@@ -2175,7 +2180,7 @@ const loadStreet = async (
     if (signal.aborted) return;
     // Usually a typo or a place outside the cities; address_not_found counts these.
     console.warn('[subsola] geocode failed', error);
-    const from = searchSource(Boolean(arrival), shared);
+    const from = searchSource(Boolean(arrival), shared, located);
     // A city-map miss names the city it happened in (never the spot), so a run of them can be
     // traced to one city's holes, like Santa Monica inside Los Angeles's frame.
     const city = arrival ? regionAt(arrival.lngLat)?.id : undefined;
@@ -2199,6 +2204,7 @@ const loadStreet = async (
       cityMap.resume();
       return;
     }
+    if (located) return showCoverageMiss({ kind: 'here-no-address' }, backTo, from);
     const text = typeof query === 'string' ? query : Array.isArray(query) ? '' : query.query;
     const outside = coverageCheck && (await coverageCheck).outsideCoverage(text, null);
     if (signal.aborted) return;
@@ -2207,11 +2213,18 @@ const loadStreet = async (
     return;
   }
 
+  if (located && Array.isArray(query) && addressTooFar(query, address.lngLat)) {
+    const from = searchSource(false, shared, located);
+    trackEvent('address_searched', { from, found: false });
+    trackEvent('address_not_found', { from });
+    return showCoverageMiss({ kind: 'here-no-address' }, backTo, from);
+  }
+
   if (typed && coverageCheck) {
     const outside = (await coverageCheck).outsideCoverage(typed, { address, region });
     if (signal.aborted) return;
     if (outside) {
-      const from = searchSource(false, shared);
+      const from = searchSource(false, shared, located);
       trackEvent('address_searched', { from, found: false });
       trackEvent('address_not_found', { from });
       trackMissShape(typed);
@@ -2219,9 +2232,9 @@ const loadStreet = async (
     }
   }
 
-  onStart = searchSource(Boolean(arrival), shared) === 'default';
+  onStart = searchSource(Boolean(arrival), shared, located) === 'default';
   trackEvent('address_searched', {
-    from: searchSource(Boolean(arrival), shared),
+    from: searchSource(Boolean(arrival), shared, located),
     found: true,
     city: region.id,
     ...(isCorner && { corner: true }),
@@ -2341,7 +2354,7 @@ const loadStreet = async (
       signal,
       arrival,
       Boolean(shared?.camera),
-      searchSource(Boolean(arrival), shared),
+      searchSource(Boolean(arrival), shared, located),
     );
   }
   // The live sources are NYC's; anywhere else the street comes from the build or not at all.
@@ -2349,7 +2362,7 @@ const loadStreet = async (
     showCoverageMiss(
       { kind: 'no-records', address: firstLine(address.label), region },
       null,
-      searchSource(Boolean(arrival), shared),
+      searchSource(Boolean(arrival), shared, located),
     );
     void landDive(null);
     return;
@@ -3624,6 +3637,8 @@ const searchBox = attachSuggestions({
   recents: createRecentSearches(browserStorage()),
   limit: () => (phone.matches ? 5 : 6),
   cities: REGIONS.map((region) => region.name),
+  canLocate,
+  onLocate: () => void useMyLocation('search list'),
   onIntent: () => warmSearch(),
   onPick: (row) => {
     // Which city and kind, never what was picked: the address stays on the device.
@@ -3674,6 +3689,56 @@ ui.form.addEventListener('submit', (event) => {
   if (text) void loadAddress(text);
   ui.input.blur();
 });
+
+// Only where the browser can ask: geolocation needs a secure page, which subsola.com always is.
+// A page whose Permissions-Policy withholds it (public/_headers) would refuse every tap, so the
+// button and the search list's row stay hidden there; browsers without the check go by the
+// header being right. A declaration, so the search box set up above can ask it.
+function canLocate() {
+  const policy = (document as { featurePolicy?: { allowsFeature: (feature: string) => boolean } })
+    .featurePolicy;
+  return (
+    'geolocation' in navigator &&
+    window.isSecureContext &&
+    policy?.allowsFeature('geolocation') !== false
+  );
+}
+if (canLocate()) ui.locate.hidden = false;
+
+/** The button in the box and the search list's first row both land here. */
+const useMyLocation = async (from: 'button' | 'search list') => {
+  if (ui.locate.getAttribute('aria-busy') === 'true') return;
+  // The button pulses while the phone finds its fix, whichever way this was asked.
+  ui.locate.setAttribute('aria-busy', 'true');
+  const outcome = await locate(navigator.geolocation, regionAt);
+  ui.locate.removeAttribute('aria-busy');
+  trackEvent('location_asked', { from, outcome: outcome.kind });
+  // A miss card replaces whatever street was still loading, as a typed search's miss does, so
+  // the opening street can't land over it.
+  if (outcome.kind !== 'found') controller?.abort();
+  const backTo = state.address ? firstLine(state.address.label) : null;
+  const source = searchSource(false, undefined, true);
+  switch (outcome.kind) {
+    case 'found':
+      return void loadAddress(outcome.lngLat, undefined, undefined, true);
+    case 'outside':
+      return showCoverageMiss({ kind: 'here-outside' }, backTo, source);
+    case 'rough':
+      return showCoverageMiss(
+        { kind: 'location-rough', accuracyM: outcome.accuracyM },
+        backTo,
+        source,
+      );
+    case 'denied':
+    case 'unavailable':
+      return showCoverageMiss(
+        { kind: 'location-off', denied: outcome.kind === 'denied' },
+        backTo,
+        source,
+      );
+  }
+};
+ui.locate.addEventListener('click', () => void useMyLocation('button'));
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -3742,4 +3807,26 @@ const shared = readSharedView(location.search);
 state.since = shared.since;
 // "Finding the street" goes up at once, while the address is looked up.
 renderCard();
-void loadAddress(shared.address ?? DEFAULT_ADDRESS, undefined, shared);
+// The server fills this in for a visitor near another covered city (functions/index.ts).
+const startNearYou =
+  document.querySelector<HTMLMetaElement>('meta[name="subsola-start"]')?.content.trim() || null;
+const opening = shared.address ?? startNearYou ?? DEFAULT_ADDRESS;
+
+/**
+ * Someone who allowed location on an earlier visit opens on the street they're on, as a maps
+ * app does, unless a link or an address brought them. Without a yes, or with a slow or rough
+ * fix or one outside the covered cities, it opens the usual street with no prompt and no miss
+ * card: they didn't ask this time. A good fix with no address near it says so, as a tap does.
+ */
+const openHere = async () => {
+  if (shared.address || !canLocate() || !(await locationAllowed(navigator.permissions)))
+    return false;
+  const outcome = await locate(navigator.geolocation, regionAt, OPENING_WAIT_MS);
+  trackEvent('location_asked', { from: 'opening', outcome: outcome.kind });
+  if (outcome.kind !== 'found') return false;
+  void loadAddress(outcome.lngLat, undefined, shared, true);
+  return true;
+};
+void openHere().then((opened) => {
+  if (!opened) void loadAddress(opening, undefined, shared);
+});

@@ -13,6 +13,9 @@
     />
     <!-- Share links (/?q=...) are views of this one page, not pages of their own. -->
     <link rel="canonical" href="https://subsola.com/" />
+    <!-- Filled in by functions/index.ts with the nearest covered city's street, for visitors
+         who bring no address; left empty, the map opens on Times Square. -->
+    <meta name="subsola-start" content="" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -162,6 +165,20 @@
           aria-label="Search an address in __CITY_NAMES_OR__"
           placeholder="Address or corner"
         />
+        <button
+          id="locate"
+          class="locate-button"
+          type="button"
+          aria-label="Use my location"
+          title="Use my location: open the street you're on"
+          hidden
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="4.5" />
+            <circle cx="8" cy="8" r="1.4" />
+            <path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" />
+          </svg>
+        </button>
       </form>
       <button
         id="help"

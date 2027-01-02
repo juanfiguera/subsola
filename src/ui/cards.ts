@@ -125,6 +125,11 @@ export interface HomeInput {
    * visits that start here never search.
    */
   start?: boolean;
+  /**
+   * The city the map opened in when it isn't New York: picked from the visitor's connection
+   * (server/start), so the prompt says why they're looking at it.
+   */
+  startCity?: string;
   /** How many cities a search covers, for the start prompt. */
   cityCount?: number;
   /**
@@ -226,10 +231,10 @@ const guideBlock = () => `
  * The opening street, shown before anyone searched: asks for the visitor's own street, with the
  * first-visit note folded in while it hasn't been read.
  */
-const startBlock = (guide: boolean, cityCount: number) => `
+const startBlock = (guide: boolean, cityCount: number, startCity?: string) => `
   <section class="guide" aria-labelledby="guide-title">
     <h2 id="guide-title">What's under your street?</h2>
-    <p>Times Square is where the map starts. Search any address or street corner in the ${cityCount} cities Subsola covers.${guide ? ' Each color is a utility from public records; tap a line to see where it came from.' : ''}</p>
+    <p>${startCity ? `The map opens in ${escapeHtml(startCity)}, the city Subsola covers nearest you.` : 'Times Square is where the map starts.'} Search any address or street corner in the ${cityCount} cities Subsola covers.${guide ? ' Each color is a utility from public records; tap a line to see where it came from.' : ''}</p>
     <div class="guide-actions">
       <button class="pill pill-ink" data-action="look-up">Look up an address</button>${
         guide
@@ -271,12 +276,13 @@ export const homeCard = ({
   region,
   otherCorners = [],
   start = false,
+  startCity,
   cityCount = 0,
   pdfOffer = false,
 }: HomeInput) => {
   const heading = `
     <span class="hood">${escapeHtml(neighborhood)}${beta ? betaTag(beta) : ''}</span>
-    <h1 class="card-title">${escapeHtml(title)}</h1>${beta ? betaReason(beta) : ''}${otherCornersLine(otherCorners)}${start ? startBlock(guide, cityCount) : guide ? guideBlock() : ''}`;
+    <h1 class="card-title">${escapeHtml(title)}</h1>${beta ? betaReason(beta) : ''}${otherCornersLine(otherCorners)}${start ? startBlock(guide, cityCount, startCity) : guide ? guideBlock() : ''}`;
 
   if (failed) {
     return `${heading}
