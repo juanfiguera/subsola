@@ -868,7 +868,7 @@ export const whatsUnderText = (
             ? ` No excavation permits on this block, only permits to open its manholes or use the street${years}.${filers}`
             : ` ${main.permitsOnBlock} ${main.permitsOnBlock === 1 ? 'permit' : 'permits'} on this block${years}.${filers}`;
     lines.push(
-      `- ${main.label}${which}${size}: about ${main.distanceFromLotLineFt} ft from the lot line as drawn, ${depthText(main.depth)}.${where} Position from: ${main.placedBy}. Confidence: ${main.confidence}.${permits}`,
+      `- ${main.label}${which}${size}: about ${main.distanceFromLotLineFt} ft from the lot line as drawn, ${depthText(main.depth)}.${where} Position from: ${main.placedBy.replace(/\.$/, '')}. Confidence: ${main.confidence}.${permits}`,
     );
   }
   // Text only, like other work: clients that cached the 1.6 output schema reject a new field.

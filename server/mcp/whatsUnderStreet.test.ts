@@ -68,7 +68,7 @@ const answerFor = (bbl: string) => {
 };
 
 describe('whats_under describes the street out front', () => {
-  // 13 East 17th Street, on the south side of the street, mid-block.
+  // 13 East 17th Street, on the north side of the street (odd numbers are), mid-block.
   const { report, structured, text } = answerFor('1008460012');
 
   it('names the street, the way the section looks and its width', () => {
@@ -96,6 +96,10 @@ describe('whats_under describes the street out front', () => {
     expect(whatsUnderOutput.parse(structured)).toEqual(structured);
     expect(JSON.stringify(structured)).not.toContain('report=1');
     expect(text.trim().split('\n').at(-2)).toBe(`See this spot on Subsola: ${structured.mapUrl}`);
+  });
+  it('never ends a sentence twice, on any lot of the fixture', () => {
+    const lots = [...new Set(records.serviceLots.map((lot) => lot.bbl))];
+    for (const bbl of lots) expect(answerFor(bbl).text).not.toMatch(/\.\. /);
   });
 });
 
