@@ -765,7 +765,12 @@ export const whatsUnderText = (
     lines.push(
       `- Nearest lines farther off: ${answer.fartherLines.map((line) => `${line.label.toLowerCase()} about ${line.distanceFromLotLineFt} ft away (${line.placedFrom === 'owner map' ? "from the owner's map" : line.placedFrom === 'permits' ? 'from permits' : 'inferred'})`).join('; ')}. The city's point for this address may sit well back from the street, on the building.`,
     );
+  // A street can carry two lines of a kind (both sides, or a trunk beside the local main); each
+  // says which it is, nearest first, so two "Water" lines don't read as a repeat.
+  const ofLabel = (label: string) => answer.utilities.filter((main) => main.label === label);
   for (const main of answer.utilities) {
+    const same = ofLabel(main.label);
+    const which = same.length > 1 ? ` (${same.indexOf(main) + 1} of ${same.length})` : '';
     const size = main.diameterIn ? `, ${main.diameterIn} in` : '';
     const years = main.permitYears ? ` (${main.permitYears})` : '';
     const filers = main.permittees.length
@@ -786,7 +791,7 @@ export const whatsUnderText = (
             ? ` No excavation permits on this block, only permits to open its manholes or use the street${years}.${filers}`
             : ` ${main.permitsOnBlock} ${main.permitsOnBlock === 1 ? 'permit' : 'permits'} on this block${years}.${filers}`;
     lines.push(
-      `- ${main.label}${size}: about ${main.distanceFromLotLineFt} ft from the lot line as drawn, ${depthText(main.depth)}. Position from: ${main.placedBy}. Confidence: ${main.confidence}.${permits}`,
+      `- ${main.label}${which}${size}: about ${main.distanceFromLotLineFt} ft from the lot line as drawn, ${depthText(main.depth)}. Position from: ${main.placedBy}. Confidence: ${main.confidence}.${permits}`,
     );
   }
   // Text only, like other work: clients that cached the 1.6 output schema reject a new field.

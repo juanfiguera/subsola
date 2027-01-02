@@ -313,6 +313,166 @@ describe('buildLotReport', () => {
   });
 });
 
+describe('buildLotReport across the street', () => {
+  // A street along x = 10 in front of the lot line at the origin; water's service runs east.
+  const crossStreet = (ref: string, utility: PipeRun['utility'], y: number): PipeRun => ({
+    ...run(ref, utility, 0),
+    path: [
+      [-40, y],
+      [40, y],
+    ],
+  });
+  const groups = Array.from({ length: 8 }, () => group([permit('X', '2024-01-01', 'CREW')]));
+
+  it('lists every line the cut crosses, far side and second mains included, by distance', () => {
+    const { mains } = buildLotReport(
+      input({
+        runs: [
+          run('permit-0', 'water', 11),
+          run('permit-1', 'water', 18),
+          run('permit-2', 'gas', 8),
+          run('permit-3', 'gas', 21),
+        ],
+        groups,
+      }),
+    );
+    expect(mains.map((m) => [m.utility, m.ref, Math.round(m.distanceM)])).toEqual([
+      ['gas', 'permit-2', 8],
+      ['water', 'permit-0', 11],
+      ['water', 'permit-1', 18],
+      ['gas', 'permit-3', 21],
+    ]);
+  });
+
+  it('keeps one line of a kind filed twice a meter apart, the nearer one', () => {
+    const { mains } = buildLotReport(
+      input({
+        runs: [
+          run('permit-0', 'water', 11),
+          run('permit-1', 'water', 12),
+          run('permit-2', 'gas', 8),
+        ],
+        groups,
+      }),
+    );
+    expect(mains.map((m) => m.ref)).toEqual(['permit-2', 'permit-0']);
+  });
+
+  it("prefers the owner's mapped route over a permit lane on it", () => {
+    const mapped = {
+      id: 'dc-1',
+      utility: 'water' as const,
+      depthFt: null,
+      use: null,
+      address: null,
+      source: 'dcMains' as const,
+      diameterIn: 12,
+      material: null,
+      installedYear: null,
+      line: { type: 'MultiLineString' as const, coordinates: [] },
+    };
+    const { mains } = buildLotReport(
+      input({
+        runs: [
+          run('permit-0', 'water', 11),
+          { ...run('main-0', 'water', 18), surveyed: mapped },
+          { ...run('main-1', 'water', 19), surveyed: { ...mapped, id: 'dc-2' } },
+          run('permit-1', 'water', 19.5),
+        ],
+        groups,
+      }),
+    );
+    expect(mains.map((m) => m.ref)).toEqual(['permit-0', 'main-0']);
+  });
+
+  it("leaves out a cross street's line and keeps a storm drain apart from the sewer", () => {
+    const sd = (id: string, use: string, source: 'sdSewers' | 'sdStormDrains') => ({
+      id,
+      utility: 'sewer' as const,
+      depthFt: null,
+      use,
+      address: null,
+      source,
+      diameterIn: 8,
+      material: null,
+      installedYear: null,
+      line: { type: 'MultiLineString' as const, coordinates: [] },
+    });
+    const { mains } = buildLotReport(
+      input({
+        runs: [
+          run('permit-0', 'water', 11),
+          run('permit-3', 'gas', 8),
+          crossStreet('permit-1', 'gas', 14),
+          crossStreet('permit-2', 'water', 16),
+          { ...run('main-0', 'sewer', 9), surveyed: sd('s', 'sanitary', 'sdSewers') },
+          { ...run('main-1', 'sewer', 14), surveyed: sd('s2', 'sanitary', 'sdSewers') },
+          { ...run('main-2', 'sewer', 15), surveyed: sd('d', 'storm', 'sdStormDrains') },
+          { ...run('main-3', 'sewer', 15.5), surveyed: sd('d2', 'storm', 'sdStormDrains') },
+        ],
+        groups,
+      }),
+    );
+    expect(mains.map((m) => m.ref)).toEqual(['permit-3', 'main-0', 'permit-0', 'main-1', 'main-2']);
+    // The cross street's gas is still the nearest gas, as before.
+    const gas = buildLotReport(input({ runs: [crossStreet('permit-1', 'gas', 14)], groups }));
+    expect(gas.mains.map((m) => m.ref)).toEqual(['permit-1']);
+  });
+
+  it("leaves a corner lot's cross street out of its cut, nearer though its lines are", () => {
+    // The lot's service runs east to its own street; the cross street passes 4 to 6 m south.
+    const { mains } = buildLotReport(
+      input({
+        runs: [
+          crossStreet('permit-3', 'water', 5),
+          crossStreet('permit-4', 'gas', 4),
+          run('permit-0', 'water', 11),
+          run('permit-2', 'gas', 8),
+        ],
+        groups,
+      }),
+    );
+    expect(mains.map((m) => [m.utility, m.ref])).toEqual([
+      ['gas', 'permit-2'],
+      ['water', 'permit-0'],
+    ]);
+  });
+
+  it("keeps a utility's nearest line when none of its lines crosses the cut", () => {
+    const { mains } = buildLotReport(
+      input({
+        runs: [
+          crossStreet('permit-3', 'water', 5),
+          crossStreet('permit-4', 'telecom', 6),
+          run('permit-0', 'water', 11),
+        ],
+        groups,
+      }),
+    );
+    expect(mains.map((m) => [m.utility, m.ref])).toEqual([
+      ['telecom', 'permit-4'],
+      ['water', 'permit-0'],
+    ]);
+  });
+
+  it('names, faces and measures the street where centerlines and curbs are given', () => {
+    const line = (x: number) =>
+      [
+        [x, -60],
+        [x, 60],
+      ] as [number, number][];
+    const report = buildLotReport(
+      input({
+        address: '25-87 37 STREET',
+        streets: [{ label: '37 ST', paths: [line(12)] }],
+        curbs: [line(4), line(20)],
+      }),
+    );
+    expect(report.across).toEqual({ street: '37th St', looking: 'north', farCurbM: 20 });
+    expect(buildLotReport(input()).across).toBeUndefined();
+  });
+});
+
 describe('labelRows', () => {
   it('drops a label to the next row only when it would overlap', () => {
     // Electric and telecom 40 px apart with 180 px labels; water far to the right.

@@ -12,7 +12,8 @@ import type { UtilityKind } from './utilities';
 import { closestOnPolyline, distance2, type Vec2 } from './scene/local';
 import { isStormDrain, type SurveyedMain } from './sources/mains';
 import { addressMatchKey, type SubdivisionStreet } from './sources/streets';
-import type { LotLine } from './frontage';
+import { streetOfAddress, type LotLine, type NamedStreetPaths } from './frontage';
+import { crossesCut, outwardOf, streetAcross } from './streetAcross';
 
 /** One utility's line in the street in front of the lot, as the map draws it. */
 export interface MainOutFront {
@@ -47,13 +48,29 @@ export interface NearbyFixture {
   distanceM: number;
 }
 
+/** The street out front, seen as a cut across it from this lot's side. */
+export interface StreetAcross {
+  /** The street's name, as the city labels it. */
+  street: string | null;
+  /** The way a reader faces with this lot on their left, as a compass word: "north", "southwest". */
+  looking: string | null;
+  /** From the lot line to the curb across the street, where the city maps its curbs. */
+  farCurbM: number | null;
+}
+
 export interface LotReport {
   /** Where everything is measured from, and how that was decided. */
   lotLine: LotLine;
+  /** Set where the street's name, direction or far curb are known. */
+  across?: StreetAcross;
   bbl: string | null;
   water: ServiceLine | null;
   sewer: ServiceLine | null;
   connectionPermits: ConnectionPermit[];
+  /**
+   * The nearest line of each utility, then every other line the cut across the street crosses
+   * (the far side's, a second main), nearest first. One kind can appear more than once.
+   */
   mains: MainOutFront[];
   /** Permits open on the blocks out front today. */
   live: PermitRecord[];
@@ -88,6 +105,21 @@ export interface LotReportInput {
   frontage?: LotLine | null;
   /** The address point, in the frame's meters; the frame's origin unless the view moved on. */
   origin?: Vec2;
+  /**
+   * Street centerlines and curbs in the frame's meters, to name and measure the street out front
+   * (`across`). Without either, the report has no `across`.
+   */
+  streets?: NamedStreetPaths[];
+  curbs?: Vec2[][];
+  /** How far the local street grid's north is turned from true north (localGrid.ts). */
+  localNorthDeg?: number;
+}
+
+interface InReach {
+  run: PipeRun;
+  distanceM: number;
+  /** The run's point nearest the lot line. */
+  closest: Vec2;
 }
 
 // About a wide street from the lot line: a line farther than this belongs to another street.
@@ -106,6 +138,18 @@ const SIDE_SEWER_REACH_M = 15;
 // its address point, so the nearest one can sit farther off and still serve this lot.
 const HOUSE_CONNECTION_REACH_M = 30;
 const REPORTED_FIXTURES: AssetKind[] = ['hydrant', 'catch-basin', 'manhole'];
+// Two lines of one kind closer than this across the cut are one line filed twice: a block's run
+// split where its permits were grouped apart, or a permit lane over the owner's mapped route.
+// Drawn lanes of different utilities are kept 1.2 m apart (LANE_GAP_M), and two real mains of
+// one utility in a street sit on opposite sides or a lane or more apart, several meters.
+const SAME_LINE_M = 2;
+
+// Storm drains and recycled water are lines of their own kind, apart from sewer and water.
+const lineKind = (run: PipeRun) =>
+  `${run.utility}|${isStormDrain(run.surveyed) ? 'storm' : run.surveyed?.use === 'recycled' ? 'recycled' : ''}`;
+
+// The owner's map first, then permits, then a line carried on or drawn by rule with no record.
+const authority = (run: PipeRun) => (run.surveyed ? 0 : run.assumed || run.subdivision ? 2 : 1);
 
 /**
  * Everything the public record says about one lot and the street in front of it. The lot line
@@ -129,31 +173,84 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
       ? DEN_FRONT_REACH_M
       : FRONT_REACH_M;
 
-  const nearest = new Map<UtilityKind, { run: PipeRun; distanceM: number }>();
-  // The nearest mapped main of each utility: San Diego maps both its water and its sewers. Its
-  // storm drains and recycled water get rows of their own, so they don't stand in for the
-  // sewer or the water main that serve the lot.
-  const surveyed = new Map<string, { run: PipeRun; distanceM: number }>();
+  const inReach: InReach[] = [];
   for (const run of input.runs) {
     // A building's own sewer isn't a main out front.
     if (run.surveyed?.use === 'side') continue;
-    const { distance } = closestOnPolyline(run.path, lotLine);
-    // Its own row: a street can have a large main and the smaller one that serves the lot.
-    if (run.surveyed) {
-      const key = `${run.utility}|${isStormDrain(run.surveyed) || run.surveyed.use === 'recycled' ? run.surveyed.source : ''}`;
-      const best = surveyed.get(key);
-      if (distance <= reach && (!best || distance < best.distanceM))
-        surveyed.set(key, { run, distanceM: distance });
+    const { distance, point } = closestOnPolyline(run.path, lotLine);
+    if (distance <= reach) inReach.push({ run, distanceM: distance, closest: point });
+  }
+  const closestOfAll = [...inReach].sort((a, b) => a.distanceM - b.distanceM)[0];
+  const outward = outwardOf(lotLine, placedBy, closestOfAll?.closest ?? null);
+  const crosses = (found: InReach) =>
+    outward !== null && crossesCut(lotLine, outward, found.run.path, found.closest);
+
+  // The nearest line of each utility the cut crosses: a report is one cut across one street, so
+  // at a corner the cross street's lines aren't in it. A utility none of whose lines the cut
+  // crosses keeps its nearest line, so a lot the cut test misreads loses nothing it had. San
+  // Diego maps both its water and its sewers, so a mapped main gets a row of its own beside the
+  // permits' line (a street can have a large main and the smaller one that serves the lot), and
+  // its storm drains and recycled water rows apart from the sewer and water main.
+  const byKey = new Map<string, { nearest: InReach; crossing?: InReach }>();
+  for (const found of inReach) {
+    const { run, distanceM } = found;
+    const key = run.surveyed
+      ? `surveyed|${run.utility}|${isStormDrain(run.surveyed) || run.surveyed.use === 'recycled' ? run.surveyed.source : ''}`
+      : run.utility;
+    const best = byKey.get(key);
+    const crossing = crosses(found) ? found : undefined;
+    if (!best) {
+      byKey.set(key, { nearest: found, ...(crossing ? { crossing } : {}) });
       continue;
     }
-    const best = nearest.get(run.utility);
-    if (distance <= reach && (!best || distance < best.distanceM))
-      nearest.set(run.utility, { run, distanceM: distance });
+    if (distanceM < best.nearest.distanceM) best.nearest = found;
+    if (crossing && (!best.crossing || distanceM < best.crossing.distanceM))
+      best.crossing = crossing;
+  }
+  // Permits' lines first, then mapped mains, as they were listed before the cut was read.
+  const entries = [...byKey.entries()].sort(
+    ([a], [b]) => Number(a.startsWith('surveyed|')) - Number(b.startsWith('surveyed|')),
+  );
+  const kept = entries.map(([, best]) => best.crossing ?? best.nearest);
+  // Past the nearest of each, every other line the cut across the street crosses: the far side's
+  // lines and a second main of one utility. The owner's own map outranks permits, and permits
+  // outrank a line carried on from the rest of the street.
+  if (outward) {
+    const others = inReach
+      .filter((found) => !kept.includes(found))
+      .filter(crosses)
+      .sort((a, b) => authority(a.run) - authority(b.run) || a.distanceM - b.distanceM);
+    for (const found of others) {
+      const kind = lineKind(found.run);
+      if (
+        kept.some(
+          (line) =>
+            lineKind(line.run) === kind && Math.abs(line.distanceM - found.distanceM) < SAME_LINE_M,
+        )
+      )
+        continue;
+      kept.push(found);
+    }
   }
 
   const groupOf = (ref: string) => input.groups[Number(ref.slice('permit-'.length))];
-  const mains = [...nearest.values()]
+  const mains = kept
     .flatMap(({ run, distanceM }): MainOutFront[] => {
+      if (run.surveyed)
+        return [
+          {
+            utility: run.utility,
+            ref: run.ref,
+            distanceM,
+            digSpots: 0,
+            assumed: false,
+            digs: 0,
+            firstYear: null,
+            lastYear: null,
+            permittees: [],
+            surveyed: run.surveyed,
+          },
+        ];
       if (run.assumed)
         return [
           {
@@ -194,20 +291,6 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
         },
       ];
     })
-    .concat(
-      [...surveyed.values()].map(({ run, distanceM }) => ({
-        utility: run.utility,
-        ref: run.ref,
-        distanceM,
-        digSpots: 0,
-        assumed: false,
-        digs: 0,
-        firstYear: null,
-        lastYear: null,
-        permittees: [],
-        surveyed: run.surveyed,
-      })),
-    )
     .sort((a, b) => a.distanceM - b.distanceM);
 
   const frontRefs = new Set(mains.map((main) => main.ref));
@@ -256,8 +339,22 @@ export const buildLotReport = (input: LotReportInput): LotReport => {
       nearbySideSewer = { main: run.surveyed, distanceM: distance };
   }
 
+  const across =
+    input.streets || input.curbs
+      ? streetAcross({
+          lotLine,
+          outward,
+          streets: input.streets ?? [],
+          curbs: input.curbs ?? [],
+          addressStreet: input.address ? streetOfAddress(input.address) : null,
+          frontageStreet: lotLineFrom.street,
+          ...(input.localNorthDeg ? { localNorthDeg: input.localNorthDeg } : {}),
+        })
+      : null;
+
   return {
     lotLine: lotLineFrom,
+    ...(across && (across.street || across.looking || across.farCurbM !== null) ? { across } : {}),
     sideSewer,
     nearbySideSewer,
     bbl: input.bbl ?? null,

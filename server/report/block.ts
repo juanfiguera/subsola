@@ -98,12 +98,15 @@ const wanted = (lot: ServiceLot, asked: string[]) =>
 /** The lines out front of every lot, each kind once, with how many lots it runs past. */
 export const linesAlong = (reports: Pick<WhatsUnder, 'utilities'>[]): BlockLine[] => {
   const lines = new Map<string, BlockLine>();
-  for (const report of reports)
+  for (const report of reports) {
+    // A lot can front two lines of one kind (both sides of the street); it fronts the kind once.
+    const counted = new Set<string>();
     for (const utility of report.utilities) {
       const key = `${utility.utility}|${utility.label}|${utility.placement}`;
       const seen = lines.get(key);
       if (seen) {
-        seen.lotsFronting += 1;
+        if (!counted.has(key)) seen.lotsFronting += 1;
+        counted.add(key);
         seen.nearestFt = Math.min(seen.nearestFt, utility.distanceFromLotLineFt);
         // The count and its years come from the same lot's frontage. Taking the largest count from
         // one lot and the years from another printed "157 permits, 1993 to 2002" beside 2026 permits.
@@ -128,7 +131,9 @@ export const linesAlong = (reports: Pick<WhatsUnder, 'utilities'>[]): BlockLine[
         permitsOnBlock: utility.permitsOnBlock,
         permitYears: utility.permitYears,
       });
+      counted.add(key);
     }
+  }
   return [...lines.values()].sort(
     (a, b) => b.lotsFronting - a.lotsFronting || a.nearestFt - b.nearestFt,
   );

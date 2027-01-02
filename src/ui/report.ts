@@ -1,4 +1,4 @@
-import type { LotReport, MainOutFront } from '../report';
+import type { LotReport, MainOutFront, StreetAcross } from '../report';
 import { lotLineNote } from '../frontage';
 import { CITY_CREDITS, linkCredit, NOT_ENDORSED, OSM_CREDIT } from '../attribution';
 import { lotName, type Region } from '../regions';
@@ -30,6 +30,7 @@ import { depthStandards, FEET_TO_METERS, describeDepth, formatFeet } from '../de
 import { RECYCLED_WATER, UTILITY_STYLES } from '../utilities';
 import { isRecycled, isStormDrain, type SurveyedMain } from '../sources/mains';
 import { escapeHtml, ownerName, titleCase } from './dom';
+import { streetQr } from './streetQr';
 import {
   CURB_VALVE_FAQ,
   houseSewerSummary,
@@ -381,8 +382,41 @@ const warningCallout = (html: string, modifier: string) =>
   `<div class="report-warning ${modifier}" role="note">${WARNING_ICON}<p>${html}</p></div>`;
 
 // The top leaves room for the lot, sidewalk and street bands and their names above them.
-const SECTION = { width: 680, height: 318, left: 70, right: 24, top: 52, bottom: 40 };
+// The bottom holds the distance ticks and the axis's name under them.
+interface SectionLayout {
+  width: number;
+  height: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+const WIDE_SECTION: SectionLayout = {
+  width: 680,
+  height: 344,
+  left: 70,
+  right: 24,
+  top: 52,
+  bottom: 66,
+};
+// For a phone: the same drawing in fewer units across, so its type scales down less and stays
+// readable at a phone's width.
+const NARROW_SECTION: SectionLayout = {
+  width: 420,
+  height: 380,
+  left: 46,
+  right: 12,
+  top: 52,
+  bottom: 66,
+};
 const ZONE_BAND_PX = 18;
+// How close two lines with no published depth can be before they share one callout: about the
+// width of its "unknown" label.
+const UNKNOWN_LABEL_PX = 48;
+// The spacing of numbers side by side in one callout.
+const CALLOUT_GAP_PX = 22;
+// Average advance of the 11px depth labels beside each circle.
+const DEPTH_CHAR_PX = 6.2;
 // Average advance of the 12px semibold label face; generous, so estimates err toward a new row.
 const LABEL_CHAR_PX = 6.6;
 
@@ -421,9 +455,6 @@ const mainLabel = (main: MainOutFront) =>
 const mainColor = (main: MainOutFront) =>
   isRecycled(main.surveyed) ? RECYCLED_WATER.color : UTILITY_STYLES[main.utility].color;
 
-const pipeLabel = (main: MainOutFront, shallowestFt: number) =>
-  `${mainLabel(main)}, ${formatFeet(shallowestFt)}`;
-
 interface Box {
   x0: number;
   x1: number;
@@ -436,6 +467,8 @@ export interface DotLabel {
   x: number;
   y: number;
   width: number;
+  /** How far a label of more than one line runs below its first baseline. */
+  below?: number;
 }
 
 export interface PlacedLabel {
@@ -458,16 +491,18 @@ const LABEL_SPOTS = [0, -12, 12, -24, 24].flatMap((dy) =>
 );
 
 /**
- * Where each dot's label goes so it clears the plot's edges, the other dots and labels, and,
- * where it can, the other pipes' depth bars. Each label takes the first spot that clears all of
+ * Where each dot's label goes so it clears the plot's edges, the other dots and labels, anything in
+ * `avoid`, and, where it can, the other pipes' lines down from the surface. Each label takes the first spot that clears all of
  * them; failing that, the one crossing the fewest bars; failing that, the one overlapping least.
  */
 export const placeDotLabels = (
   dots: DotLabel[],
   bars: { x: number; y0: number; y1: number }[],
   plot: Box,
+  // Other marks a label must not sit on, such as the lot's service lines.
+  avoid: Box[] = [],
 ): PlacedLabel[] => {
-  const placed: Box[] = [];
+  const placed: Box[] = [...avoid];
   const dotBoxes = dots.map((dot) => ({
     x0: dot.x - 8,
     x1: dot.x + 8,
@@ -482,7 +517,7 @@ export const placeDotLabels = (
         x0: anchor === 'start' ? x : x - dot.width,
         x1: anchor === 'start' ? x + dot.width : x,
         y0: baseline - 11,
-        y1: baseline + 3,
+        y1: baseline + 3 + (dot.below ?? 0),
       };
       const clash =
         outside(box, plot) +
@@ -508,169 +543,347 @@ export const placeDotLabels = (
   });
 };
 
+/** Each line's number in the drawing and the table: 1 nearest the lot, counting out. */
+const lineNumbers = (report: LotReport) =>
+  new Map(
+    [...report.mains]
+      .sort((a, b) => a.distanceM - b.distanceM)
+      .map((main, index) => [main, index + 1] as const),
+  );
+
+const numberMark = (main: MainOutFront, numbers: Map<MainOutFront, number>) =>
+  `<span class="report-line-number" style="--accent:${mainColor(main)}">${numbers.get(main)}</span>`;
+
+/**
+ * The drawing's warning, read before the drawing: the one action first, in a line that reads at
+ * a glance, then why it matters, then each way the drawing can be wrong as its own short point.
+ */
+const drawingWarning = (region: Region) =>
+  `<div class="report-warning report-warning-drawing" role="note">${WARNING_ICON}
+    <p class="report-warning-head">Stop! <a href="${region.markout.url}" target="_blank" rel="noopener">Call 811</a> before you dig.</p>
+    <p class="report-warning-lead">Striking an underground utility line could result in death or serious injury. The call is free. Make it at least ${escapeHtml(region.markout.notice)} ahead, and wait for the utilities to mark their lines on the ground.</p>
+    <ul class="report-warning-list">
+      <li>This drawing is our best guess from public records. It does not replace having the utilities mark their lines.</li>
+      <li>Some lines may be missing. Private lines, and lines whose owners keep their records private, are not shown.</li>
+      <li>A line may be shallower, deeper or off to one side of where it is drawn.</li>
+      <li>Pipe sizes are not drawn to scale. A large water main and a small gas line look the same.</li>
+      <li>Before using machines, dig by hand or with a vacuum truck to find each line.</li>
+    </ul>
+  </div>`;
+
+/** Which street the drawing cuts and which way it looks, so it can be matched to the ground. */
+const figureTitle = (across: StreetAcross | undefined) => {
+  if (!across?.street && !across?.looking) return '';
+  const street = across.street
+    ? `Section across ${escapeHtml(across.street)}`
+    : 'Section across the street';
+  const looking = across.looking ? `, looking ${across.looking}` : '';
+  return `<p class="report-figure-title"><strong>${street}${looking}.</strong> This lot is on the left.</p>`;
+};
+
+/** A depth the way a drawing writes it: 3'5", or 5' on the foot. */
+const shortFeet = (feet: number) => {
+  const whole = Math.floor(feet);
+  const inches = Math.round((feet - whole) * 12);
+  return inches ? `${whole}'${inches}"` : `${whole}'`;
+};
+
+/**
+ * The depth the drawing shows for a line: one its owner measured and published, else the
+ * shallowest its owner's standard allows, else none, with how deep it could be.
+ */
+const shownDepth = (
+  main: MainOutFront,
+): { kind: 'measured' | 'min'; ft: number } | { kind: 'unknown'; deepestFt: number } | null => {
+  if (main.surveyed?.depthFt) return { kind: 'measured', ft: main.surveyed.depthFt };
+  const standard = depthStandards()[main.utility];
+  if (!standard) return null;
+  return standard.basis === 'unknown'
+    ? { kind: 'unknown', deepestFt: standard.deepestFt }
+    : { kind: 'min', ft: standard.shallowestFt };
+};
+
+/** Both curbs in feet from the lot line; the far one only when the near one is known too. */
+const curbsFt = (report: LotReport) => {
+  const curb = curbDistanceM(report);
+  const curbFt = curb !== null ? curb / FEET_TO_METERS : null;
+  const farCurbFt =
+    curbFt !== null && report.across?.farCurbM ? report.across.farCurbM / FEET_TO_METERS : null;
+  return { curbFt, farCurbFt };
+};
+
+/** A line past the middle of the street is measured from the far curb, the one nearer to it. */
+const onFarSideOf = (report: LotReport, main: MainOutFront) => {
+  const { curbFt, farCurbFt } = curbsFt(report);
+  return (
+    curbFt !== null &&
+    farCurbFt !== null &&
+    main.distanceM / FEET_TO_METERS > (curbFt + farCurbFt) / 2
+  );
+};
+
+/**
+ * Where a line runs across the street: under which strip, and how far from the nearer curb, the
+ * edge a crew can see and tape from. Null where the curb isn't known.
+ */
+const placeOf = (report: LotReport, main: MainOutFront) => {
+  const { curbFt, farCurbFt } = curbsFt(report);
+  if (curbFt === null) return null;
+  const far = onFarSideOf(report, main);
+  const ft = main.distanceM / FEET_TO_METERS;
+  const at = far ? farCurbFt! : curbFt;
+  const off = Math.round(Math.abs(ft - at));
+  // Behind a curb is its sidewalk side: toward this lot for the near curb, away for the far one.
+  const behind = far ? ft > at : ft < at;
+  return {
+    under: off < 1 ? 'Curb line' : behind ? (far ? 'Far sidewalk' : 'Sidewalk') : 'Street',
+    fromCurb: off < 1 ? 'At curb' : `${off} ft${far ? ' (far curb)' : ''}`,
+  };
+};
+
 export const sectionDrawing = (report: LotReport, region: Region) => {
   const mains = report.mains;
   if (!mains.length) return '';
   const curb = curbDistanceM(report);
-  const reachFt = Math.max(...mains.map((m) => m.distanceM), curb ?? 0) / FEET_TO_METERS + 6;
-  const depthFt = 10;
-  // The farthest pipe's label runs right of its dot, so the plot ends early enough to fit it.
-  const farthest = mains.reduce((far, main) => (main.distanceM > far.distanceM ? main : far));
-  const farthestLabel = depthStandards()[farthest.utility];
-  const labelRoom =
-    farthestLabel && farthestLabel.basis !== 'unknown'
-      ? 12 + pipeLabel(farthest, farthestLabel.shallowestFt).length * LABEL_CHAR_PX
-      : 0;
-  const plotWidth = SECTION.width - SECTION.left - Math.max(SECTION.right, labelRoom);
-  const plotHeight = SECTION.height - SECTION.top - SECTION.bottom;
-  const x = (ft: number) => SECTION.left + (ft / reachFt) * plotWidth;
-  const y = (ft: number) => SECTION.top + (Math.min(ft, depthFt) / depthFt) * plotHeight;
-  const ftOf = (m: number) => m / FEET_TO_METERS;
-
-  // No 0 ft label: the surface line and the lot sit there.
-  const depthTicks = [2, 4, 6, 8, 10]
-    .map(
-      (ft) =>
-        `<line class="grid" x1="${SECTION.left}" x2="${SECTION.width - SECTION.right}" y1="${y(ft)}" y2="${y(ft)}"/><text class="tick" x="${SECTION.left - 8}" y="${y(ft) + 4}" text-anchor="end">${ft} ft</text>`,
-    )
-    .join('');
-  const step = reachFt > 60 ? 20 : 10;
-  const distanceTicks = Array.from({ length: Math.floor(reachFt / step) + 1 }, (_, i) => i * step)
-    .map(
-      (ft) =>
-        `<text class="tick" x="${x(ft)}" y="${SECTION.height - 14}" text-anchor="middle">${ft} ft</text>`,
-    )
-    .join('');
-
-  // Lot, sidewalk and street each get their own band above the surface line, told apart by fill
-  // and pattern as well as their names, and never in a utility color.
-  const bandTop = SECTION.top - ZONE_BAND_PX;
-  const plotEnd = SECTION.width - SECTION.right;
-  const curbX = curb !== null ? x(ftOf(curb)) : null;
-  const zoneLabel = (text: string, at: number, anchor: 'start' | 'middle') =>
-    `<text class="place" x="${at}" y="${bandTop - 6}" text-anchor="${anchor}">${text}</text>`;
-  const sidewalkWidth = 'Sidewalk'.length * LABEL_CHAR_PX;
-  // A narrow sidewalk's name starts at the lot line and pushes the street's name along after it.
-  const sidewalkFits = curbX !== null && curbX - SECTION.left >= sidewalkWidth + 8;
-  const zones =
-    curbX !== null
-      ? `<rect class="zone-sidewalk" x="${SECTION.left}" y="${bandTop}" width="${curbX - SECTION.left}" height="${ZONE_BAND_PX}"/>
-         <rect class="zone-street" x="${curbX}" y="${bandTop}" width="${plotEnd - curbX}" height="${ZONE_BAND_PX}"/>
-         <line class="curb" x1="${curbX}" x2="${curbX}" y1="${bandTop - 2}" y2="${SECTION.top}"/>
-         ${sidewalkFits ? zoneLabel('Sidewalk', (SECTION.left + curbX) / 2, 'middle') : zoneLabel('Sidewalk', SECTION.left + 4, 'start')}
-         ${zoneLabel('Street', sidewalkFits ? curbX + 6 : Math.max(curbX + 6, SECTION.left + 16 + sidewalkWidth), 'start')}`
-      : `<rect class="zone-sidewalk" x="${SECTION.left}" y="${bandTop}" width="${plotEnd - SECTION.left}" height="${ZONE_BAND_PX}"/>
-         ${zoneLabel('Sidewalk and street', SECTION.left + 4, 'start')}`;
-  const surface = `
-    <defs>
-      <pattern id="lot-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <line class="hatch" x1="0" y1="0" x2="0" y2="6"/>
-      </pattern>
-    </defs>
-    <rect class="zone-lot" x="0" y="${bandTop}" width="${SECTION.left}" height="${ZONE_BAND_PX}"/>
-    <rect x="0" y="${bandTop}" width="${SECTION.left}" height="${ZONE_BAND_PX}" fill="url(#lot-hatch)"/>
-    ${zoneLabel('Lot', SECTION.left / 2, 'middle')}
-    ${zones}
-    <line class="surface" x1="0" x2="${plotEnd}" y1="${SECTION.top}" y2="${SECTION.top}"/>
-    <line class="lot-line" x1="${SECTION.left}" x2="${SECTION.left}" y1="${bandTop - 2}" y2="${SECTION.height - SECTION.bottom}"/>`;
-
-  // The lot's own lines run from the lot line out to their mains.
-  const serviceLines = [report.water, report.sewer]
-    .flatMap((line) => {
-      // The lot's service taps its own utility's main, never a storm drain or recycled water.
-      const main = line && mains.find((m) => m.utility === line.utility && !isOwnLine(m));
-      if (!line || !main) return [];
-      const depth = depthStandards()[line.utility]!.shallowestFt;
-      return [
-        `<line class="service" style="--accent:${UTILITY_STYLES[line.utility].color}" x1="${SECTION.left}" x2="${x(ftOf(main.distanceM))}" y1="${y(depth)}" y2="${y(depth)}"/>`,
-      ];
-    })
-    .join('');
-
-  const unknownText = (main: MainOutFront) => `${mainLabel(main)}, depth not published`;
-  const unknowns = mains.filter((main) => depthStandards()[main.utility]?.basis === 'unknown');
-  const plotRight = SECTION.width - SECTION.right;
-  const unknownLabels = unknowns.map((main) => {
-    const width = unknownText(main).length * LABEL_CHAR_PX;
-    // Kept inside the plot, so a line near either edge doesn't push its label off the page.
-    const center = Math.min(
-      Math.max(x(ftOf(main.distanceM)), SECTION.left + width / 2),
-      plotRight - width / 2,
-    );
-    return { x: center, width };
-  });
-  const rows = labelRows(unknownLabels);
-
-  const known = mains.filter((main) => {
-    const basis = depthStandards()[main.utility]?.basis;
-    return basis !== undefined && basis !== 'unknown';
-  });
-  const placements = placeDotLabels(
-    known.map((main) => {
-      const standard = depthStandards()[main.utility]!;
-      return {
-        x: x(ftOf(main.distanceM)),
-        y: y(standard.shallowestFt),
-        width: pipeLabel(main, standard.shallowestFt).length * LABEL_CHAR_PX,
-      };
-    }),
-    mains.flatMap((main) => {
-      const standard = depthStandards()[main.utility];
-      return standard
-        ? [
-            {
-              x: x(ftOf(main.distanceM)),
-              y0: y(standard.shallowestFt),
-              y1: y(standard.deepestFt),
-            },
-          ]
-        : [];
-    }),
-    {
-      x0: SECTION.left + 4,
-      x1: SECTION.width - 2,
-      y0: SECTION.top + 4,
-      y1: SECTION.height - SECTION.bottom,
-    },
+  const { curbFt, farCurbFt } = curbsFt(report);
+  // Cities map curbs but not lot lines, so the far sidewalk is drawn as wide as the near one.
+  const farLotFt = farCurbFt !== null ? farCurbFt + curbFt! : null;
+  const reachFt = Math.max(
+    Math.max(...mains.map((m) => m.distanceM), curb ?? 0) / FEET_TO_METERS + 6,
+    farLotFt !== null ? farLotFt + 6 : 0,
   );
+  const depthFt = 10;
+  // Each line is numbered from this lot out, on the drawing and in the table under it, so two of
+  // one kind are told apart and no label has to sit beside a line it might be read against.
+  const numbers = lineNumbers(report);
+  // Drawn once per layout; ids carry the layout's name, since both copies sit in the page.
+  const drawingSvg = (SECTION: SectionLayout, id: string) => {
+    const plotWidth = SECTION.width - SECTION.left - SECTION.right;
+    const plotHeight = SECTION.height - SECTION.top - SECTION.bottom;
+    const x = (ft: number) => SECTION.left + (ft / reachFt) * plotWidth;
+    const y = (ft: number) => SECTION.top + (Math.min(ft, depthFt) / depthFt) * plotHeight;
+    const ftOf = (m: number) => m / FEET_TO_METERS;
 
-  const pipes = mains
-    .map((main) => {
-      const standard = depthStandards()[main.utility];
-      const color = mainColor(main);
-      const cx = x(ftOf(main.distanceM));
-      if (!standard) return '';
-      if (standard.basis === 'unknown') {
-        // Unpublished depth: the whole zone it could be in, not a point.
-        const index = unknowns.indexOf(main);
-        const labelY = y(standard.deepestFt) + 16 + rows[index]! * 14;
-        return `<g style="--accent:${color}">
-          <line class="range unknown" x1="${cx}" x2="${cx}" y1="${y(standard.shallowestFt)}" y2="${y(standard.deepestFt)}"/>
-          <text class="pipe-label" x="${unknownLabels[index]!.x}" y="${labelY}" text-anchor="middle">${unknownText(main)}</text>
+    // No 0 ft label: the surface line and the lot sit there.
+    const depthTicks = [2, 4, 6, 8, 10]
+      .map(
+        (ft) =>
+          `<line class="grid" x1="${SECTION.left}" x2="${SECTION.width - SECTION.right}" y1="${y(ft)}" y2="${y(ft)}"/><text class="tick" x="${SECTION.left - 8}" y="${y(ft) + 4}" text-anchor="end">${ft} ft</text>`,
+      )
+      .join('');
+    // Ordinate dimensions along the bottom, all from the lot line at 0: a tick and the distance in
+    // feet at each curb and under each line, so each position is read off one scale.
+    const baseY = SECTION.height - SECTION.bottom;
+    const ordinates = [
+      { at: 0, curb: false },
+      ...(curbFt !== null ? [{ at: curbFt, curb: true }] : []),
+      ...(farCurbFt !== null ? [{ at: farCurbFt, curb: true }] : []),
+      ...mains.map((main) => ({ at: ftOf(main.distanceM), curb: false })),
+    ].map((ordinate) => ({ ...ordinate, text: `${Math.round(ordinate.at)}` }));
+    // Each distance is written once: a line that rounds to the same foot as a curb, or as another
+    // line, keeps its tick but not a second copy of the number. Curbs come first, so theirs stays.
+    const written = ordinates.filter(
+      (ordinate, index) => ordinates.findIndex((other) => other.text === ordinate.text) === index,
+    );
+    const ordinateRows = labelRows(
+      written.map((ordinate) => ({ x: x(ordinate.at), width: ordinate.text.length * 7 + 2 })),
+      3,
+    );
+    const distanceTicks = ordinates
+      .map((ordinate) => {
+        const at = x(ordinate.at);
+        const index = written.indexOf(ordinate);
+        if (index === -1)
+          return `<line class="ordinate" x1="${at}" x2="${at}" y1="${baseY}" y2="${baseY + 5}"/>`;
+        const row = ordinateRows[index]!;
+        const textY = baseY + 16 + row * 13;
+        return `<line class="ordinate${ordinate.curb ? ' ordinate-curb' : ''}" x1="${at}" x2="${at}" y1="${baseY}" y2="${textY - 10}"/><text class="tick${ordinate.curb ? ' tick-curb' : ''}" x="${at}" y="${textY}" text-anchor="middle">${ordinate.text}</text>`;
+      })
+      .join('');
+    const distanceAxis = `<line class="baseline" x1="${SECTION.left}" x2="${SECTION.width - SECTION.right}" y1="${baseY}" y2="${baseY}"/><text class="axis-name" x="${(SECTION.left + SECTION.width - SECTION.right) / 2}" y="${SECTION.height - 8}" text-anchor="middle">Feet from the lot line${curbFt !== null ? ' (curbs in bold)' : ''}</text>`;
+
+    // Lot, sidewalk and street each get their own band above the surface line, told apart by fill
+    // and pattern as well as their names, and never in a utility color.
+    const bandTop = SECTION.top - ZONE_BAND_PX;
+    const plotEnd = SECTION.width - SECTION.right;
+    const curbX = curb !== null ? x(ftOf(curb)) : null;
+    const farCurbX = farCurbFt !== null ? x(farCurbFt) : null;
+    const farLotX = farLotFt !== null ? x(farLotFt) : null;
+    const zoneLabel = (text: string, at: number, anchor: 'start' | 'middle') =>
+      `<text class="place" x="${at}" y="${bandTop - 6}" text-anchor="${anchor}">${text}</text>`;
+    const sidewalkWidth = 'Sidewalk'.length * LABEL_CHAR_PX;
+    // A narrow sidewalk's name starts at the lot line and pushes the street's name along after it.
+    const sidewalkFits = curbX !== null && curbX - SECTION.left >= sidewalkWidth + 8;
+    const streetName = report.across?.street ?? 'Street';
+    // The longest of the names that fits between two edges, or none.
+    const fitted = (names: string[], from: number, to: number) => {
+      const name = names.find((text) => text.length * LABEL_CHAR_PX + 8 <= to - from);
+      return name ? zoneLabel(name, (from + to) / 2, 'middle') : '';
+    };
+    const zones =
+      curbX !== null && farCurbX !== null && farLotX !== null
+        ? `<rect class="zone-sidewalk" x="${SECTION.left}" y="${bandTop}" width="${curbX - SECTION.left}" height="${ZONE_BAND_PX}"/>
+           <rect class="zone-street" x="${curbX}" y="${bandTop}" width="${farCurbX - curbX}" height="${ZONE_BAND_PX}"/>
+           <rect class="zone-sidewalk" x="${farCurbX}" y="${bandTop}" width="${farLotX - farCurbX}" height="${ZONE_BAND_PX}"/>
+           <rect class="zone-lot" x="${farLotX}" y="${bandTop}" width="${plotEnd - farLotX}" height="${ZONE_BAND_PX}"/>
+           <rect x="${farLotX}" y="${bandTop}" width="${plotEnd - farLotX}" height="${ZONE_BAND_PX}" fill="url(#lot-hatch-${id})"/>
+           <line class="curb" x1="${curbX}" x2="${curbX}" y1="${bandTop - 2}" y2="${SECTION.top}"/>
+           <line class="curb" x1="${farCurbX}" x2="${farCurbX}" y1="${bandTop - 2}" y2="${SECTION.top}"/>
+           ${sidewalkFits ? zoneLabel('Sidewalk', (SECTION.left + curbX) / 2, 'middle') : zoneLabel('Sidewalk', SECTION.left + 4, 'start')}
+           ${fitted([`${streetName}, ${Math.round(farCurbFt! - curbFt!)} ft curb to curb`, `${Math.round(farCurbFt! - curbFt!)} ft curb to curb`, streetName], curbX, farCurbX)}
+           ${fitted(['Sidewalk, width assumed', 'Sidewalk'], farCurbX, farLotX)}`
+        : curbX !== null
+          ? `<rect class="zone-sidewalk" x="${SECTION.left}" y="${bandTop}" width="${curbX - SECTION.left}" height="${ZONE_BAND_PX}"/>
+           <rect class="zone-street" x="${curbX}" y="${bandTop}" width="${plotEnd - curbX}" height="${ZONE_BAND_PX}"/>
+           <line class="curb" x1="${curbX}" x2="${curbX}" y1="${bandTop - 2}" y2="${SECTION.top}"/>
+           ${sidewalkFits ? zoneLabel('Sidewalk', (SECTION.left + curbX) / 2, 'middle') : zoneLabel('Sidewalk', SECTION.left + 4, 'start')}
+           ${zoneLabel('Street', sidewalkFits ? curbX + 6 : Math.max(curbX + 6, SECTION.left + 16 + sidewalkWidth), 'start')}`
+          : `<rect class="zone-sidewalk" x="${SECTION.left}" y="${bandTop}" width="${plotEnd - SECTION.left}" height="${ZONE_BAND_PX}"/>
+           ${zoneLabel('Sidewalk and street', SECTION.left + 4, 'start')}`;
+    const surface = `
+      <defs>
+        <pattern id="lot-hatch-${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line class="hatch" x1="0" y1="0" x2="0" y2="6"/>
+        </pattern>
+        <marker id="depth-arrow-${id}" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <path class="depth-arrow" d="M0 0 8 4 0 8Z"/>
+        </marker>
+      </defs>
+      <rect class="zone-lot" x="0" y="${bandTop}" width="${SECTION.left}" height="${ZONE_BAND_PX}"/>
+      <rect x="0" y="${bandTop}" width="${SECTION.left}" height="${ZONE_BAND_PX}" fill="url(#lot-hatch-${id})"/>
+      ${zoneLabel('Lot', SECTION.left / 2, 'middle')}
+      ${zones}
+      <line class="surface" x1="0" x2="${plotEnd}" y1="${SECTION.top}" y2="${SECTION.top}"/>
+      <line class="lot-line" x1="${SECTION.left}" x2="${SECTION.left}" y1="${bandTop - 2}" y2="${SECTION.height - SECTION.bottom}"/>`;
+
+    // Each curb's face is carried down to the scale, so its distance is read off it like a line's.
+    // The lot's own service lines are left out: drawn here they read as measuring lines.
+    const face = (at: number | null) =>
+      at !== null
+        ? `<line class="curb-face" x1="${at}" x2="${at}" y1="${SECTION.top}" y2="${SECTION.height - SECTION.bottom}"/>`
+        : '';
+    // Cities map curbs but not lot lines, so the far lot line is only assumed: drawn lighter.
+    const curbFace = `${face(curbX)}${face(farCurbX)}${farLotX !== null ? `<line class="lot-line lot-line-assumed" x1="${farLotX}" x2="${farLotX}" y1="${bandTop - 2}" y2="${SECTION.height - SECTION.bottom}"/>` : ''}`;
+
+    const badge = (main: MainOutFront, cx: number, cy: number) =>
+      `<circle class="pipe" cx="${cx}" cy="${cy}" r="9"/><text class="pipe-number" x="${cx}" y="${cy + 4}" text-anchor="middle">${numbers.get(main)}</text>`;
+    // Each circle's depth is written beside it, short, so it stays next to the circle it belongs
+    // to: a depth the owner measured, marked about, or else the shallowest its standard allows,
+    // marked min. A band with no published depth says so right under its number, in two short
+    // lines that can't drift off to a neighbor.
+    const drawn = mains.filter((main) => shownDepth(main));
+    const known = drawn.filter((main) => shownDepth(main)!.kind !== 'unknown');
+    const depthY = (main: MainOutFront) => y((shownDepth(main) as { ft: number }).ft);
+    const depthLabel = (main: MainOutFront) => {
+      const depth = shownDepth(main) as { kind: 'measured' | 'min'; ft: number };
+      return depth.kind === 'measured'
+        ? `about ${shortFeet(depth.ft)}`
+        : `${shortFeet(depth.ft)} min`;
+    };
+    // Lines with no published depth a few feet apart share one callout: their numbers sit side by
+    // side under the bands, each joined to its own band by a short leader, over one label.
+    const unknowns = drawn
+      .filter((main) => shownDepth(main)!.kind === 'unknown')
+      .sort((a, b) => a.distanceM - b.distanceM);
+    const bandBottom = (main: MainOutFront) =>
+      y((shownDepth(main) as { deepestFt: number }).deepestFt);
+    const clusters: MainOutFront[][] = [];
+    for (const main of unknowns) {
+      const last = clusters.at(-1);
+      const lastX = last ? x(ftOf(last.at(-1)!.distanceM)) : -Infinity;
+      if (last && x(ftOf(main.distanceM)) - lastX < UNKNOWN_LABEL_PX) last.push(main);
+      else clusters.push([main]);
+    }
+    const callouts = clusters.map((cluster) => {
+      const xs = cluster.map((main) => x(ftOf(main.distanceM)));
+      const span = (cluster.length - 1) * CALLOUT_GAP_PX;
+      const middle = Math.min(
+        Math.max((Math.min(...xs) + Math.max(...xs)) / 2, SECTION.left + span / 2 + 12),
+        SECTION.width - SECTION.right - span / 2 - 12,
+      );
+      const numberY = Math.max(...cluster.map(bandBottom)) + 16;
+      return {
+        cluster,
+        middle,
+        numberY,
+        numberX: cluster.map((_, index) => middle - span / 2 + index * CALLOUT_GAP_PX),
+      };
+    });
+    const unknownBoxes = callouts.map(({ middle, numberY, cluster }) => {
+      const half = Math.max(UNKNOWN_LABEL_PX, cluster.length * CALLOUT_GAP_PX) / 2;
+      return { x0: middle - half, x1: middle + half, y0: numberY - 10, y1: numberY + 36 };
+    });
+    const depthPlaces = placeDotLabels(
+      known.map((main) => ({
+        x: x(ftOf(main.distanceM)),
+        y: depthY(main),
+        width: depthLabel(main).length * DEPTH_CHAR_PX,
+      })),
+      // Curb faces and lot lines count as lines to keep clear of, twice over: a label across a
+      // curb reads as saying the line is on the other side of it.
+      [
+        ...drawn.map((main) => ({ x: x(ftOf(main.distanceM)), y0: SECTION.top, y1: baseY })),
+        ...[SECTION.left, curbX, farCurbX, farLotX].flatMap((at) =>
+          at !== null ? Array(2).fill({ x: at, y0: SECTION.top, y1: baseY }) : [],
+        ),
+      ],
+      { x0: SECTION.left + 4, x1: SECTION.width - 2, y0: SECTION.top + 4, y1: baseY },
+      unknownBoxes,
+    );
+    const pipes = drawn
+      .map((main) => {
+        const depth = shownDepth(main)!;
+        const cx = x(ftOf(main.distanceM));
+        // A mark on the street over each line; a dashed depth dimension down to it, ending in an
+        // arrow; and a faint extension line on down to the distance scale.
+        const mark = `<line class="street-mark" x1="${cx}" x2="${cx}" y1="${SECTION.top - 5}" y2="${SECTION.top + 5}"/>`;
+        if (depth.kind === 'unknown') {
+          // Unpublished depth: no pipe, only the ground it could be in, numbered under it.
+          const bottom = y(depth.deepestFt);
+          return `<g style="--accent:${mainColor(main)}">
+            <rect class="depth-zone" x="${cx - 5}" y="${SECTION.top}" width="10" height="${bottom - SECTION.top}" rx="2"/>
+            <line class="extension" x1="${cx}" x2="${cx}" y1="${bottom}" y2="${baseY}"/>
+            ${mark}
+          </g>`;
+        }
+        const cy = y(depth.ft);
+        const place = depthPlaces[known.indexOf(main)]!;
+        const label = `<text class="depth-label" x="${place.x}" y="${place.y}" text-anchor="${place.anchor}">${depthLabel(main)}</text>`;
+        return `<g style="--accent:${mainColor(main)}">
+          <line class="drop" x1="${cx}" x2="${cx}" y1="${SECTION.top + 5}" y2="${cy - 10}" marker-end="url(#depth-arrow-${id})"/>
+          <line class="extension" x1="${cx}" x2="${cx}" y1="${cy + 9}" y2="${baseY}"/>
+          ${mark}${badge(main, cx, cy)}${label}
         </g>`;
-      }
-      const cy = y(standard.shallowestFt);
-      const place = placements[known.indexOf(main)]!;
-      return `<g style="--accent:${color}">
-        <line class="range" x1="${cx}" x2="${cx}" y1="${cy}" y2="${y(standard.deepestFt)}"/>
-        <circle class="pipe" cx="${cx}" cy="${cy}" r="7"/>
-        <text class="pipe-label" x="${place.x}" y="${place.y}" text-anchor="${place.anchor}">${pipeLabel(main, standard.shallowestFt)}</text>
-      </g>`;
-    })
-    .join('');
-
+      })
+      .join('');
+    const calloutMarks = callouts
+      .map(
+        ({ cluster, middle, numberY, numberX }) =>
+          cluster
+            .map((main, index) => {
+              const cx = x(ftOf(main.distanceM));
+              return `<g style="--accent:${mainColor(main)}"><line class="leader" x1="${cx}" x2="${numberX[index]}" y1="${bandBottom(main)}" y2="${numberY - 9}"/>${badge(main, numberX[index]!, numberY)}</g>`;
+            })
+            .join('') +
+          `<text class="depth-label depth-unknown" x="${middle}" y="${numberY + 22}" text-anchor="middle">depth<tspan x="${middle}" dy="11">unknown</tspan></text>`,
+      )
+      .join('');
+    // Faint and behind everything, so it can't be cropped off or missed, and never covers a line.
+    const plotMiddleX = (SECTION.left + SECTION.width - SECTION.right) / 2;
+    const plotMiddleY = (SECTION.top + baseY) / 2;
+    const watermark = `<text class="estimate-watermark" x="${plotMiddleX}" y="${plotMiddleY}" text-anchor="middle" dominant-baseline="middle" font-size="${Math.round(SECTION.width / 11)}" transform="rotate(-14 ${plotMiddleX} ${plotMiddleY})">ESTIMATE ONLY</text>`;
+    return `<svg class="section-${id}" viewBox="0 0 ${SECTION.width} ${SECTION.height}" role="img" aria-labelledby="section-title-${id}">
+        <title id="section-title-${id}">Cut through the street in front of the lot, showing each utility line by distance from the lot line and expected depth</title>
+        ${watermark}${depthTicks}${distanceTicks}${distanceAxis}${surface}${curbFace}${pipes}${calloutMarks}
+      </svg>`;
+  };
   // The warning comes first, so it's read before the drawing it qualifies.
   return `
-    ${warningCallout(
-      `Every position and depth in this drawing is an estimate from public records and installation standards, not a locate. A line can be shallower, deeper or off to one side of where it is drawn. <a href="${region.markout.url}" target="_blank" rel="noopener">Call 811</a> before you dig.`,
-      'report-warning-drawing',
-    )}
+    ${drawingWarning(region)}
     <figure class="report-figure">
-      <svg viewBox="0 0 ${SECTION.width} ${SECTION.height}" role="img" aria-labelledby="section-title">
-        <title id="section-title">Cut through the street in front of the lot, showing each utility line by distance from the lot line and expected depth</title>
-        ${depthTicks}${distanceTicks}${surface}${serviceLines}${pipes}
-      </svg>
-      <figcaption>Section view along the street. Dots mark the minimum depth under each utility's standard, and bars extend to the maximum; dashed bars indicate the owner does not publish depth. Distances reflect where each line is drawn on the map, not a survey.</figcaption>
+      ${figureTitle(report.across)}
+      ${drawingSvg(WIDE_SECTION, 'wide')}${drawingSvg(NARROW_SECTION, 'narrow')}
+      <figcaption>Each numbered circle is a line, at the depth its owner measured (marked about) or the shallowest depth its owner's standard allows (marked min). The numbers match the table below, which gives the full depth range. A shaded band marks a line with no published depth. Read distances off the scale along the bottom, in feet from the lot line.${farCurbFt !== null ? " The far sidewalk's width is assumed: cities don't map lot lines." : ''}</figcaption>
     </figure>`;
 };
 
@@ -711,17 +924,43 @@ const notOnRecordParagraph = (report: LotReport, region: Region) => {
   return note ? `<p class="report-note">${escapeHtml(note)}</p>` : '';
 };
 
-const mainsTable = (report: LotReport) =>
-  `<table class="report-table">
-    <thead><tr><th>Utility</th><th>From lot line</th><th>Expected depth</th><th>Positioned from</th><th>Permits on this block</th><th>Main permittees</th></tr></thead>
-    <tbody>${report.mains
+/**
+ * The drawing's table: one row per numbered line, in the drawing's order, with where it runs and
+ * how deep, then where its position and history come from.
+ */
+export const mainsTable = (report: LotReport) => {
+  const numbers = lineNumbers(report);
+  const curbKnown = curbsFt(report).curbFt !== null;
+  const rows = [...report.mains].sort((a, b) => numbers.get(a)! - numbers.get(b)!);
+  const name = (main: MainOutFront) =>
+    `<td class="report-nowrap"><span class="report-line-cell">${numberMark(main, numbers)}<span>${mainLabel(main)}</span></span></td>`;
+  // Only owners that map their lines publish a size, so the column shows only where one does.
+  const sized = rows.some((main) => main.surveyed?.diameterIn);
+  // Where each line runs comes first, beside the drawing; where its position and history come
+  // from is a second table, so neither is squeezed into narrow columns.
+  const where = `<table class="report-table">
+    <thead><tr><th>Utility</th>${sized ? '<th>Size</th>' : ''}${curbKnown ? '<th>Under</th>' : ''}<th>From lot line, approx.</th>${curbKnown ? '<th>From nearer curb, approx.</th>' : ''}<th>Expected depth</th></tr></thead>
+    <tbody>${rows
       .map((main) => {
         const standard = depthStandards()[main.utility];
-        const owners = [...new Set(main.permittees.map(ownerName))].slice(0, 2).join(', ');
-        return `<tr>
-          <td class="report-nowrap">${swatch(mainColor(main))}${mainLabel(main)}${main.surveyed?.diameterIn ? `, ${main.surveyed.diameterIn} in${isStormDrain(main.surveyed) ? '' : ' main'}` : ''}</td>
-          <td>About ${feet(main.distanceM)}</td>
+        const place = placeOf(report, main);
+        return `<tr>${name(main)}
+          ${sized ? `<td class="report-nowrap">${main.surveyed?.diameterIn ? `${main.surveyed.diameterIn} in` : 'Not published'}</td>` : ''}
+          ${place ? `<td>${place.under}</td>` : ''}
+          <td class="report-nowrap">${Math.round(main.distanceM / FEET_TO_METERS)} ft</td>
+          ${place ? `<td class="report-nowrap">${place.fromCurb}</td>` : ''}
           <td>${main.surveyed?.depthFt ? `About ${formatFeet(main.surveyed.depthFt)} down, measured` : standard ? (standard.basis === 'unknown' ? 'Not published' : describeDepth(standard)) : ''}</td>
+        </tr>`;
+      })
+      .join('')}</tbody>
+  </table>`;
+  const records = `<table class="report-table">
+    <caption>Where each line's records come from</caption>
+    <thead><tr><th>Utility</th><th>Positioned from</th><th>Permits on this block</th><th>Main permittees</th></tr></thead>
+    <tbody>${rows
+      .map((main) => {
+        const owners = [...new Set(main.permittees.map(ownerName))].slice(0, 2).join(', ');
+        return `<tr>${name(main)}
           <td>${placedBy(main)}</td>
           <td>${main.surveyed ? 'Not tracked separately' : main.assumed ? 'None on record' : main.digs}${main.firstYear ? ` (${main.firstYear === main.lastYear ? main.firstYear : `${main.firstYear} to ${main.lastYear}`})` : ''}</td>
           <td>${escapeHtml(main.surveyed ? SOURCES[main.surveyed.source].publisher : owners || 'Not recorded')}</td>
@@ -729,6 +968,8 @@ const mainsTable = (report: LotReport) =>
       })
       .join('')}</tbody>
   </table>`;
+  return where + records;
+};
 
 const workRow = (record: PermitRecord) =>
   `<tr><td>${escapeHtml(permitDateText(record))}</td><td>${swatch(UTILITY_STYLES[record.utility].color)}${escapeHtml(record.purpose ?? titleCase(record.type))}</td><td>${escapeHtml(ownerName(record.permittee))}</td></tr>`;
@@ -912,7 +1153,7 @@ export const lotReportHtml = (
         ${lotLineNote(report.lotLine) ? `<p class="report-note">${escapeHtml(lotLineNote(report.lotLine)!)}</p>` : ''}
         ${
           report.mains.length
-            ? `${sectionDrawing(report, heading.region)}${mainsTable(report)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}${ruleNotes(report)}${notOnRecordParagraph(report, heading.region)}`
+            ? `${sectionDrawing(report, heading.region)}${mainsTable(report)}${streetQr(heading.link)}${report.mains.some((main) => main.alongCurb) ? `<p class="report-note">${escapeHtml(ALONG_CURB_NOTE)}</p>` : ''}${ruleNotes(report)}${notOnRecordParagraph(report, heading.region)}`
             : '<p>No utility excavation permits on record within 80 ft of this lot line. This does not mean the street is empty: a line that has not been excavated since records begin will not appear here.</p>'
         }
       </section>

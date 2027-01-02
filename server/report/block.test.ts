@@ -375,6 +375,14 @@ describe('linesAlong', () => {
     ]);
   });
 
+  it('counts a lot once for a kind it fronts twice, both sides of the street', () => {
+    const lines = linesAlong([
+      { utilities: [utility, { ...utility, distanceFromLotLineFt: 50 }] },
+      { utilities: [utility] },
+    ]);
+    expect(lines).toMatchObject([{ utility: 'gas', lotsFronting: 2, nearestFt: 20 }]);
+  });
+
   it('keeps the permit count and its years from the same frontage', () => {
     const lines = linesAlong([
       { utilities: [{ ...utility, permitsOnBlock: 3, permitYears: '1993 to 2002' }] },

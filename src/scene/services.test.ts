@@ -182,3 +182,123 @@ describe('curbValveOn', () => {
     expect(curbValveOn([12, -1], [12, 4], curbs)).toBeUndefined();
   });
 });
+
+describe('buildServices on the addressed street', () => {
+  // A through-lot from y = 8 to y = 41 between MAIN STREET's main (y = 0) and BACK STREET's
+  // (y = 48): its back is a meter nearer its main than its front, so the nearest main alone
+  // would take it to the street behind.
+  const throughLot = (address: string): ServiceLot => ({
+    ...lotAt(10, 8, 18, 41),
+    address,
+  });
+  const frontMain = main([
+    [-50, 0],
+    [50, 0],
+  ]);
+  const backMain = {
+    ...main([
+      [-50, 48],
+      [50, 48],
+    ]),
+    ref: 'permit-1',
+  };
+  const streets = [
+    {
+      permitName: 'MAIN STREET',
+      paths: [
+        [
+          [-60, 1],
+          [60, 1],
+        ] as Vec2[],
+      ],
+    },
+    {
+      permitName: 'BACK STREET',
+      paths: [
+        [
+          [-60, 47],
+          [60, 47],
+        ] as Vec2[],
+      ],
+    },
+  ];
+
+  it("runs a through-lot's service to the main on the street its address is on", () => {
+    const [line] = buildServices(
+      frame,
+      [throughLot('12 MAIN STREET')],
+      [backMain, frontMain],
+      [],
+      streets,
+    );
+    expect(line?.a[1]).toBeCloseTo(0);
+    expect(line?.b[1]).toBeCloseTo(8);
+  });
+
+  it('takes the nearest main as before without an address or the streets', () => {
+    const nearestBack = (lot: ServiceLot, named = streets) =>
+      buildServices(frame, [lot], [backMain, frontMain], [], named)[0]?.a[1];
+    expect(nearestBack(throughLot(''))).toBeCloseTo(48);
+    expect(nearestBack(throughLot('MAIN STREET'))).toBeCloseTo(48);
+    expect(nearestBack(throughLot('12 MAIN STREET'), [])).toBeCloseTo(48);
+    expect(nearestBack(throughLot('12 ELM STREET'))).toBeCloseTo(48);
+  });
+
+  it("falls back to the nearest main when the address's street has none in reach", () => {
+    const farFront = main([
+      [-50, -20],
+      [50, -20],
+    ]);
+    const [line] = buildServices(
+      frame,
+      [throughLot('12 MAIN STREET')],
+      [backMain, farFront],
+      [],
+      [
+        {
+          ...streets[0]!,
+          paths: [
+            [
+              [-60, -19],
+              [60, -19],
+            ],
+          ],
+        },
+        streets[1]!,
+      ],
+    );
+    expect(line?.a[1]).toBeCloseTo(48);
+  });
+
+  it("doesn't take a cross street's main at a corner for the addressed street", () => {
+    // CROSS STREET runs north-south at x = 0; its main passes 6 m from the lot's corner, where
+    // it crosses MAIN STREET's centerline but runs across it, not along it.
+    const crossMain = {
+      ...main([
+        [4, -50],
+        [4, 60],
+      ]),
+      ref: 'permit-2',
+    };
+    const [line] = buildServices(
+      frame,
+      [throughLot('12 MAIN STREET')],
+      [crossMain, backMain],
+      [],
+      [
+        ...streets,
+        {
+          permitName: 'CROSS STREET',
+          paths: [
+            [
+              [0, -60],
+              [0, 60],
+            ],
+          ],
+        },
+      ],
+    );
+    // No main along MAIN STREET in reach: the nearest, the cross street's, as before.
+    expect(line?.a[0]).toBeCloseTo(4);
+  });
+});

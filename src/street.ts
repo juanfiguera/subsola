@@ -1,3 +1,4 @@
+import { localNorthDeg } from './localGrid';
 import type { Feature, Geometry, Position } from 'geojson';
 import type { GeocodedAddress } from './sources/geocode';
 import type { PermitGroupProperties } from './sources/permits';
@@ -87,13 +88,14 @@ export function* placeStreetSteps(
     if (paths) paths.push(run.path);
     else pathsByRef.set(run.ref, [run.path]);
   }
+  const named = namedStreets(frame, records.streets);
   const digSpots = buildDigSpots(
     groups.map((group, index) => ({
       ref: `permit-${index}`,
       permits: group.properties.permits,
       paths: pathsByRef.get(`permit-${index}`) ?? [],
     })),
-    namedStreets(frame, records.streets),
+    named,
     records.curbs,
   );
   yield;
@@ -161,7 +163,13 @@ export function* placeStreetSteps(
       run.surveyed?.use !== 'transmission' &&
       !isRecycled(run.surveyed),
   );
-  const services = buildServices(frame, records.serviceLots, [...placed, ...tapped], records.curbs);
+  const services = buildServices(
+    frame,
+    records.serviceLots,
+    [...placed, ...tapped],
+    records.curbs,
+    named,
+  );
   return {
     runs: [...placed, ...surveyed],
     points: pipes.points,
@@ -235,20 +243,26 @@ export const lotReportAt = (
     buildings?: Position[][];
     /** Or the same already in the frame's meters, as the app's built ground keeps them. */
     localBuildings?: Vec2[][];
+    /** Curb lines in the frame's meters, to measure the street out front. */
+    curbs?: Vec2[][];
   },
   placed: Pick<PlacedStreet, 'runs' | 'services' | 'digSpots'>,
   active: ActiveWork[],
 ): LotReport => {
   // The card follows the view to the nearest address, which needn't be the one searched.
   const origin = frame.toLocal(address.lngLat);
+  const streets = (records.streets ?? []).map((street) => ({
+    label: street.label,
+    paths: street.geometry.coordinates.map((line) => line.map((point) => frame.toLocal(point))),
+  }));
   return buildLotReport({
     origin,
+    streets,
+    curbs: records.curbs ?? [],
+    localNorthDeg: localNorthDeg(address),
     frontage: frontageLotLine(
       address.label.split(',')[0]!,
-      (records.streets ?? []).map((street) => ({
-        label: street.label,
-        paths: street.geometry.coordinates.map((line) => line.map((point) => frame.toLocal(point))),
-      })),
+      streets,
       records.localBuildings
         ? records.localBuildings.filter((ring) =>
             ring.some((point) => distance2(point, origin) <= OWN_BUILDING_SEARCH_M),
