@@ -271,7 +271,7 @@ describe('placeStreet with curb lanes', () => {
     }
   });
 
-  it('lists electric once in the lot report, at the nearer curb lane', () => {
+  it('lists electric at the nearer curb lane first, then the far one', () => {
     const placed = placeStreet(frame, recordsWith(groups), 'nyc');
     const report = buildLotReport({
       bbl: undefined,
@@ -285,9 +285,11 @@ describe('placeStreet with curb lanes', () => {
       origin: [50, -12],
     });
     const electric = report.mains.filter((main) => main.utility === 'electric');
-    expect(electric).toHaveLength(1);
+    // The section drawing spans the whole street, so the lane inside the far curb is listed too.
+    expect(electric).toHaveLength(2);
     expect(electric[0]!.distanceM).toBeCloseTo(12 - 5.5);
     expect(electric[0]!.alongCurb).toBe(true);
+    expect(electric[1]!.distanceM).toBeCloseTo(12 + 5.5);
   });
 });
 

@@ -1426,7 +1426,7 @@ const renderReport = async () => {
   const report = lotReportAt(
     state.frame!,
     address,
-    { ...state, localBuildings },
+    { ...state, localBuildings, curbs: state.scene.curbs },
     state.scene,
     state.active,
   );

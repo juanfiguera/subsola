@@ -305,6 +305,21 @@ describe('whatsUnderAnswer', () => {
     expect(structured.lot).toBe('Square 406, lot 809');
   });
 
+  it('says which of two lines of one kind each row is, nearest first', () => {
+    const { structured, text } = whatsUnderAnswer({
+      ...input,
+      address: nycAddress,
+      region: NYC,
+      report: report({
+        mains: [main({ distanceM: 3 }), main({ utility: 'water', distanceM: 5 }), main({})],
+      }),
+    });
+    expect(structured.utilities.map((line) => line.label)).toEqual(['Gas', 'Water', 'Gas']);
+    expect(text).toContain('- Gas (1 of 2): about 10 ft');
+    expect(text).toContain('- Gas (2 of 2): about 33 ft');
+    expect(text).toContain('- Water: about 16 ft');
+  });
+
   it("names Los Angeles's nearest house connection and its storm drain apart from the sewer", () => {
     const mapped = (source: SurveyedMain['source'], use: string): SurveyedMain => ({
       id: source,

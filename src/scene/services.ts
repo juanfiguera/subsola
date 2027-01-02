@@ -3,6 +3,10 @@ import type { PipeRun } from './build';
 import { createBoxGrid } from './boxGrid';
 import { curbIndexOf, curbsInBox } from './curbIndex';
 import { closestOnPolyline, pointAlong, ringsOf, type LocalFrame, type Vec2 } from './local';
+import { MAX_LANE_FROM_CENTER_M, MIN_PARALLEL } from './lanesAcross';
+import type { NamedStreet } from './digSpots';
+import { streetOfAddress } from '../frontage';
+import { streetsAgree } from '../sources/streets';
 
 export type ServiceUtility = 'water' | 'sewer';
 
@@ -146,12 +150,45 @@ const nearestMain = (ring: Vec2[], lotBox: Box, candidates: { run: PipeRun; box:
   return best;
 };
 
+/** Whether a main runs along one of a street's centerlines where it comes nearest the lot. */
+const runsAlong = (main: Vec2[], fraction: number, onMain: Vec2, street: Vec2[][]) => {
+  const [dx, dy] = directionAt(main, fraction);
+  return street.some((path) => {
+    if (path.length < 2) return false;
+    const nearest = closestOnPolyline(path, onMain);
+    if (nearest.distance > MAX_LANE_FROM_CENTER_M + SEARCH_MARGIN_M) return false;
+    const [sx, sy] = directionAt(path, nearest.fraction);
+    return Math.abs(dx * sx + dy * sy) >= MIN_PARALLEL;
+  });
+};
+
+/**
+ * A lot's service runs to a main on the street its address is on. The nearest main to any point
+ * of the lot can be on another street: a through-lot reaches the street behind, and a corner lot
+ * touches both. So the nearest main along the addressed street comes first, within the same
+ * reach, and the nearest of all only where the address names no loaded street or none of its
+ * mains is in reach.
+ */
 export const buildServices = (
   frame: LocalFrame,
   lots: ServiceLot[],
   runs: PipeRun[],
   curbs: Vec2[][],
+  streets: NamedStreet[] = [],
 ): ServiceLine[] => {
+  // Each lot's street is looked up once per name, not once per lot and utility.
+  const streetPaths = new Map<string, Vec2[][]>();
+  const pathsOfStreet = (address: string) => {
+    const name = streetOfAddress(address);
+    if (!name) return [];
+    const known = streetPaths.get(name);
+    if (known) return known;
+    const paths = streets
+      .filter((street) => streetsAgree(name, street.permitName))
+      .flatMap((street) => street.paths);
+    streetPaths.set(name, paths);
+    return paths;
+  };
   // Each main's bounding box, so a lot only measures to mains that could be in reach. With the
   // whole area loaded as the camera moves, measuring every lot against every main is too slow.
   // And those boxes filed on a grid, so a lot reads only the mains around it.
@@ -216,7 +253,19 @@ export const buildServices = (
             : MAX_REACH_M;
     return (nyc ? (['water', 'sewer'] as const) : (['water'] as const)).flatMap(
       (utility): ServiceLine[] => {
-        const nearest = nearestMain(ring, lotBox, mains[utility].within(lotBox, reach));
+        const candidates = mains[utility].within(lotBox, reach);
+        const addressed = pathsOfStreet(lot.address);
+        const onStreet = addressed.length
+          ? candidates.filter(({ run }) => {
+              const { onMain, fraction } = nearestBetween(ring, run.path);
+              return runsAlong(run.path, fraction, onMain, addressed);
+            })
+          : [];
+        const alongAddressed = onStreet.length ? nearestMain(ring, lotBox, onStreet) : undefined;
+        const nearest =
+          alongAddressed && alongAddressed.distance <= reach
+            ? alongAddressed
+            : nearestMain(ring, lotBox, candidates);
         if (!nearest || nearest.distance > reach) return [];
         const shift = utility === 'sewer' ? SEWER_SHIFT_M : 0;
         const [dx, dy] = directionAt(nearest.main.path, nearest.fraction);
