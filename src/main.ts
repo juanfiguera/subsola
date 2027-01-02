@@ -1759,6 +1759,13 @@ const refresh = (): Promise<void> => {
   return latestRebuild;
 };
 
+/** A lot report a link asked for (`report=1`), opened once the permits are in so it isn't empty. */
+const openPendingReport = () => {
+  if (!pendingReport || !state.permitsLoaded) return;
+  pendingReport = false;
+  void openReport();
+};
+
 const rebuild = async (number: number): Promise<void> => {
   const frame = state.frame;
   if (!frame) return;
@@ -1790,11 +1797,7 @@ const rebuild = async (number: number): Promise<void> => {
   indexServices();
   indexMains(frame);
   indexDigSpots();
-  // Opened once the permits are in, so the report doesn't first show an empty street.
-  if (pendingReport && state.permitsLoaded) {
-    pendingReport = false;
-    void openReport();
-  }
+  openPendingReport();
   if (openPendingPick()) return;
   if (state.view.kind !== 'ref') renderCard();
   // Records keep arriving after the report opens; it fills in rather than going stale.
@@ -3225,6 +3228,9 @@ const loadAddressFromBuild = async (
   state.permitsLoaded = true;
   markBuiltStatuses();
   renderCard();
+  // Here the street is rebuilt before its permits count as loaded, so the rebuild's own check
+  // can't open a report a link asked for; it opens now.
+  openPendingReport();
   // The street loaded without waiting for the index; its build date and OpenStreetMap count
   // follow it in.
   if (!cellIndex)
