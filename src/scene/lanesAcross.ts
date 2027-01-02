@@ -34,6 +34,8 @@ const siteOf = (run: PipeRun): Site | null =>
 export interface LaneFinder {
   /** Where the runs' lanes sit across this block, as offsets from its centerline, in run order. */
   across: (centerline: Vec2[], skip?: number) => number[];
+  /** The same lanes, each with the position of the run it came from. */
+  lanesAcross: (centerline: Vec2[], skip?: number) => { position: number; offset: number }[];
   /** Swaps the run at `position` for its moved self. */
   replace: (position: number, run: PipeRun) => void;
 }
@@ -88,18 +90,23 @@ export const laneFinder = (runs: PipeRun[]): LaneFinder => {
       .sort((first, second) => first - second);
   };
 
+  const lanesAcross = (centerline: Vec2[], skip?: number) => {
+    const [dx, dy] = directionOf(centerline);
+    return positionsNear(centerline).flatMap((position) => {
+      const site = sites[position];
+      if (position === skip || !site) return [];
+      const [ex, ey] = site.direction;
+      if (Math.abs(dx * ex + dy * ey) < MIN_PARALLEL) return [];
+      const offset = sideOffset(centerline, site.middle);
+      return offset !== null && Math.abs(offset) <= MAX_LANE_FROM_CENTER_M
+        ? [{ position, offset }]
+        : [];
+    });
+  };
+
   return {
-    across: (centerline, skip) => {
-      const [dx, dy] = directionOf(centerline);
-      return positionsNear(centerline).flatMap((position) => {
-        const site = sites[position];
-        if (position === skip || !site) return [];
-        const [ex, ey] = site.direction;
-        if (Math.abs(dx * ex + dy * ey) < MIN_PARALLEL) return [];
-        const offset = sideOffset(centerline, site.middle);
-        return offset !== null && Math.abs(offset) <= MAX_LANE_FROM_CENTER_M ? [offset] : [];
-      });
-    },
+    across: (centerline, skip) => lanesAcross(centerline, skip).map(({ offset }) => offset),
+    lanesAcross,
     replace: (position, run) => {
       sites[position] = siteOf(run);
       file(position);
