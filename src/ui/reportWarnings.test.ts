@@ -177,6 +177,15 @@ describe('the section drawing', () => {
     expect(wide(close).match(/class="leader"/g)).toHaveLength(2);
   });
 
+  it('writes a distance once when a line sits at the curb, and marks the drawing an estimate', () => {
+    // The curb is 2 m plus 18 in out, about 8 ft: a gas line there rounds to the same foot.
+    const html = sectionDrawing({ ...withCurb, mains: [main('gas', 2 + 0.4572)] }, NYC);
+    const wide = html.slice(0, html.indexOf('class="section-narrow"'));
+    expect(wide.match(/<text class="tick tick-curb"[^>]*>8<\/text>/g)).toHaveLength(1);
+    expect(wide).not.toMatch(/<text class="tick"[^>]*>8<\/text>/);
+    expect(wide).toContain('>ESTIMATE ONLY</text>');
+  });
+
   it('draws no warning or drawing without a main', () => {
     expect(sectionDrawing(empty, NYC)).toBe('');
   });

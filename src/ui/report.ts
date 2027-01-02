@@ -680,13 +680,21 @@ export const sectionDrawing = (report: LotReport, region: Region) => {
       ...(farCurbFt !== null ? [{ at: farCurbFt, curb: true }] : []),
       ...mains.map((main) => ({ at: ftOf(main.distanceM), curb: false })),
     ].map((ordinate) => ({ ...ordinate, text: `${Math.round(ordinate.at)}` }));
+    // Each distance is written once: a line that rounds to the same foot as a curb, or as another
+    // line, keeps its tick but not a second copy of the number. Curbs come first, so theirs stays.
+    const written = ordinates.filter(
+      (ordinate, index) => ordinates.findIndex((other) => other.text === ordinate.text) === index,
+    );
     const ordinateRows = labelRows(
-      ordinates.map((ordinate) => ({ x: x(ordinate.at), width: ordinate.text.length * 7 + 2 })),
+      written.map((ordinate) => ({ x: x(ordinate.at), width: ordinate.text.length * 7 + 2 })),
       3,
     );
     const distanceTicks = ordinates
-      .map((ordinate, index) => {
+      .map((ordinate) => {
         const at = x(ordinate.at);
+        const index = written.indexOf(ordinate);
+        if (index === -1)
+          return `<line class="ordinate" x1="${at}" x2="${at}" y1="${baseY}" y2="${baseY + 5}"/>`;
         const row = ordinateRows[index]!;
         const textY = baseY + 16 + row * 13;
         return `<line class="ordinate${ordinate.curb ? ' ordinate-curb' : ''}" x1="${at}" x2="${at}" y1="${baseY}" y2="${textY - 10}"/><text class="tick${ordinate.curb ? ' tick-curb' : ''}" x="${at}" y="${textY}" text-anchor="middle">${ordinate.text}</text>`;
@@ -860,9 +868,13 @@ export const sectionDrawing = (report: LotReport, region: Region) => {
           `<text class="depth-label depth-unknown" x="${middle}" y="${numberY + 22}" text-anchor="middle">depth<tspan x="${middle}" dy="11">unknown</tspan></text>`,
       )
       .join('');
+    // Faint and behind everything, so it can't be cropped off or missed, and never covers a line.
+    const plotMiddleX = (SECTION.left + SECTION.width - SECTION.right) / 2;
+    const plotMiddleY = (SECTION.top + baseY) / 2;
+    const watermark = `<text class="estimate-watermark" x="${plotMiddleX}" y="${plotMiddleY}" text-anchor="middle" dominant-baseline="middle" font-size="${Math.round(SECTION.width / 11)}" transform="rotate(-14 ${plotMiddleX} ${plotMiddleY})">ESTIMATE ONLY</text>`;
     return `<svg class="section-${id}" viewBox="0 0 ${SECTION.width} ${SECTION.height}" role="img" aria-labelledby="section-title-${id}">
         <title id="section-title-${id}">Cut through the street in front of the lot, showing each utility line by distance from the lot line and expected depth</title>
-        ${depthTicks}${distanceTicks}${distanceAxis}${surface}${curbFace}${pipes}${calloutMarks}
+        ${watermark}${depthTicks}${distanceTicks}${distanceAxis}${surface}${curbFace}${pipes}${calloutMarks}
       </svg>`;
   };
   // The warning comes first, so it's read before the drawing it qualifies.
