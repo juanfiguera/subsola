@@ -3293,6 +3293,9 @@ svg {
   overflow-y: auto;
   padding: 0 16px 48px;
   background: var(--ground);
+  /* The page's text color is set outside the report in the dark theme's ink and inherited, so
+     the report sets its own from its light tokens. */
+  color: var(--ink);
 }
 
 .report:focus {
