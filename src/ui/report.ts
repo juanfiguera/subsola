@@ -652,7 +652,18 @@ export const sectionDrawing = (report: LotReport, region: Region) => {
     Math.max(...mains.map((m) => m.distanceM), curb ?? 0) / FEET_TO_METERS + 6,
     farLotFt !== null ? farLotFt + 6 : 0,
   );
-  const depthFt = 10;
+  // Deep enough for the deepest line drawn, so a measured 20 ft sewer isn't pinned to the
+  // bottom: 10 ft for most streets, and past that in round steps with no more than six gridlines.
+  const deepestFt = Math.max(
+    0,
+    ...mains.map((main) => {
+      const depth = shownDepth(main);
+      return !depth ? 0 : depth.kind === 'unknown' ? depth.deepestFt : depth.ft;
+    }),
+  );
+  const depthSpanFt = Math.max(10, deepestFt + 1.5);
+  const depthStepFt = [2, 4, 5, 10, 20].find((step) => Math.ceil(depthSpanFt / step) <= 6) ?? 50;
+  const depthFt = Math.ceil(depthSpanFt / depthStepFt) * depthStepFt;
   // Each line is numbered from this lot out, on the drawing and in the table under it, so two of
   // one kind are told apart and no label has to sit beside a line it might be read against.
   const numbers = lineNumbers(report);
@@ -665,7 +676,10 @@ export const sectionDrawing = (report: LotReport, region: Region) => {
     const ftOf = (m: number) => m / FEET_TO_METERS;
 
     // No 0 ft label: the surface line and the lot sit there.
-    const depthTicks = [2, 4, 6, 8, 10]
+    const depthTicks = Array.from(
+      { length: depthFt / depthStepFt },
+      (_, index) => (index + 1) * depthStepFt,
+    )
       .map(
         (ft) =>
           `<line class="grid" x1="${SECTION.left}" x2="${SECTION.width - SECTION.right}" y1="${y(ft)}" y2="${y(ft)}"/><text class="tick" x="${SECTION.left - 8}" y="${y(ft) + 4}" text-anchor="end">${ft} ft</text>`,
