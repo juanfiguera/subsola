@@ -16,7 +16,7 @@ import {
   SOURCES,
   type SourceKey,
 } from '../sources/catalog';
-import { CURB_VALVE_FROM_CURB_M } from '../scene/services';
+import { curbDistanceM, curbsFt, placeOf, type StreetPlace } from '../streetPlace';
 import { ALONG_CURB_NOTE } from '../scene/curbLanes';
 import { notOnRecordNote } from '../notOnRecord';
 import {
@@ -359,16 +359,6 @@ const connectionTable = (report: LotReport) =>
       </table>`
     : '<p class="report-note">No DEP water or sewer connection permits for this lot since 2018, when published records begin.</p>';
 
-/** Where the curb is from the lot line, measured back from the curb valve DEP's rule places. */
-const curbDistanceM = (report: LotReport) => {
-  const line = report.water;
-  if (!line?.curbValve) return null;
-  return (
-    Math.hypot(line.curbValve[0] - line.b[0], line.curbValve[1] - line.b[1]) +
-    CURB_VALVE_FROM_CURB_M
-  );
-};
-
 // The drawing: a cut through the street in front of the lot, lot line at left.
 /**
  * A caution triangle in the text color, so it holds on hi-vis yellow in both themes and on a
@@ -603,43 +593,11 @@ const shownDepth = (
     : { kind: 'min', ft: standard.shallowestFt };
 };
 
-/** Both curbs in feet from the lot line; the far one only when the near one is known too. */
-const curbsFt = (report: LotReport) => {
-  const curb = curbDistanceM(report);
-  const curbFt = curb !== null ? curb / FEET_TO_METERS : null;
-  const farCurbFt =
-    curbFt !== null && report.across?.farCurbM ? report.across.farCurbM / FEET_TO_METERS : null;
-  return { curbFt, farCurbFt };
-};
-
-/** A line past the middle of the street is measured from the far curb, the one nearer to it. */
-const onFarSideOf = (report: LotReport, main: MainOutFront) => {
-  const { curbFt, farCurbFt } = curbsFt(report);
-  return (
-    curbFt !== null &&
-    farCurbFt !== null &&
-    main.distanceM / FEET_TO_METERS > (curbFt + farCurbFt) / 2
-  );
-};
-
-/**
- * Where a line runs across the street: under which strip, and how far from the nearer curb, the
- * edge a crew can see and tape from. Null where the curb isn't known.
- */
-const placeOf = (report: LotReport, main: MainOutFront) => {
-  const { curbFt, farCurbFt } = curbsFt(report);
-  if (curbFt === null) return null;
-  const far = onFarSideOf(report, main);
-  const ft = main.distanceM / FEET_TO_METERS;
-  const at = far ? farCurbFt! : curbFt;
-  const off = Math.round(Math.abs(ft - at));
-  // Behind a curb is its sidewalk side: toward this lot for the near curb, away for the far one.
-  const behind = far ? ft > at : ft < at;
-  return {
-    under: off < 1 ? 'Curb line' : behind ? (far ? 'Far sidewalk' : 'Sidewalk') : 'Street',
-    fromCurb: off < 1 ? 'At curb' : `${off} ft${far ? ' (far curb)' : ''}`,
-  };
-};
+/** The table's words for where a line runs: "12 ft", "4 ft (far curb)" or "At curb". */
+const fromCurbText = (place: StreetPlace) =>
+  place.under === 'Curb line'
+    ? 'At curb'
+    : `${place.fromCurbFt} ft${place.farCurb ? ' (far curb)' : ''}`;
 
 export const sectionDrawing = (report: LotReport, region: Region) => {
   const mains = report.mains;
@@ -948,7 +906,7 @@ export const mainsTable = (report: LotReport) => {
           ${sized ? `<td class="report-nowrap">${main.surveyed?.diameterIn ? `${main.surveyed.diameterIn} in` : 'Not published'}</td>` : ''}
           ${place ? `<td>${place.under}</td>` : ''}
           <td class="report-nowrap">${Math.round(main.distanceM / FEET_TO_METERS)} ft</td>
-          ${place ? `<td class="report-nowrap">${place.fromCurb}</td>` : ''}
+          ${place ? `<td class="report-nowrap">${fromCurbText(place)}</td>` : ''}
           <td>${main.surveyed?.depthFt ? `About ${formatFeet(main.surveyed.depthFt)} down, measured` : standard ? (standard.basis === 'unknown' ? 'Not published' : describeDepth(standard)) : ''}</td>
         </tr>`;
       })

@@ -33,6 +33,8 @@ export interface SharedView {
   pick: SharedPick | null;
   /** The year digs are compared from, or null for the whole record. */
   since: number | null;
+  /** Open the lot report once the street has loaded: `report=1`, for links from elsewhere. */
+  report?: boolean;
 }
 
 const finite = z.coerce.number().finite();
@@ -98,6 +100,8 @@ export const readSharedView = (search: string): SharedView => {
     camera: parseCamera(params.get('cam')),
     pick: parsePick(params.get('sel')),
     since: parseSince(params.get('since')),
+    // Left off unless asked for, so a plain link reads back as it did before the flag existed.
+    ...(params.get('report') === '1' && { report: true }),
   };
 };
 
@@ -122,6 +126,7 @@ export const sharedViewSearch = (view: SharedView): string => {
   if (pick?.kind === 'utility') parts.push(`sel=utility:${pick.utility}`);
   if (pick?.kind === 'item') parts.push(`sel=${pick.family}:${latLng(pick.lngLat)}`);
   if (view.since !== null) parts.push(`since=${view.since}`);
+  if (view.report) parts.push('report=1');
   return parts.length ? `?${parts.join('&')}` : '';
 };
 

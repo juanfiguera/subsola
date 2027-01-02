@@ -38,6 +38,15 @@ describe('shared links', () => {
     expect(readSharedView('?sel=feedback').pick).toEqual({ kind: 'feedback' });
   });
 
+  it('reads and writes the flag that opens the lot report', () => {
+    expect(readSharedView('?q=x&report=1').report).toBe(true);
+    expect(readSharedView('?q=x&report=yes').report).toBeUndefined();
+    expect(readSharedView('?q=x').report).toBeUndefined();
+    expect(
+      sharedViewSearch({ address: 'x', camera: null, pick: null, since: null, report: true }),
+    ).toBe('?q=x&report=1');
+  });
+
   it('ignores what it cannot read instead of failing the load', () => {
     const view = readSharedView('?q=x&cam=40.7,-73.9,banana,38,0&sel=utility:lava');
     expect(view).toEqual({ address: 'x', camera: null, pick: null, since: null });

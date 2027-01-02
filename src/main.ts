@@ -202,6 +202,7 @@ import {
   sharedViewSearch,
   type SharedCamera,
   type SharedPick,
+  type SharedView,
 } from './share';
 
 startErrorReporting({
@@ -479,6 +480,8 @@ const state: AppState = {
 
 /** The card a shared link asked for, until the records it's about have loaded. */
 let pendingPick: SharedPick | null = null;
+/** A link's `report=1`, waiting for the street's permits before the lot report opens. */
+let pendingReport = false;
 /** False between a new address and its first camera move, when the camera is still the old street's. */
 let cameraPlaced = false;
 // Declared before the scene, whose camera callback writes the link from its first frame.
@@ -1126,6 +1129,7 @@ function sharedSearch() {
     camera: cameraOf(),
     pick: pendingPick ?? pickOf(state.view),
     since: state.since,
+    report: pendingReport,
   });
 }
 
@@ -1786,6 +1790,11 @@ const rebuild = async (number: number): Promise<void> => {
   indexServices();
   indexMains(frame);
   indexDigSpots();
+  // Opened once the permits are in, so the report doesn't first show an empty street.
+  if (pendingReport && state.permitsLoaded) {
+    pendingReport = false;
+    void openReport();
+  }
   if (openPendingPick()) return;
   if (state.view.kind !== 'ref') renderCard();
   // Records keep arriving after the report opens; it fills in rather than going stale.
@@ -2128,7 +2137,7 @@ const loadStreet = async (
   arrival?: { lngLat: [number, number]; zoom: number; bearing: number },
   // From a shared link: where to put the camera and which card to open. Also passed, without an
   // address, for the street the map opens on.
-  shared?: { address?: string | null; camera: SharedCamera | null; pick: SharedPick | null },
+  shared?: Pick<SharedView, 'camera' | 'pick' | 'report'> & { address?: string | null },
   // From "Use my location": a point the phone gave, counted apart from the city map's.
   located = false,
 ) => {
@@ -2299,6 +2308,7 @@ const loadStreet = async (
       : START_PLACEHOLDER
     : firstLine(address.label);
   pendingPick = shared?.pick ?? null;
+  pendingReport = shared?.report ?? false;
   cameraPlaced = false;
   writeUrl();
   renderCard();

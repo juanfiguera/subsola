@@ -28,6 +28,8 @@ import { ALONG_CURB_NOTE } from '../../src/scene/curbLanes';
 import { subdivisionRuleNote } from '../../src/scene/subdivisionRule';
 import { isOpenOn } from '../../src/work';
 import { sharedViewSearch } from '../../src/share';
+import { placeOf, roadwayFt, type StreetPlace } from '../../src/streetPlace';
+import { localGridOf } from '../../src/localGrid';
 import { ownerName, prettyAddress, titleCase } from '../../src/ui/dom';
 import {
   CHI_NO_HOUSE_SEWER,
@@ -286,6 +288,10 @@ export const displayAddress = (address: Pick<GeocodedAddress, 'label'>) => {
 
 export const mapUrl = (address: string, since: number | null = null) =>
   `${SITE_URL}/${sharedViewSearch({ address, camera: null, pick: null, since })}`;
+
+/** The same street with the lot report open, as the report's numbered drawing and table show it. */
+export const reportUrl = (address: string) =>
+  `${SITE_URL}/${sharedViewSearch({ address, camera: null, pick: null, since: null, report: true })}`;
 
 const footer = (region: Region, link: string) => ({
   notice: NOTICE,
@@ -731,8 +737,70 @@ export const whatsUnderAnswer = ({
   );
   return {
     structured,
-    text: whatsUnderText(structured, lotLineNote(report.lotLine), otherWork, notOnRecord),
+    text: whatsUnderText(structured, {
+      lotLine: lotLineNote(report.lotLine),
+      otherWork,
+      notOnRecord,
+      street: streetOutFront(report, address, reportUrl(shown)),
+    }),
   };
+};
+
+/**
+ * The street as the lot report draws it: its name, which way the section looks, its width and
+ * where each line runs across it, in the order of `utilitiesOutFront`. Text only, for the same
+ * reason as other work.
+ */
+export interface StreetOutFront {
+  name: string | null;
+  looking: string | null;
+  /** "Manhattan's street grid" where `looking` is read from a turned grid's north. */
+  grid: string | null;
+  roadwayFt: number | null;
+  places: (StreetPlace | null)[];
+  reportUrl: string;
+}
+
+export const streetOutFront = (
+  report: LotReport,
+  address: Pick<GeocodedAddress, 'lngLat' | 'borough' | 'bbl'>,
+  link: string,
+): StreetOutFront => {
+  const roadway = roadwayFt(report);
+  return {
+    name: report.across?.street ?? null,
+    looking: report.across?.looking ?? null,
+    grid: report.across?.looking ? (localGridOf(address)?.name ?? null) : null,
+    // A far curb that reads nearer than the near one is a mismatch, not a street.
+    roadwayFt: roadway !== null && roadway > 0 ? Math.round(roadway) : null,
+    places: report.mains.map((main) => placeOf(report, main)),
+    reportUrl: link,
+  };
+};
+
+const streetLine = (street: StreetOutFront): string | null => {
+  if (!street.name && !street.looking && street.roadwayFt === null) return null;
+  const width = street.roadwayFt !== null ? `, about ${street.roadwayFt} ft from curb to curb` : '';
+  const grid = street.grid ? ` (by ${street.grid}, not the compass)` : '';
+  const looking = street.looking
+    ? ` The lot report draws it as a section looking ${street.looking}${grid}, with this lot on the left.`
+    : '';
+  return `Street out front: ${street.name ?? 'name not on record'}${width}.${looking}`;
+};
+
+/** Where a line runs across the street, in the words of the report's "Under" column. */
+const placeText = (place: StreetPlace): string => {
+  if (place.under === 'Curb line')
+    return place.farCurb ? 'Along the far curb.' : 'Along the curb on this side.';
+  const under =
+    place.under === 'Sidewalk'
+      ? 'the sidewalk on this side'
+      : place.under === 'Far sidewalk'
+        ? 'the far sidewalk'
+        : place.farCurb
+          ? 'the far half of the street'
+          : 'the street';
+  return `Under ${under}, about ${place.fromCurbFt} ft from the ${place.farCurb ? 'far curb' : 'nearer curb'}.`;
 };
 
 const depthText = (depth: WhatsUnder['utilities'][number]['depth']) => {
@@ -743,11 +811,16 @@ const depthText = (depth: WhatsUnder['utilities'][number]['depth']) => {
   return `expected ${range} (${depth.basis.toLowerCase()}${depth.standard ? `: ${depth.standard.name}` : ''})`;
 };
 
+export interface WhatsUnderExtras {
+  lotLine?: string | null;
+  otherWork?: ReturnType<typeof lotOtherWork>;
+  notOnRecord?: string | null;
+  street?: StreetOutFront | null;
+}
+
 export const whatsUnderText = (
   answer: WhatsUnder,
-  lotLine: string | null = null,
-  otherWork: ReturnType<typeof lotOtherWork> = null,
-  notOnRecord: string | null = null,
+  { lotLine = null, otherWork = null, notOnRecord = null, street = null }: WhatsUnderExtras = {},
 ) => {
   const lines = [
     ...matchedLine(answer),
@@ -757,6 +830,8 @@ export const whatsUnderText = (
     lines.push('Some map data failed to load, so this may be missing records.');
   lines.push('', 'Utilities in the street in front:');
   if (lotLine) lines.push(lotLine);
+  const across = street && streetLine(street);
+  if (across) lines.push(across);
   if (!answer.utilities.length)
     lines.push(
       '- None on record within about 80 ft of the lot line. That does not mean the street is empty: a line not excavated since records begin will not appear.',
@@ -768,7 +843,9 @@ export const whatsUnderText = (
   // A street can carry two lines of a kind (both sides, or a trunk beside the local main); each
   // says which it is, nearest first, so two "Water" lines don't read as a repeat.
   const ofLabel = (label: string) => answer.utilities.filter((main) => main.label === label);
-  for (const main of answer.utilities) {
+  for (const [index, main] of answer.utilities.entries()) {
+    const place = street?.places[index];
+    const where = place ? ` ${placeText(place)}` : '';
     const same = ofLabel(main.label);
     const which = same.length > 1 ? ` (${same.indexOf(main) + 1} of ${same.length})` : '';
     const size = main.diameterIn ? `, ${main.diameterIn} in` : '';
@@ -791,11 +868,13 @@ export const whatsUnderText = (
             ? ` No excavation permits on this block, only permits to open its manholes or use the street${years}.${filers}`
             : ` ${main.permitsOnBlock} ${main.permitsOnBlock === 1 ? 'permit' : 'permits'} on this block${years}.${filers}`;
     lines.push(
-      `- ${main.label}${which}${size}: about ${main.distanceFromLotLineFt} ft from the lot line as drawn, ${depthText(main.depth)}. Position from: ${main.placedBy}. Confidence: ${main.confidence}.${permits}`,
+      `- ${main.label}${which}${size}: about ${main.distanceFromLotLineFt} ft from the lot line as drawn, ${depthText(main.depth)}.${where} Position from: ${main.placedBy.replace(/\.$/, '')}. Confidence: ${main.confidence}.${permits}`,
     );
   }
   // Text only, like other work: clients that cached the 1.6 output schema reject a new field.
   if (answer.utilities.length && notOnRecord) lines.push(`- ${notOnRecord}`);
+  if (street)
+    lines.push(`Lot report, with this section drawn and each line numbered: ${street.reportUrl}`);
   lines.push(
     '',
     `Water service line (lead status): ${answer.leadServiceLine.status}. ${answer.leadServiceLine.detail}`,
