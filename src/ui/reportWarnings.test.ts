@@ -186,6 +186,31 @@ describe('the section drawing', () => {
     expect(wide).toContain('>ESTIMATE ONLY</text>');
   });
 
+  it('deepens the scale for a line measured below 10 ft, instead of pinning it to the bottom', () => {
+    const deep: MainOutFront = {
+      ...main('sewer', 8),
+      surveyed: {
+        id: 'sd-2',
+        utility: 'sewer',
+        depthFt: 20.08,
+        use: 'sanitary',
+        address: null,
+        source: 'sdSewers',
+        diameterIn: 8,
+        material: null,
+        installedYear: null,
+        line: { type: 'MultiLineString', coordinates: [] },
+      },
+    };
+    const html = sectionDrawing({ ...withCurb, mains: [main('gas', 5), deep] }, SD);
+    const wide = html.slice(0, html.indexOf('class="section-narrow"'));
+    expect(wide).toContain('>24 ft</text>');
+    expect(wide).not.toContain('>10 ft</text>');
+    expect(wide).toContain(`>about 20'1"</text>`);
+    // Still on the usual 10 ft scale when nothing is deeper.
+    expect(sectionDrawing(withCurb, NYC)).toContain('>10 ft</text>');
+  });
+
   it('draws no warning or drawing without a main', () => {
     expect(sectionDrawing(empty, NYC)).toBe('');
   });
